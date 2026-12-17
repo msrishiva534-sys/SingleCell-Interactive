@@ -1,4 +1,4 @@
-# From Pencil Lab root: Rscript --vanilla tests/acceptance/baron.R /path/to/GSE84133_RAW.tar
+# From SingleCell Interactive root: Rscript --vanilla tests/acceptance/baron.R /path/to/GSE84133_RAW.tar
 # Baron et al. 2016. https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE84133
 # The deposited cell-by-feature CSVs contain author labels and multiple libraries.
 # This adapter checks the computational layer, not the browser or upload interface.

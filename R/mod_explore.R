@@ -16,7 +16,8 @@ exploreUI <- function(id) {
         shiny::p(class = "small-muted", "Human blood cells · 80 cells · 230 genes"),
         shiny::actionButton(ns("pbmc1k"), "Load PBMC 1k (all genes)", class = "btn-primary btn-sm btn-block"),
         shiny::p(class = "small-muted", "10x Genomics · 1,222 called cells · 33,538 genes · for cell typing"),
-        shiny::actionButton(ns("demo"), "Load classroom MTX", class = "btn-sm btn-block")),
+        shiny::actionButton(ns("demo"), "Load classroom MTX", class = "btn-sm btn-block"),
+        shiny::uiOutput(ns("downloaded"))),
       shiny::hr(),
       # Hide source declarations, upstream calls and QC controls while a child uses a fixed cohort.
       shiny::conditionalPanel(sprintf("!output['%s']", ns("child_active")),
@@ -168,7 +169,7 @@ read_called <- function(path, name) {
   x[nzchar(x) & x != "barcode"]
 }
 
-exploreServer <- function(id, classroom_mex_dir) {
+exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     src <- shiny::reactiveVal(NULL)      # list(dir, label)
@@ -222,7 +223,21 @@ exploreServer <- function(id, classroom_mex_dir) {
       res <- tryCatch(stage_upload(input$files), error = function(e) { err(conditionMessage(e)); NULL })
       if (!is.null(res)) { staged <<- c(staged, res$root); src(res) }
     })
-    load_example <- function(pbmc = FALSE, kind = if (pbmc) "pbmc" else "classroom") {
+    # This only discovers verified local examples. The installer alone can contact a publisher.
+    output$downloaded <- renderUI({
+      if (is.null(setup_changed)) return(NULL)
+      setup_changed()
+      choices <- pl_demo_choices(pl_setup_root())
+      if (!length(choices)) return(p(class = "small-muted", "Add public datasets in Setup."))
+      # Refresh the menu after setup without replacing an existing, still-valid choice.
+      prior <- isolate(input$demo_id)
+      selected <- if (isTRUE(prior %in% choices)) prior else unname(choices[1L])
+      tagList(selectInput(ns("demo_id"), "Installed examples", choices = choices, selected = selected),
+              conditionalPanel("input.demo_id === 'pdc101_0' || input.demo_id === 'pdc101_1'", ns = ns,
+                p(class = "small-muted", "A batch is a group of cells marked together during processing. Both groups come from one donor. Choose one to calculate QC separately. Loading another example replaces this run.")),
+              actionButton(ns("demo_load"), "Load selected example", class = "btn-sm btn-block"))
+    })
+    load_example <- function(pbmc = FALSE, kind = if (pbmc) "pbmc" else "classroom", downloaded = NULL) {
       # A built-in example also replaces the source and starts with private exports disabled.
       branch(NULL); returning(NULL); private(FALSE)
       err(NULL)
@@ -232,9 +247,9 @@ exploreServer <- function(id, classroom_mex_dir) {
       updateCheckboxInput(session,"raw_ok",value=TRUE)
       updateRadioButtons(session,"filtered",selected="filtered")
       updateSelectInput(session,"units",selected="umi")
-      if (kind == "pbmc1k") {
+      if (kind == "pbmc1k" || !is.null(downloaded)) {
         # Cell Ranger 3.0.0 filtered output. Its own empty droplets are bundled for SoupX.
-        updateSelectInput(session,"correction",selected="no")
+        updateSelectInput(session,"correction",selected=if (is.null(downloaded)) "no" else "unknown")
         updateRadioButtons(session,"target_rule",selected="fixed")
         updateTextInput(session, "mt_prefix", value = "MT-")
         updateNumericInput(session, "top_k", value = 20)
@@ -248,6 +263,11 @@ exploreServer <- function(id, classroom_mex_dir) {
         updateCheckboxInput(session,"standard",value=TRUE)
         updateTabsetPanel(session, "pill", selected = "Import report")
         first_barcode <<- NULL
+        if (!is.null(downloaded)) {
+          # Retain the verified in-memory capture, independent of temporary archive extraction paths.
+          src(list(prepared = downloaded, token = source_token(), label = downloaded$label))
+          return(invisible())
+        }
         dir <- file.path(dirname(dirname(classroom_mex_dir)), "examples", "pbmc1k_v3", "filtered_feature_bc_matrix")
         src(list(dir=dir, pbmc1k=TRUE, token=source_token(),
                  background=file.path(dirname(dir), "background_droplets_1_99"),
@@ -275,6 +295,16 @@ exploreServer <- function(id, classroom_mex_dir) {
         src(list(dir=classroom_mex_dir, token=source_token(), label="classroom MTX example (data/classroom/mex)"))
       }
     }
+    observeEvent(input$demo_load, {
+      # Read and validate before replacing any active upload or reversible child.
+      id <- req(input$demo_id)
+      downloaded <- tryCatch(withProgress(message = if (id %in% c("pdc101_0", "pdc101_1")) "Reading one PDC101 batch and checking cell IDs" else "Checking the public archive", value = 0.4,
+        pl_demo_data(id, pl_setup_root())), error = function(e) {
+          showNotification(conditionMessage(e), type = "error", duration = 10)
+          NULL
+        })
+      if (!is.null(downloaded)) load_example(kind = "public", downloaded = downloaded)
+    })
     observeEvent(input$demo, load_example())
     observeEvent(input$pbmc, load_example(TRUE))
     observeEvent(input$pbmc1k, load_example(kind = "pbmc1k"))
@@ -282,6 +312,7 @@ exploreServer <- function(id, classroom_mex_dir) {
     # Read the original capture once per source. Derived counts stay in their branch.
     loaded <- shiny::reactive({
       s <- src(); shiny::req(s)
+      if (!is.null(s$prepared)) return(s$prepared)
       tryCatch({
         # Choose the reader from the uploaded format, independently of artifact review.
         if (!is.null(s$tsv)) {
@@ -471,7 +502,7 @@ exploreServer <- function(id, classroom_mex_dir) {
       x <- loaded(); if (is.null(x)) return(NULL)
       r <- tryCatch(run(), error = function(e) NULL)
       shiny::div(class = "context-bar",
-        shiny::div(class = "crumb", if (x$demo) "CLASSROOM MTX" else if (x$pbmc) "PBMC EXAMPLE" else if (x$pbmc1k) "PBMC 1K EXAMPLE" else x$identity$capture, shiny::span("/"), if (is.null(input$bc)) "-" else input$bc, shiny::span("/"),
+        shiny::div(class = "crumb", if (x$demo) "CLASSROOM MTX" else if (x$pbmc) "PBMC EXAMPLE" else if (x$pbmc1k) "PBMC 1K EXAMPLE" else if (identical(x$format, "pdc101")) paste("PDC101 batch", x$batch) else x$identity$capture, shiny::span("/"), if (is.null(input$bc)) "-" else input$bc, shiny::span("/"),
                    if (!is.null(input$gene) && nzchar(input$gene)) gene_label(x, input$gene) else "-"),
         shiny::div(class = "runinfo", if (is.null(r)) sprintf("%s genes x %s barcodes", fmt(nrow(x$counts)), fmt(ncol(x$counts)))
                    else sprintf("%s retained of %s | scale to %s | %s", fmt(length(r$retained)), fmt(length(r$candidates)), fmt(r$target), r$id)))
@@ -485,13 +516,16 @@ exploreServer <- function(id, classroom_mex_dir) {
       dupn <- sum(duplicated(x$features$name))
       shiny::tagList(
         shiny::h3("What the files establish"),
+        if (identical(x$format, "pdc101")) pl_pdc_context(x, run()),
         pl_import_cards(x,tot),
         tags$details(class="pl-math",tags$summary("All source columns and their depths"),
           p("One row per source barcode before any filtering. Running totals follow the original column order even when the display is sorted. Select a candidate to follow it."),
           DT::DTOutput(ns("import_rows"))),
         shiny::tags$ul(
           shiny::tags$li(sprintf("Source: %s.", x$label)),
-          shiny::tags$li(if (identical(x$format, "tsv")) "TSV checks passed for row widths, unique genes and barcodes, and finite non-negative whole counts." else "10x checks passed for dimensions, coordinates, IDs and non-negative whole counts."),
+          shiny::tags$li(if (identical(x$format, "baron")) "Checked the original pancreatic library, gene fields, cell IDs and whole counts. No author labels entered the fit."
+            else if (identical(x$format, "pdc101")) "Checked the source TSV, versioned gene IDs, batch suffixes and original column positions."
+            else if (identical(x$format, "tsv")) "TSV checks passed for row widths, unique genes and barcodes, and finite non-negative whole counts." else "10x checks passed for dimensions, coordinates, IDs and non-negative whole counts."),
           if (length(x$dropped_types)) shiny::tags$li(sprintf("Set aside non-RNA rows before computing totals: %s.",
                                                               paste(sprintf("%s %s", x$dropped_types, names(x$dropped_types)), collapse = ", "))),
           if (dupn) shiny::tags$li(sprintf("%d gene names repeat; stable IDs are used as keys and names kept as display labels.", dupn)),
@@ -505,7 +539,7 @@ exploreServer <- function(id, classroom_mex_dir) {
           p("Public 10x Genomics data: one healthy donor, Chromium v3, Cell Ranger 3.0.0 called cells. All 33,538 genes are present, including 13 MT- genes, so mitochondrial QC and reference annotation have the genes they need."),
           p("The raw droplets with 1 to 99 RNA counts from the same capture are bundled for the ambient RNA tools. No prior ambient correction was applied."),
           p("Select ", strong("Run through PCA"), ", then Neighbors → Build graph, maps and clusters, then Cell typing."))
-        else lesson_box("Low-count droplets",
+        else if (!identical(x$format, "pdc101")) lesson_box("Low-count droplets",
           shiny::p(sprintf("%s of %s barcodes have 1–99 UMIs, the default range SoupX uses to estimate the background profile.", fmt(sum(tot > 0 & tot < 100)), fmt(length(tot)))),
           # A low-count barcode alone cannot establish that a matched ambient sample is available.
           shiny::p("Prior filtering and corrections cannot be recovered from counts alone. Artifact review is optional. SoupX requires matched background droplets, currently bundled only with PBMC 1k.")))
@@ -875,7 +909,7 @@ exploreServer <- function(id, classroom_mex_dir) {
     })
     output$cmp <- shiny::renderUI({ shiny::req(input$gene); compare_panel(ref(), run(), input$gene, gene_label(loaded(), input$gene)) })
     output$export <- shiny::downloadHandler(
-      filename = function() sprintf("pencil-lab-mydata-%s.zip", run()$id),
+      filename = function() sprintf("singlecell-interactive-mydata-%s.zip", run()$id),
       content = function(file) {
         # Block mixed exports while browser inputs still describe different runs.
         req(is.null(returning()))

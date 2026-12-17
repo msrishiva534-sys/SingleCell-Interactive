@@ -69,7 +69,8 @@ In **Compare & export**, join the `key` in `withhold_curve.csv` to the correspon
 ## Verification
 
 ```sh
-. "$HOME/Library/Application Support/PencilLab/activate.sh"
+# Use the project's installed packages, including private libraries in paths containing spaces.
+export R_LIBS="$(Rscript --vanilla -e 'source("R/setup_plan.R"); pl_setup_environment(); cat(paste(.libPaths(), collapse=.Platform$path.sep))')"
 Rscript --vanilla tests/curve-study.R
 Rscript --vanilla tests/curve-session.R
 CHROMOTE_CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" Rscript --vanilla tests/e2e/test-curve.R

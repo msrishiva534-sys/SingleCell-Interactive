@@ -33,7 +33,7 @@ Suppose u and v are two cell vectors of gene shares in the same unscaled space. 
 
 **L = ln(1 + y/s)**, where s is a positive estimated cell-size factor scaled to arithmetic mean one. A larger factor divides a positive count more strongly. When comparing to simple depth normalization, use **d = n / mean(n)** and ln(1 + y/d). Both divisors now average one. A fixed target of 10,000 would also change the scale at which the added one matters.
 
-In [Lun and colleagues’ approach](https://doi.org/10.1186/s13059-016-0947-7), pooling gives more information about genes with many zeros. Pencil Lab calls `scran::quickCluster` to find roughly comparable cells, then `scran::computeSumFactors` with requested sizes 21, 26, …, 101 and `positive = FALSE`. It rejects invalid factors. The requirement for 200 cells with minimum precluster size 100 is a Pencil Lab safeguard. It is not a universal biological cutoff. Pooling alone cannot remove a batch effect.
+In [Lun and colleagues’ approach](https://doi.org/10.1186/s13059-016-0947-7), pooling gives more information about genes with many zeros. SingleCell Interactive calls `scran::quickCluster` to find roughly comparable cells, then `scran::computeSumFactors` with requested sizes 21, 26, …, 101 and `positive = FALSE`. It rejects invalid factors. The requirement for 200 cells with minimum precluster size 100 is a SingleCell Interactive safeguard. It is not a universal biological cutoff. Pooling alone cannot remove a batch effect.
 
 **Read the plot.** Horizontal position is d and vertical position is s, both on log axes. A point on the diagonal has identical factors. Below the line, the smaller pooled divisor yields a larger normalized value for a positive count. Select a point or a keyboard-accessible table row. The fitted model stays fixed.
 
@@ -62,7 +62,7 @@ If the whole gene row is zero, μ and V are both zero. The residual is undefined
 
 ## 4 · SCTransform v2
 
-Pencil Lab uses [sctransform::vst](https://rdrr.io/cran/sctransform/man/vst.html) directly with v2 settings. [Seurat’s wrapper](https://satijalab.org/seurat/reference/sctransform) has its own defaults and extra steps. Use the actual fitted bounds and solver when reproducing these values. In the [v2 model described by Choudhary and Satija](https://pmc.ncbi.nlm.nih.gov/articles/PMC8764781/), the depth slope is constrained and information is shared across genes to stabilize the noise estimates.
+SingleCell Interactive uses [sctransform::vst](https://rdrr.io/cran/sctransform/man/vst.html) directly with v2 settings. [Seurat’s wrapper](https://satijalab.org/seurat/reference/sctransform) has its own defaults and extra steps. Use the actual fitted bounds and solver when reproducing these values. In the [v2 model described by Choudhary and Satija](https://pmc.ncbi.nlm.nih.gov/articles/PMC8764781/), the depth slope is constrained and information is shared across genes to stabilize the noise estimates.
 
 **μ = exp(β₀ + β₁ log₁₀(n))**, **V = max(μ + μ²/θ, floor)**
 
@@ -117,7 +117,7 @@ The new code reads the fit. It never calls a normalization solver from a lesson.
 
 ### Repeat the new checks
 
-From the project root with the Pencil Lab environment activated, use these commands. The package tests require the named backends. The browser test needs local Chrome.
+From the project root with the SingleCell Interactive environment activated, use these commands. The package tests require the named backends. The browser test needs local Chrome.
 
 ```sh
 Rscript --vanilla tests/normalization-lesson.R

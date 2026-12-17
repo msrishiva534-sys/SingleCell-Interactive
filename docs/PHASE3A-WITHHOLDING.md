@@ -2,7 +2,7 @@
 
 **Result on the small PBMC panel.** All nine platelet-like barcodes have GP9 counts. The same nine stay together when GP9 leaves the calculation, even after PPBP and PF4 have already gone. Five directed nearest-neighbor choices change across the 80 cells. This is evidence of sensitivity in local geometry alongside stable membership.
 
-## Try it in Pencil Lab
+## Try it in SingleCell Interactive
 
 1. Open **Explore my data → Load PBMC example**. Use the small 80-cell, 230-gene panel. Leave the original default settings and run through PCA.
 2. Under **Neighbors** build the graph with 30 PCs, 15 neighbors and Euclidean distance. Under **Clusters**, run Leiden at resolution 1 and seed 42. The example does not require a UMAP.
@@ -117,7 +117,8 @@ In **Compare & export**, look in `after_pca/`. The four files are `withhold_cell
 From the application root with the persistent local runtime, run the following commands. Chrome and installed optional methods are required for the last two.
 
 ```sh
-. "$HOME/Library/Application Support/PencilLab/activate.sh"
+# Use the project's installed packages, including private libraries in paths containing spaces.
+export R_LIBS="$(Rscript --vanilla -e 'source("R/setup_plan.R"); pl_setup_environment(); cat(paste(.libPaths(), collapse=.Platform$path.sep))')"
 Rscript --vanilla tests/withhold-refit.R
 Rscript --vanilla tests/withhold-study.R
 Rscript --vanilla tests/withhold-session.R

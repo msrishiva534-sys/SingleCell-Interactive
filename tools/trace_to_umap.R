@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Run from the Pencil Lab folder. See tools/trace_to_umap.md.
+# Run from the SingleCell Interactive folder. See tools/trace_to_umap.md.
 # Classroom: Rscript --vanilla tools/trace_to_umap.R
 # One called-cell matrix: Rscript --vanilla tools/trace_to_umap.R --called-tsv counts.tsv output-folder
 
@@ -9,7 +9,7 @@ if (!real && length(args) > 1L)
   stop("Use [output-folder] for the classroom or --called-tsv FILE output-folder.")
 out <- if (length(args)) tail(args, 1L) else "trace-umap"
 if (file.exists(out)) stop("Please choose a new output folder. Already exists: ", out)
-if (!file.exists("R/import.R")) stop("Start in the folder containing Pencil-Lab.Rproj.")
+if (!file.exists("R/import.R")) stop("Start in the folder containing SingleCell-Interactive.Rproj.")
 packages <- c("Matrix", "jsonlite", "uwot", if (real) c("FNN", "irlba"))
 missing_packages <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
 if (length(missing_packages)) stop("Install these R packages first: ", paste(missing_packages, collapse = ", "))

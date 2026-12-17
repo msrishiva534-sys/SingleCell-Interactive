@@ -134,7 +134,7 @@ pl_scran_factors <- function(counts, min_size = 100L, seed = 42L) {
   for (p in c("scran", "scuttle", "SingleCellExperiment"))
     if (!requireNamespace(p, quietly = TRUE)) stop("scran pooling needs the R package ", p, ". Run tools/setup_annotation.R.")
   if (ncol(counts) < 2 * min_size)
-    stop(sprintf("Pencil Lab requires at least %d cells for min.size = %d. This set has %d. Use the log target or a larger capture.",
+    stop(sprintf("SingleCell Interactive requires at least %d cells for min.size = %d. This set has %d. Use the log target or a larger capture.",
                  2 * min_size, min_size, ncol(counts)))
   sce <- SingleCellExperiment::SingleCellExperiment(list(counts = counts))
   cl <- pl_with_seed(seed, scran::quickCluster(sce, min.size = min_size))

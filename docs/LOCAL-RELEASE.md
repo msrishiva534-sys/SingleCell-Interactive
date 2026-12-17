@@ -1,10 +1,18 @@
 # Local release check
 
-## Scope
+## Setup and version checks
 
-The local candidate passed **74 of 74 process-level cases**, with zero skipped or incomplete cases and 248 matching source fingerprints. Each case contains its own assertions. Counts from overlapping browser reruns and supplemental simulations are kept separate. The earlier [Phase 3C](PHASE3C-CURVES.md) snapshot passed 69 of 69 cases before this work began.
+The setup review used an Apple silicon Mac with R 4.6.1, Bioconductor 3.23 and CPython 3.9.6. It covered a new private R library on this Mac, which already had some system R packages and developer tools. A separate installer run recreated the private Python environment, fetched both immune models and the two SingleR references and verified all three public downloads. Repeated installations reused verified files. Full setup and offline verification were exercised through the background worker. A pristine installation on a different computer remains untested.
 
-The reference environment is the existing Apple Silicon Mac, R 4.6.1, the private Pencil Lab packages, cached references, Python model environment and headless Chrome. The archived status.tsv records each case, exit code and elapsed seconds. The release runner checks positive completion markers and explicit skips, then compares SHA-256 hashes with the working directory. Screenshots, public validation downloads, environments and Git metadata stay outside the build. The bundled classroom and PBMC examples plus the existing import fixtures remain inside.
+The [R lockfile](../renv.lock) was built with renv 1.3.1. An independent traversal of installed package descriptions matched 87 required packages for Basic and 277 for Full. The [Python constraints](../tools/requirements-macos-arm64-py39.txt) matched all 52 installed runtime packages. In a separate repair test, a deliberately outdated private copy of digest masked the system package. The normal launcher restored just digest 0.6.39 into the private override, preserved the original test copy and served Setup. This test covers a single CRAN repair. It does not establish that every older binary or source build will remain available.
+
+For the [PDC101 example](INDEPENDENT-VALIDATION.md#try-both-pdc101-batches-in-explore), an independent conversion checked all 11,843,733 nonzero counts and their positions. Both batches completed PCA with 2,000 selected genes and 30 components. Estimated workspace was 290.6 and 392.0 MiB under the normal 512 MiB analysis threshold. These are calculations by the estimator, not measured peak RAM. A separate browser run checked both batch choices, QC context and returning to the bundled PBMC example. No sort labels enter the fitted model.
+
+## Previous release scope
+
+The preceding prototype passed **74 of 74 process-level cases**, with zero skipped or incomplete cases and 248 matching source fingerprints. Each case contains its own assertions. Counts from overlapping browser reruns and supplemental simulations are kept separate. The earlier [Phase 3C](PHASE3C-CURVES.md) snapshot passed 69 of 69 cases before this work began.
+
+The reference environment is the existing Apple Silicon Mac, R 4.6.1, the private SingleCell Interactive packages, cached references, Python model environment and headless Chrome. The archived status.tsv records each case, exit code and elapsed seconds. The release runner checks positive completion markers and explicit skips, then compares SHA-256 hashes with the working directory. Generated test captures, optional public downloads, environments and Git metadata stay outside the build. Two illustrated README examples ship with the guide. The bundled classroom and PBMC examples plus the existing import fixtures remain inside.
 
 ## Coverage
 
@@ -21,7 +29,7 @@ The [independent validation replay](INDEPENDENT-VALIDATION.md) has a separate re
 
 ## Repeating the checks
 
-The full session record and machine-specific launcher are kept outside this repository. See the [test commands](../README.md#tests) and the [data validation protocol](INDEPENDENT-VALIDATION.md). The 248 fingerprints describe the tested local checkout. This snapshot has the same executable code, tests and bundled data, with introductory documents adapted for this repository.
+The full session record and machine-specific launcher are kept outside this repository. See the [test commands](../README.md#tests) and the [data validation protocol](INDEPENDENT-VALIDATION.md). The 248 fingerprints describe the tested local checkout. That record predates the installer, per-batch reader and package version tests described above.
 
 ## Remaining limits
 

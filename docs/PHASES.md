@@ -1,4 +1,4 @@
-# Pencil Lab phase checklist
+# SingleCell Interactive phase checklist
 
 This checklist counts tested milestones. It does not estimate a percentage of research or engineering effort.
 
@@ -18,6 +18,7 @@ This checklist counts tested milestones. It does not estimate a percentage of re
 - [x] **Independent measurements and targeted stress tests.** Follow sorted populations through QC, compare RNA neighborhoods to held-out surface proteins, and change reference sets on the same pancreatic cells. [Methods, limits and replay](INDEPENDENT-VALIDATION.md)
 - [x] **QC and graph explanations through UMAP.** Inspect the depth plot, QC references, scree plot, directed weights, ties, graph pruning and map affinity for a chosen pair. [Worked examples](QC-GRAPH-REVIEW.md)
 - [x] **Local release checks.** Test import, state changes, real optional backends, browser interactions, exports and an extracted application using the configured Mac runtime. [Scope and replay](LOCAL-RELEASE.md)
+- [x] **First launch and optional tools.** Choose an installation plan, verify local tools and retrieve selected public datasets from their sources. [Setup and first example](../README.md#first-launch-on-a-mac)
 
 ## Open research and release decisions
 

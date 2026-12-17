@@ -1,4 +1,4 @@
-# Run from Pencil Lab with Rscript --vanilla tests/panel-controls.R.
+# Run from SingleCell Interactive with Rscript --vanilla tests/panel-controls.R.
 for (f in list.files("R", "[.]R$", full.names = TRUE)) source(f)
 failures <- character()
 check <- function(label, expr) {

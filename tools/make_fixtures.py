@@ -1,4 +1,4 @@
-"""Generate the bad/edge MEX fixtures in pencil-lab/tests/fixtures/.
+"""Generate the bad/edge MEX fixtures in singlecell-interactive/tests/fixtures/.
 
 Run:  python -I tools/make_fixtures.py
 Each fixture is derived from the classroom (tools/make_classroom.py) with ONE defect.

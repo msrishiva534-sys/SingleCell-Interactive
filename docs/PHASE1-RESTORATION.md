@@ -65,7 +65,7 @@ R 4.6.1 on Apple silicon, Shiny 1.14.0, Matrix 1.7.6, Plotly 4.12.1, Seurat 5.5.
 
 The original `tests/artifacts.R` scores 1,222 called cells before app QC and produced 37 doublet calls. The live restoration test starts with a different cohort. The numbers cannot be compared as accuracy rates. [SoupX integer rounding](https://rdrr.io/cran/SoupX/src/R/adjustCounts.R) adds a Bernoulli draw with probability equal to the fractional remainder. The current wrapper does not fix the rounding seed. Each adoption matches its own preview, and the count fingerprint distinguishes results. Exact repeatability across independent SoupX runs remains open.
 
-The R checks emitted upstream deprecation warnings, including sparse matrix construction and scran and scuttle functions. The small browser run also logged a connection warning at shutdown after its assertions. The NGS Analysis post-count QC preflight found Scanpy 1.10.3. The plugin informed the QC and evidence checks. Pencil Lab ran its own analysis code.
+The R checks emitted upstream deprecation warnings, including sparse matrix construction and scran and scuttle functions. The small browser run also logged a connection warning at shutdown after its assertions. The NGS Analysis post-count QC preflight found Scanpy 1.10.3. The plugin informed the QC and evidence checks. SingleCell Interactive ran its own analysis code.
 
 ## Reproducing the checks
 

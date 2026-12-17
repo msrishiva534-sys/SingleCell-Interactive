@@ -1,6 +1,6 @@
 # Research use and validation
 
-Pencil Lab supports inspection of count matrices, QC sensitivity checks and tracing a gene from its count to its log-normalized value. Use one capture at a time. Keep the original matrix with the exported parameters, decisions and QC metrics.
+SingleCell Interactive supports inspection of count matrices, QC sensitivity checks and tracing a gene from its count to its log-normalized value. Use one capture at a time. Keep the original matrix with the exported parameters, decisions and QC metrics.
 
 ## What was checked
 

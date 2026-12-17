@@ -1,4 +1,4 @@
-# Run from Pencil Lab with Rscript --vanilla tests/e2e/test-qc-upload.R.
+# Run from SingleCell Interactive with Rscript --vanilla tests/e2e/test-qc-upload.R.
 # Exercise raw-mode file handling with public PBMC counts and synthetic calls.
 # The supplied small panel originally contains called cells. This is not a cell-calling benchmark.
 Sys.setenv(NOT_CRAN = "true", no_proxy = "127.0.0.1,localhost")

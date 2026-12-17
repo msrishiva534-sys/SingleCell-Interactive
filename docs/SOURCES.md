@@ -1,4 +1,4 @@
-# Pencil Lab: method sources, defaults and caveats
+# SingleCell Interactive: method sources, defaults and caveats
 
 Compiled 2026-12-16. This file adds to `docs/LITERATURE.md` and does not repeat it. LITERATURE.md
 already covers SoupX pooling, contamination-fraction algebra, adjustCounts, scDblFinder doublet

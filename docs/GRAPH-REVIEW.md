@@ -2,11 +2,11 @@
 
 This review records design recommendations for later phases. The current repair keeps the existing analytical methods. The workflow examples below provide useful research conventions. They do not measure how often researchers use each plot.
 
-## What the OSCA PBMC plots can teach Pencil Lab
+## What the OSCA PBMC plots can teach SingleCell Interactive
 
-The [Bioconductor 3.24 index](https://bioconductor.org/books/3.24/OSCA.workflows/) and [release index](https://bioconductor.org/books/release/OSCA.workflows/) both identify version 1.21.0. The figure review used the accessible [release chapter, sections 3.2–3.8](https://bioconductor.org/books/release/OSCA.workflows/unfiltered-human-pbmcs-10x-genomics.html), whose session reports BiocVersion 3.24.0. Its raw 10x PBMC 4k example starts before cell calling. Pencil Lab’s PBMC 1k starts with 1,222 called barcodes. The plots offer design examples. The workflow alone cannot establish common practice, biological accuracy or cutoffs for another capture.
+The [Bioconductor 3.24 index](https://bioconductor.org/books/3.24/OSCA.workflows/) and [release index](https://bioconductor.org/books/release/OSCA.workflows/) both identify version 1.21.0. The figure review used the accessible [release chapter, sections 3.2–3.8](https://bioconductor.org/books/release/OSCA.workflows/unfiltered-human-pbmcs-10x-genomics.html), whose session reports BiocVersion 3.24.0. Its raw 10x PBMC 4k example starts before cell calling. SingleCell Interactive’s PBMC 1k starts with 1,222 called barcodes. The plots offer design examples. The workflow alone cannot establish common practice, biological accuracy or cutoffs for another capture.
 
-| OSCA example | Pencil Lab today | Recommended extension and interpretation |
+| OSCA example | SingleCell Interactive today | Recommended extension and interpretation |
 |---|---|---|
 | [Advanced Fig. 7.1, archived edition](https://www.bioconductor.org/books/3.21/OSCA.advanced/droplet-processing.html) plots total UMIs against descending barcode rank. Workflow §3.3 runs `emptyDrops` at FDR ≤ 0.001. | Import requires supplied calls for raw uploads. | Offer log–log rank only for complete unfiltered counts. Report zero totals separately. Mark supplied calls and any estimated knee separately. The bend alone can miss low-RNA cells. |
 | [Fig. 3.1](https://bioconductor.org/books/release/OSCA.workflows/tenx-unfiltered-pbmc4k_files/figure-html/unref-unfiltered-pbmc-qc-1.png) shows individual QC values. [Fig. 3.2](https://bioconductor.org/books/release/OSCA.workflows/tenx-unfiltered-pbmc4k_files/figure-html/unref-unfiltered-pbmc-mito-1.png) pairs total counts with mitochondrial percentage. | Four histograms in `mod_explore.R` show marginal distributions. The MT rule requires both a high log-odds outlier and a high raw percentage. | Link each barcode to log-scaled total versus 100 × MT counts / total. Distinguish flags from final decisions. Show unavailable MT and zero totals separately. A high percentage is a proxy for damage. |
@@ -21,7 +21,7 @@ Start with linked QC and the scree curve, then add per-cell marker distributions
 
 The mathematics review compared the [GenomicsClass textbook](https://genomicsclass.github.io/book/) with the R source. This review checks definitions and assumptions. For numerical comparisons, see [the Phase 1 results](PHASE1-RESTORATION.md).
 
-| Book reference | Pencil Lab calculation | Interpretation and cautions |
+| Book reference | SingleCell Interactive calculation | Interpretation and cautions |
 |---|---|---|
 | [Exploratory analysis](https://genomicsclass.github.io/book/pages/exploratory_data_analysis.html) | In `R/mod_explore.R`, `qc_plot` and `gplots` use `hist_bins` to summarize distributions and link bins to barcodes. | Check which cells entered each histogram. QC plots show candidates with available values. Gene plots use retained cells. A spike at zero alone cannot identify why a gene went undetected. |
 | [Robust summaries](https://genomicsclass.github.io/book/pages/robust_summaries.html) | `qc_limits` in `R/qc.R` uses positive-total candidates with available measurements. Spread is the median absolute deviation from the median. The book multiplies this by 1.4826. | With the same observations, transformation and positive spread, five app MADs equal roughly 3.37 book MADs. At zero spread, `qc_flags` sends departures for review. The book supplies no biological cutoff for these cells. |

@@ -193,6 +193,18 @@ backtrace_html <- function(run, gene, bc, gene_label = gene, unit = "bag") {
   raw_line <- if (raw_val > 0) sprintf("matrix.mtx entry: \"%d %d %s\"", f$mtx_row, match(bc, colnames(run$raw)), fmt(raw_val))
     else "No entry in matrix.mtx: zero counts are not stored in a sparse file."
   if (identical(run$format, "tsv")) raw_line <- sprintf("TSV line %d, field %d contains %s.", f$mtx_row + 1L, match(bc, colnames(run$raw)) + 1L, fmt(raw_val))
+  if (identical(run$format, "pdc101")) {
+    # Count the header as line 1 and both gene metadata fields before the original cell columns.
+    field <- unname(run$pdc_columns[[bc]])
+    coord <- sprintf("TSV line %d, field %d (%s)", f$mtx_row + 1L, field, gene)
+    raw_line <- sprintf("PDC101 · TSV line %d, field %d contains %s.", f$mtx_row + 1L, field, fmt(raw_val))
+  }
+  if (identical(run$format, "baron")) {
+    # The source file has one cell per row. Field 4 holds the first gene after the metadata.
+    line <- unname(run$baron_rows[[bc]])
+    coord <- sprintf("CSV line %d, field %d (%s)", line, f$mtx_row, gene)
+    raw_line <- sprintf("GSM2230758 · CSV line %d, field %d contains %s.", line, f$mtx_row, fmt(raw_val))
+  }
   if (!bc %in% run$retained) {
     why <- if (bc %in% run$candidates) run$review$reasons[run$review$barcode == bc] else "set aside before QC"
     return(shiny::tagList(

@@ -1,11 +1,11 @@
-# Build Pencil-Lab-Next.zip next to this project folder, then extract it to a temp
+# Build a ZIP named for the checkout next to this project folder, then extract it to a temp
 # folder and check that the app starts from the clean copy.
 #   Rscript --vanilla tools/package.R
 # Excludes caches, model files, private inputs, local libraries, browser profiles,
-# screenshots and R session files. Only files listed by `keep()` are shipped.
+# screenshots and R session files. Exclude the optional archives even if stored inside the checkout.
 user_lib <- Sys.getenv("R_LIBS_USER")
 if (nzchar(user_lib) && dir.exists(user_lib)) .libPaths(c(user_lib, .libPaths()))
-stopifnot(file.exists("app.R"), file.exists("Pencil-Lab.Rproj"))
+stopifnot(file.exists("app.R"), file.exists("SingleCell-Interactive.Rproj"))
 root <- normalizePath(".")
 name <- basename(root)
 files <- list.files(".", recursive = TRUE, all.files = TRUE, no.. = TRUE)
@@ -13,7 +13,10 @@ drop <- grepl("(^|/)(\\.Rproj\\.user|\\.git|renv|packrat|__pycache__|\\.ipynb_ch
   grepl("(^|/)\\.(Rhistory|RData|DS_Store)$", files) |
   grepl("\\.(rds|RData|pkl|h5|h5ad|loom|log|errors|tmp)$", files, ignore.case = TRUE) |
   grepl("^tests/e2e/(screens|screens-next)/", files) |
-  grepl("(^|/)(browser-profile|celltypist-venv|PencilLab)(/|$)", files)
+  grepl("(^|/)(browser-profile|celltypist-venv|PencilLab|SingleCellInteractive|runtime-r[0-9.]+-[^/]+)(/|$)", files)
+# Keep the optional downloads out of a source distribution, including custom cache locations.
+drop <- drop | basename(files) %in% c("GSE84133_RAW.tar", "GSE229791_PDC101.gex.matrix.txt.gz",
+                                      "pbmc_1k_protein_v3_filtered_feature_bc_matrix.tar.gz")
 ship <- files[!drop]
 big <- ship[file.size(ship) > 20 * 2^20]
 if (length(big)) stop("Unexpected large files: ", paste(big, collapse = ", "))
@@ -38,7 +41,7 @@ ok <- FALSE
 for (i in 1:60) {
   Sys.sleep(1)
   page <- tryCatch(suppressWarnings(readLines(sprintf("http://127.0.0.1:%d/", port), warn = FALSE)), error = function(e) NULL)
-  if (length(page) && any(grepl("Pencil Lab", page)) && any(grepl("Load PBMC 1k", page))) { ok <- TRUE; break }
+  if (length(page) && any(grepl("SingleCell Interactive", page)) && any(grepl("Load PBMC 1k", page))) { ok <- TRUE; break }
   if (!p$is_alive()) break
 }
 log <- tryCatch(p$read_output(), error = function(e) "")

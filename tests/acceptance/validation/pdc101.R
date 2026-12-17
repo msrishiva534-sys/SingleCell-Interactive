@@ -32,7 +32,7 @@ settings <- list(n=2000L,npc=30L,scale=TRUE,seed=42L)
 assess <- function(lane) {
   ids <- cells$barcode[cells$lane==lane]
   data <- list(counts=x[,ids,drop=FALSE],features=genes,barcodes=ids,format="PDC101",labels=blank_labels(ids))
-  # Evaluate Pencil Lab's own default decision rule without tailoring it to a sorted population.
+  # Evaluate SingleCell Interactive's own default decision rule without tailoring it to a sorted population.
   qc <- run_pipeline(data,list(top_k=20L,target_fixed=10000))
   keep <- qc$retained
   all_labels <- setNames(cells$truth,cells$barcode)[ids]

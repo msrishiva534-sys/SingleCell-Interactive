@@ -1,8 +1,81 @@
-# SingleCell-Interactive
+# SingleCell Interactive
 
-**Pencil Lab** is a local R and Shiny prototype for exploring how single-cell RNA sequencing decisions affect individual observations and downstream results.
+Follow a single RNA count from the original matrix through quality control, normalization, PCA, neighbors, UMAP and clustering. Compare two runs on the same cells to see which conclusions depend on your choices. This R and Shiny prototype runs on your computer.
 
-Open **Pencil-Lab.Rproj** and run **app.R**. Use **run.R** to install missing core dependencies. Start with the classroom or a bundled PBMC example before loading a count matrix.
+## First launch on a Mac
+
+1. Install [R for macOS](https://cran.r-project.org/bin/macosx/) for your processor. The launcher requires R 4.3 or later. We tested R 4.6.1 on Apple silicon. [RStudio Desktop](https://posit.co/download/rstudio-desktop/) is optional.
+2. On GitHub choose **Code → Download ZIP** and extract the entire folder, or clone the repository. Keep `R/`, `www/`, `tools/` and `data/` beside `run.R`.
+3. Open **SingleCell-Interactive.Rproj** in RStudio, open **run.R** and click **Source**. Keep R running. The launcher installs missing core packages from CRAN, then opens **Setup** in a browser. The first launch needs internet access if packages are missing.
+4. Choose **Basic** for a first lesson. Leave the dataset boxes empty and click **Install selected**. Once setup completes, click **Continue to Explore → Load PBMC example → Run through PCA**. [Trace a real IL7R count](#try-the-pbmc-example-offline) or open **Learn** for the pencil classroom.
+5. Use **Setup** again whenever you want more tools. After installing optional methods, stop the app, restart R and source **run.R** again. Subsequent launches open Learn after a successful setup. You can also use **Run App** in `app.R` once the core is installed.
+
+**Terminal alternative** — From the extracted project folder, run `Rscript --vanilla run.R`. For a fixed port use `Rscript --vanilla run.R 3838` and open [the local app](http://127.0.0.1:3838/). Stop it with Ctrl+C in Terminal or Esc in RStudio. Export any results you want to keep before closing the session or replacing a dataset.
+
+[View the setup screen](docs/Setup.png) · [See the PBMC PCA example](docs/PBMC-PCA.png) · [Browse the project checklist](docs/PHASES.md)
+
+## Choose an installation
+
+| Plan | What it adds |
+|---|---|
+| **Basic** | Classroom, two bundled PBMC examples, matrix import, QC, basic normalization, PCA, graphs, UMAP, clustering and manual marker review |
+| **Full** | Basic plus all three optional groups below |
+| **Custom** | Basic plus only the groups you check |
+
+- **Analysis methods** adds scran, SCTransform, SoupX, DecontX and scDblFinder with their dependencies.
+- **SingleR** installs the R tools and caches two celldex references. Monaco supports broad and fine immune labels. The Human Primary Cell Atlas provides a broader tissue reference.
+- **CellTypist** creates a private Python environment and downloads two immune models. For this option and Full, install a [working Python 3](https://docs.python.org/3/using/mac.html) with `venv` and `pip` visible to R. We tested Python 3.9.6 with CellTypist 1.7.1. Model files must pass SHA-256 checks before loading.
+
+When a compatible binary is unavailable, an Apple silicon source build for SingleR may also fetch a 3.9 MB [R for macOS OpenSSL archive](https://mac.r-project.org/bin/darwin23/arm64/). The installer verifies its SHA-256 and uses two static libraries temporarily, without changing the system.
+
+Allow several GB for a new Full installation, including temporary files. Package sizes depend on what is already installed. The review panel shows available space and the additional dataset transfer separately. **Full leaves all datasets optional.** You can use Basic even if an optional tool is unavailable.
+
+**Verify only** checks the current selection locally, without installing or marking setup complete. It checks packages, tests selected annotation methods on 80 bundled PBMCs, and checks selected archives. The analysis probe runs scran and SCTransform and checks that the artifact packages load. A successful probe checks that the software runs. Review gene overlap, tissue, species and independent markers before accepting a prediction.
+
+## Optional public datasets
+
+Select datasets in **Setup → Add public datasets** and click **Install selected**. The app requests the original archives over HTTPS, verifies their sizes and SHA-256 checksums, and reuses valid local copies. The three optional downloads total **53.2 MB**. The repository contains the small bundled examples and test fixtures. It excludes these three external archives, your uploads and the reference caches.
+
+| Source | Download | How to use it |
+|---|---:|---|
+| [10x PBMC with surface proteins](https://www.10xgenomics.com/datasets/1-k-pbm-cs-from-a-healthy-donor-gene-expression-and-cell-surface-protein-3-standard-3-0-0) | 5.5 MB | Explore the 713 cells using RNA only. The separate validation uses 17 antibody features as independent measurements. |
+| [Baron pancreas, GSE84133](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE84133) | 29.1 MB | The whole archive downloads. Explore opens the 600 cells from `human2_lib2` without author labels. Trace a gene to its CSV line and field. Mitochondrial mapping is unavailable. |
+| [PDC101 sorted blood, GSE229791](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE229791) | 18.6 MB | One download gives two separate Explore choices. Batch 0 contains 3,927 cells and batch 1 contains 6,560 cells. |
+
+In **Explore my data → Installed examples**, choose 10x, Baron or either PDC101 batch and click **Load selected example**. This menu appears only when an interactive archive passes verification. The two original PBMC buttons work without these downloads.
+
+### What is a PDC101 batch?
+
+The source file marks two groups of cells from **one donor**. A batch is a processing group. Each group contains several cell types. Six barcode sequences occur in both groups, so the app keeps the `-0` or `-1` endings to tell those cells apart. Sort labels stay out of the RNA analysis.
+
+Open one batch and look at **Import report**. The default quality control (QC) rules retain 3,534 of 3,927 cells in batch 0 and 6,045 of 6,560 in batch 1. Each batch supplies its own reference distribution. In **Quality control**, examine how changing the upper limit on detected genes affects which cells are flagged. A high gene count alone can exclude genuine monocytes. The [independent validation](docs/INDEPENDENT-VALIDATION.md) compares the retained cells with the original sorting labels.
+
+## How dependency repair works
+
+There is no separate environment to activate. Start with **run.R**. For the closest match use **R 4.6.1** and the tested **Bioconductor 3.23** release. The [renv lockfile](renv.lock) records 277 R packages across all groups, including the 87 used by Basic. It includes dependencies brought in by other packages. The launcher and Setup use the first copy R finds in its library search order.
+
+- On R 4.6, the launcher checks the core and Setup checks the groups you select. Missing packages are installed first. If versions differ, a separate R process uses [renv's transactional restore](https://rstudio.github.io/renv/reference/restore.html) in a private `resolved/` directory. It requests only the differing versions. Installed system packages stay in place. No edits to your R startup profile are needed.
+- On a different R series, the installer uses packages compatible with that series and reports version differences to the R process. It does not force an incompatible Bioconductor release. Matching version numbers cannot guarantee identical results across systems. A missing historical build or system library can still prevent a repair. Read the failed step before interpreting a result.
+- When installing CellTypist into a managed CPython 3.9 environment on Apple silicon with macOS 14 or later, the installer applies [52 tested Python constraints](tools/requirements-macos-arm64-py39.txt). Other Python versions use the package resolver for CellTypist 1.7.1. Existing working interpreters are left in place. You can point `PENCIL_CELLTYPIST_PYTHON` to a working Conda interpreter if you already use one.
+- **Verify only** performs local checks. For a strict comparison of all R dependencies on a fully configured machine, run `Rscript --vanilla tests/setup-versions.R` in the project directory. That script also checks the structure of the Python constraints. Model and dataset checksums are checked separately during setup.
+
+## Storage and troubleshooting
+
+- **Where are the files?** Expand **Setup → Storage locations**. New Mac installs use `~/Library/Application Support/SingleCellInteractive/runtime-r<major.minor>-<arch>/`. A matching earlier installation is reused in place. Packages, references, models and public archives persist across sessions. A new R series or processor architecture gets a separate runtime.
+- **An install stopped.** Read the failed step, check the connection and disk space, and repeat just that selection. Verified downloads are reused. If a public archive fails its checksum, move it out of the dataset folder before retrying. Keep the original until the replacement verifies.
+- **R cannot load a package.** Restart R, then source `run.R`. Check [Bioconductor compatibility](https://bioconductor.org/install/) with your R release. If R has to compile packages, consult the [Mac build tools guide](https://mac.r-project.org/tools/).
+- **Python cannot be found.** In the R console check `Sys.which("python3")`. If necessary install Python, reopen RStudio, and retry **Custom → CellTypist**. A Terminal check is `python3 -c 'import venv, ensurepip'`.
+- **Advanced configuration.** Before starting R, set `PENCIL_SETUP_HOME` to choose a runtime or `PENCIL_DEMO_DIR` for public archives. Existing `PENCIL_RUNTIME`, `PENCIL_CACHE`, `PENCIL_CELLTYPIST_MODELS` and `PENCIL_CELLTYPIST_PYTHON` settings remain supported. An explicit Python executable must already import CellTypist. The installer manages its own private environment only.
+
+For scripted use, run these commands from the project root after launching once. The inventory can report missing components with a successful exit. The group checks fail if a requested backend is unavailable.
+
+```sh
+Rscript --vanilla tools/setup_annotation.R --check                 # Inventory only
+Rscript --vanilla tools/setup_annotation.R --group=singler         # Install and test one group
+Rscript --vanilla tools/setup_annotation.R --group=all --check     # Test optional methods offline
+```
+
+Supported groups are `analysis`, `singler`, `celltypist` and `all`. Omitting both flags installs and tests all optional groups. This command leaves the dataset selection to Setup.
 
 ## Guided experiments
 
@@ -31,34 +104,6 @@ This prototype supports exploratory research and teaching. A stable cluster alon
 - **PCA** at the top of the window is the classroom simulation. The **PCA** tab inside **Explore my data** follows the cells in the currently selected matrix.
 - **About** summarizes what the app calculates and what it leaves to other tools.
 
-## Start in RStudio
-
-1. Clone the repository or extract the entire ZIP. Open **Pencil-Lab.Rproj** in the project folder.
-2. Open **app.R** and click **Run App**. Keep the R session running while you work.
-3. If a package is missing, open **run.R** and click **Source** instead. This launcher installs missing dependencies from CRAN. Internet access is only needed for installation.
-
-From Terminal, run `Rscript run.R` in the project directory. Shiny picks an available local port. Use `Rscript run.R 3838` to specify a port without opening a browser. To stop, press Esc in RStudio or Ctrl+C in Terminal.
-
-The app needs R ≥ 4.3. `run.R` installs any missing core packages from CRAN: `shiny`, `Matrix`,
-`ggplot2`, `DT`, `jsonlite`, `digest` and `zip`, plus `callr`, `uwot`, `igraph`, `plotly` and
-`irlba` for the graph, maps and clusters.
-
-### Optional backends (one-time, needs internet once)
-
-```
-Rscript tools/setup_annotation.R --check   # report what is present; installs nothing
-Rscript tools/setup_annotation.R           # install and verify
-```
-
-This installs SingleR, celldex, scran, scuttle, sctransform, SoupX, decontX and scDblFinder
-into your user library. It caches MonacoImmuneData and HumanPrimaryCellAtlasData under
-`tools::R_user_dir("PencilLab", "cache")` (override with `PENCIL_CACHE`). It also creates a
-private Python venv for CellTypist 1.7.1 and downloads Immune_All_High/Low v2, which are
-loaded only after their SHA-256 matches. To use your own Python, set
-`PENCIL_CELLTYPIST_PYTHON`, and set `PENCIL_CELLTYPIST_MODELS` for a model folder. Nothing in
-the app downloads during navigation. When a backend is missing, its card says why and names
-the command to run. Manual marker review always works offline.
-
 ## Try the PBMC example offline
 
 1. Choose **Explore my data → Load PBMC example**. This opens the 80-cell, 230-gene subset from SeuratObject. Keep the defaults to reproduce the [example screen](docs/PBMC-PCA.png). The example resets QC and PCA settings and clears the previous fit and reference. Export any run you want to keep before switching data.
@@ -66,7 +111,7 @@ the command to run. Manual marker review always works offline.
 3. Open **PCA** inside Explore. Keep two PCs. On the right, the dashed line connects this cell's reconstruction to the original point in the standardized gene space. Its length is √(306.13866 − 14.73714) ≈ 17.07. Select **Show the math** for the calculation. Try increasing the number of PCs and watch the distance shrink.
 4. Across the 80 cells, the first two PCs keep 60.2809 ÷ 230 × 100 ≈ 26.21% of total variance. The remaining 73.79% is the share left out. The 230 here is the sum of the sample variances of 230 standardized genes, each with variance 1.
 
-The [bundled counts and their source](data/examples/README.md) are separate from the classroom data. No Seurat installation or example download is required. See [Phase 1 evidence](docs/PHASE1-EVIDENCE.md) for limits on biological interpretation.
+The [bundled counts and their source](data/examples/README.md) are separate from the classroom data. No Seurat installation or external example download is required. See [Phase 1 evidence](docs/PHASE1-EVIDENCE.md) for limits on biological interpretation.
 
 ## Opening your own data
 
@@ -120,7 +165,22 @@ perturbation modeling. Never feed the displayed log values into a count model.
 
 ## Tests
 
-Run from this folder. The smoke and Learn checks use the app dependencies. The Seurat check also requires Seurat, SeuratObject and data.table. The original optional test suites require testthat and shinytest2 with a compatible Chrome browser.
+Before running standalone tests on macOS, open Terminal in the project folder. Expose the libraries installed by Setup to this shell. The last two commands verify the three archives and run the four interactive examples through PCA. Select all three downloads first. If you changed the public dataset directory, supply a copy of the archives under a test runtime’s `data/` folder for that test.
+
+```sh
+# Use the project's installed packages, including private libraries in paths containing spaces.
+export R_LIBS="$(Rscript --vanilla -e 'source("R/setup_plan.R"); pl_setup_environment(); cat(paste(.libPaths(), collapse=.Platform$path.sep))')"
+runtime="$(Rscript --vanilla -e 'source("R/setup_plan.R"); cat(pl_setup_root())')"
+Rscript --vanilla tests/setup-versions.R
+Rscript --vanilla tests/setup-brand.R
+Rscript --vanilla tests/setup-plan.R
+Rscript --vanilla tests/setup-backends.R
+Rscript --vanilla tests/e2e/test-setup.R
+Rscript --vanilla tests/setup-demos.R "$runtime"
+Rscript --vanilla tests/setup-pdc.R "$runtime"
+```
+
+Run from this folder. The smoke and Learn checks use the app dependencies. The Seurat check also requires Seurat, SeuratObject and data.table. Browser tests also require shinytest2, chromote and a compatible Chrome browser. The unit suite needs testthat. These development packages are separate from the installation plans.
 
 ```
 Rscript tests/phase-pbmc.R
@@ -167,7 +227,8 @@ python -I tools/make_classroom.py && python -I tools/make_fixtures.py && python 
 ## Layout
 
 ```
-app.R, run.R            UI wiring and launcher (no math here)
+app.R, run.R            UI wiring and launcher
+R/setup_*.R             setup choices, verified downloads and functional checks
 R/import.R              10x MEX / CSV reader and validation
 R/qc.R                  metrics, MAD limits, flags
 R/review.R              membership decisions and overrides

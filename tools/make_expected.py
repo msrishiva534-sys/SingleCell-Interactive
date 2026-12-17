@@ -1,4 +1,4 @@
-"""Compute independent expected values into pencil-lab/tests/expected/.
+"""Compute independent expected values into singlecell-interactive/tests/expected/.
 
 Run:  python -I tools/make_expected.py
 Everything is computed from data/classroom/*.csv (written by make_classroom.py), not

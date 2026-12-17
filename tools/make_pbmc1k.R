@@ -25,7 +25,7 @@ sub <- raw[, keep, drop = FALSE]
 tr <- methods::as(sub, "TsparseMatrix")
 con <- gzfile(file.path(empty, "matrix.mtx.gz"), "w")
 writeLines(c("%%MatrixMarket matrix coordinate integer general",
-             "%Pencil Lab: raw droplets with RNA total 1-99 from pbmc_1k_v3 raw_feature_bc_matrix",
+             "%SingleCell Interactive: raw droplets with RNA total 1-99 from pbmc_1k_v3 raw_feature_bc_matrix",
              sprintf("%d %d %d", nrow(tr), ncol(tr), length(tr@x)),
              sprintf("%d %d %d", tr@i + 1L, tr@j + 1L, as.integer(tr@x))), con)
 close(con)

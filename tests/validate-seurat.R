@@ -1,4 +1,4 @@
-# Optional numerical cross-check. Run from the extracted Pencil Lab project:
+# Optional numerical cross-check. Run from the extracted SingleCell Interactive project:
 # Rscript --vanilla tests/validate-seurat.R "/path/to/your.counts.matrix.tsv"
 # Input is an uncompressed, filtered gene-by-barcode UMI TSV with gene symbols
 # in column 1. The barcode header may include or omit the corner field.
@@ -16,7 +16,7 @@ for (pkg in pkgs) cat(pkg, as.character(packageVersion(pkg)), "\n")
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1L])
 roots <- c(getwd(), dirname(dirname(normalizePath(script))))
 project <- roots[file.exists(file.path(roots, "R", "import.R"))][1L]
-if (is.na(project)) stop("Run this check from the Pencil Lab project folder.")
+if (is.na(project)) stop("Run this check from the SingleCell Interactive project folder.")
 lab <- new.env(parent = globalenv())
 for (f in c("import.R", "review.R", "qc.R", "normalize.R", "pipeline.R"))
   sys.source(file.path(project, "R", f), envir = lab)

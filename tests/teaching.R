@@ -1,4 +1,4 @@
-# Run from Pencil Lab with Rscript --vanilla tests/teaching.R.
+# Run from SingleCell Interactive with Rscript --vanilla tests/teaching.R.
 # Use the production functions. The five PC rows and the map coordinates below are synthetic.
 suppressPackageStartupMessages(library(shiny))
 for (file in list.files("R", "[.]R$", full.names = TRUE)) source(file)

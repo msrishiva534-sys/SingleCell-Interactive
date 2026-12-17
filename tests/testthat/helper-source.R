@@ -1,4 +1,4 @@
-# Shared setup for the Pencil Lab test suite.
+# Shared setup for the SingleCell Interactive test suite.
 #
 # testthat sources every helper-*.R file before the test files, so everything
 # defined here (the project's R/ functions, `root`, `tol`, `fixture()`,
@@ -31,7 +31,7 @@ find_project_root <- function(start = tryCatch(testthat::test_path("."),
     }
     parent <- dirname(dir)
     if (identical(parent, dir)) {
-      stop("Could not find the Pencil Lab project root above '", start,
+      stop("Could not find the SingleCell Interactive project root above '", start,
            "'. Run from the project root or set PENCIL_LAB_ROOT.",
            call. = FALSE)
     }

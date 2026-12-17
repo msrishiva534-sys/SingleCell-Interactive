@@ -30,7 +30,7 @@ check <- function(desc, cond) {
 }
 html <- function(app, sel) paste(app$get_html(sel), collapse = "")
 
-app <- AppDriver$new(".", name = "pencil-lab", load_timeout = 60000, timeout = 30000, width = 1400, height = 1000)
+app <- AppDriver$new(".", name = "singlecell-interactive", load_timeout = 60000, timeout = 30000, width = 1400, height = 1000)
 on.exit({ app$stop(); bproc$kill() })
 app$wait_for_idle()
 

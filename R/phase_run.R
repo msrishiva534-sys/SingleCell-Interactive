@@ -259,7 +259,7 @@ pl_export <- function(dir,r,a,base,s,decision,stage,ids,g,b,pins) {
        pl_recipe(r,s,a,g,b, meta$normalization$verification_hash),file.path(dir,"recipe.json"),
        auto_unbox=TRUE,digits=NA,pretty=TRUE,na="null",null="null")
   jsonlite::write_json(meta,file.path(dir,"analysis.json"),auto_unbox=TRUE,digits=NA,pretty=TRUE,null="null")
-  writeLines(c("Pencil Lab / Explore",paste("Stage",stage),
+  writeLines(c("SingleCell Interactive / Explore",paste("Stage",stage),
     "The report contains derived data. Treat even aliased expression and PC scores as sensitive.",
     "This ZIP excludes the source matrix. Reanalysis requires the original capture and matching calls.",
     if (!is.null(r$settings$artifact)) "Child run. Replay requires the parent and artifact result. No standalone recipe included.",

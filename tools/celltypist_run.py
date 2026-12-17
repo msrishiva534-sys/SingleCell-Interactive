@@ -1,4 +1,4 @@
-"""Run one CellTypist model on a count matrix written by Pencil Lab.
+"""Run one CellTypist model on a count matrix written by SingleCell Interactive.
 
 Called only by R/annotate_backends.R in a separate process. Reads a folder with
 counts.mtx (cells x genes, integer UMIs), genes.txt, cells.txt and job.json.

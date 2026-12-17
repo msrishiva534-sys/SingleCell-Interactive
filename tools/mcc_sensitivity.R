@@ -1,4 +1,4 @@
-# From the Pencil Lab folder, run
+# From the SingleCell Interactive folder, run
 # Rscript --vanilla tools/mcc_sensitivity.R /path/to/MCC-001-06-1A.counts.matrix.tsv
 # Uses the app's own import, QC, and normalization functions. Prints to the console only.
 args <- commandArgs(trailingOnly = TRUE)

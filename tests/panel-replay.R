@@ -1,4 +1,4 @@
-# From Pencil Lab run Rscript --vanilla tests/panel-replay.R.
+# From SingleCell Interactive run Rscript --vanilla tests/panel-replay.R.
 # Public data replay of a post hoc sensitivity exercise. No external files or biological truth labels.
 for (f in list.files("R", "[.]R$", full.names = TRUE)) source(f)
 

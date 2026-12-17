@@ -1,4 +1,4 @@
-# Run Rscript --vanilla tests/normalization-chain.R in Pencil Lab's permanent R environment.
+# Run Rscript --vanilla tests/normalization-chain.R in SingleCell Interactive's permanent R environment.
 # This real PBMC check addresses numerical continuity across method switches, not cell-type accuracy.
 suppressPackageStartupMessages(library(shiny))
 for (file in list.files("R", "[.]R$", full.names = TRUE)) source(file)

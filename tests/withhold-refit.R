@@ -1,4 +1,4 @@
-# Run from Pencil Lab under the local runtime with Rscript --vanilla tests/withhold-refit.R.
+# Run from SingleCell Interactive under the local runtime with Rscript --vanilla tests/withhold-refit.R.
 for (f in list.files("R", "[.]R$", full.names = TRUE)) source(f)
 failures <- character()
 # Report independent failures even when a helper has yet to be implemented.
@@ -173,7 +173,7 @@ if ("--cross-method" %in% commandArgs(trailingOnly = TRUE)) local({
       z <- pmin(pmax(r, -sqrt(ncol(y))), sqrt(ncol(y)))
     }
     if (method == "scran") {
-      # Fit fresh pools and factors through scran, independently of Pencil Lab's wrapper.
+      # Fit fresh pools and factors through scran, independently of SingleCell Interactive's wrapper.
       sce <- SingleCellExperiment::SingleCellExperiment(list(counts = reduced))
       groups <- pl_with_seed(model$seed, scran::quickCluster(sce, min.size = 100L))
       sce <- scran::computeSumFactors(sce, clusters = groups, sizes = seq(21L, 101L, 5L), positive = FALSE)

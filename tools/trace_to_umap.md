@@ -1,6 +1,6 @@
 # Follow one bag from counts to UMAP
 
-Open `Pencil-Lab.Rproj`. This companion runs separately from Shiny, on the original classroom with default QC and no edits. It ignores any current selections in the app.
+Open `SingleCell-Interactive.Rproj`. This companion runs separately from Shiny, on the original classroom with default QC and no edits. It ignores any current selections in the app.
 
 In the **R console**, install any missing packages once.
 
@@ -8,7 +8,7 @@ In the **R console**, install any missing packages once.
 install.packages(c("Matrix", "jsonlite", "uwot"))
 ```
 
-In the **Terminal** tab, run from the folder containing `Pencil-Lab.Rproj`.
+In the **Terminal** tab, run from the folder containing `SingleCell-Interactive.Rproj`.
 
 ```sh
 Rscript --vanilla tools/trace_to_umap.R

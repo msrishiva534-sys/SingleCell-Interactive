@@ -325,7 +325,7 @@ learnServer <- function(id, base_data) {
     output$context <- shiny::renderUI({
       r <- run()
       shiny::div(class = "context-bar",
-                 shiny::div(class = "crumb", "PENCIL LAB", shiny::span("/"), bag(), shiny::span("/"),
+                 shiny::div(class = "crumb", "SINGLECELL INTERACTIVE", shiny::span("/"), bag(), shiny::span("/"),
                             sprintf("%s %s", gene(), fname(gene()))),
                  shiny::div(class = "runinfo",
                             if (!length(r$retained)) "0 retained | Review exclusions or reset decisions"
@@ -995,7 +995,7 @@ learnServer <- function(id, base_data) {
     # ---- 6 Compare & export ----
     output$compare <- shiny::renderUI(compare_panel(ref(), expression_run(), gene(), fname(gene())))
     output$export <- shiny::downloadHandler(
-      filename = function() sprintf("pencil-lab-%s.zip", run()$id),
+      filename = function() sprintf("singlecell-interactive-%s.zip", run()$id),
       content = function(file) {
         dir <- tempfile("export"); export_run(run(), dir, gene = gene())
         zip::zip(file, files = list.files(dir), root = dir)

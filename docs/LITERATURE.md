@@ -1,4 +1,4 @@
-# Pencil Lab: literature check
+# SingleCell Interactive: literature check
 
 Checked 2026-12-14 against primary sources: package source on GitHub, official docs,
 and sc-best-practices.org. The spec is `Bob-and-Joe-single-cell-software-plan.pdf`
@@ -372,7 +372,7 @@ however, "scaling" means `ScaleData`, a separate per-gene z-score step.
 log1p' in one step: count / cell total x 10,000, then ln(1 + x). It stores the result in the
 `data` layer and leaves `counts` untouched. ScaleData is a different step. It turns each gene into
 a z-score across cells (subtract the mean, divide by the SD), caps values above 10, and stores
-them in `scale.data` for PCA. Pencil Lab stops before z-scoring."
+them in `scale.data` for PCA. SingleCell Interactive stops before z-scoring."
 
 Suggested PDF edit: "Seurat's NormalizeData can rescale each cell and log-transform in one step."
 

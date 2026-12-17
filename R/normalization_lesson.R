@@ -128,7 +128,7 @@ pl_lesson_source <- function(x, z) {
         ". Model sampling settings · n_genes = ", arg$n_genes, ", n_cells = ", pl_or(arg$n_cells, "all"),
         ". Eligible genes · ", length(info$eligible_genes), ". Saved residual rows · ", nrow(x$values),
         ". Floor rule · ", info$min_variance, ". Bounds · ", paste(pl_full(z$bounds), collapse = " to "),
-        ". Pencil Lab ranks residual variance after fitting. Seurat’s SCTransform wrapper has separate defaults.")
+        ". SingleCell Interactive ranks residual variance after fitting. Seurat’s SCTransform wrapper has separate defaults.")
     },
     p(if (is.null(info)) "Local code and versions" else "Recorded calculation", " · ", label, " · ", R.version.string),
     tags$pre(call),
@@ -203,7 +203,7 @@ pl_lesson_observation <- function(x, ns, guide) {
         " The solver reported numerical difficulty. A matching calculation does not establish convergence."
       else " Review the messages below before interpreting this fit."),
     if (x$method == "scran" && z$cells < 200L)
-      p(class = "pl-note", "Pencil Lab requires 200 cells for min.size = 100, an app safeguard. ",
+      p(class = "pl-note", "SingleCell Interactive requires 200 cells for min.size = 100, an app safeguard. ",
         "The PBMC 1k example supports this preview. A smaller dataset may need a different approach."),
     if (x$method == "sct" && !is.null(x$info$solver))
       p("Solver · ", x$info$solver, if (identical(x$info$solver, "nb_offset")) " · native fallback",

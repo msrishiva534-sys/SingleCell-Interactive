@@ -1,10 +1,10 @@
 #!/usr/bin/env Rscript
-# From the Pencil Lab project folder: Rscript --vanilla tools/ruler_math.R [new-folder]
+# From the SingleCell Interactive project folder: Rscript --vanilla tools/ruler_math.R [new-folder]
 # The PCA lesson deliberately uses a different cohort from the QC and UMAP lesson.
 # All calculations and file writes use base R and the standard R distribution.
 
 audit_rulers <- function(destination) {
-  if (!file.exists("R/pca.R")) stop("Run from the Pencil Lab project folder.")
+  if (!file.exists("R/pca.R")) stop("Run from the SingleCell Interactive project folder.")
   if (file.exists(destination)) stop("Choose a new output folder: ", destination)
   source("R/pca.R", local = TRUE)
   counts <- as.matrix(read.csv("data/classroom/counts.csv", row.names = 1))
@@ -132,7 +132,7 @@ audit_rulers <- function(destination) {
     save_table(do.call(rbind, lapply(results, "[[", name)), name)
   }
   writeLines(c(
-    "Pencil Lab   |   PCA classroom calculations",
+    "SingleCell Interactive   |   PCA classroom calculations",
     paste("Generated with", R.version.string),
     "The cohort contains 9 original bags plus 8 x 7 / 2 - 1 = 27 artificial pairs.",
     "Empty is set aside. Bob + Mia would duplicate BagX and is omitted.",

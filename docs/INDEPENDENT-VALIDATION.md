@@ -4,7 +4,7 @@ A numerical pass here means that counts, IDs, denominators and agreement statist
 
 ## 1. Can QC selectively remove a sorted population?
 
-[GEO series GSE229791](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE229791) supplies the [PDC101 RNA matrix](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE229nnn/GSE229791/suppl/GSE229791_PDC101.gex.matrix.txt.gz). [Sample GSM7177809](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7177809) documents the sort and hashtags. The [MMoCHi paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC11840950/) describes the sorted populations and basic QC criteria. The following results are Pencil Lab calculations. This is one volunteer. Treat the two barcode suffixes as technical partitions, without assigning physical order or counting two donors.
+[GEO series GSE229791](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE229791) supplies the [PDC101 RNA matrix](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE229nnn/GSE229791/suppl/GSE229791_PDC101.gex.matrix.txt.gz). [Sample GSM7177809](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSM7177809) documents the sort and hashtags. The [MMoCHi paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC11840950/) describes the sorted populations and basic QC criteria. The following results are SingleCell Interactive calculations. This is one volunteer. Treat the two barcode suffixes as technical partitions, without assigning physical order or counting two donors.
 
 **Observed variation.** Six 16-base sequences occur in both partitions. Removing the suffix would conflate observations. [pdc101.py](../tests/acceptance/validation/pdc101.py) checks the file digest, verifies the eight hashtag-to-population assignments and preserves the suffix. It converts 60,725 rows by 10,487 cells into sparse triplets. [pdc101.R](../tests/acceptance/validation/pdc101.R) reconciles every column and all 42,259,137 RNA counts. Sort and hashtag labels stay outside the expression keys and model. CD4 and CD8 naïve and memory subsets, CD8 TEMRA and monocytes provide eight external groups, or three when collapsed to CD4, CD8 and monocyte.
 
@@ -50,20 +50,31 @@ For both blood studies scDblFinder was diagnostic only. It predicted 90 / 3,534 
 
 By library, by donor and pooled, the rule flagged 39, 14 and 11 cells respectively. Between library and pooled decisions, 6 flags overlapped, 33 appeared only by library and 5 only when pooled. Thus **38 decisions changed**. A post hoc example was the author-labeled delta group with 9 / 601 flagged locally, 3 by donor and 0 pooled. All nine local flags were high top-20 share alone. In one human2_lib2 cell, 2,848 / 5,148 counts (55.32%) came from the top 20 genes, above the local 53.30% limit and below the pooled 68.87% limit. SST contributed 2,471 counts. High concentration can reflect secretory specialization. This example cannot prove the cell was healthy.
 
+## Try both PDC101 batches in Explore
+
+In **Setup**, select the PDC101 archive once. In **Explore my data → Installed examples**, choose either batch and click **Load selected example**. The importer reads one group at a time and builds a sparse RNA matrix. The two initial QC results appear in the table above. Each count trace uses the original TSV field number, including the two gene metadata fields. The six repeated barcode sequences remain distinguishable by suffix. Both batches use the usual 512 MiB analysis estimate limit when opened separately. The file provides no basis for treating them as independent donors.
+
 ## Reproduce locally
 
-The compressed archives live outside Git in the local runtime. Checksums are pinned in the scripts. Use the application root, the retained archives, R 4.6.1 and the activated Python with NumPy and assertions enabled. This invokes analysis functions directly. PDC101 uses a test-only 1,536 MiB estimate limit in place of the normal 512 MiB and sparse conversion, so this does not certify uploading the original large table in Shiny. A new temporary directory keeps expanded data separate. Retain the summary tables and terminal output before discarding work files.
+Select **Full** and all three datasets under [Setup](../README.md#optional-public-datasets) and wait for verification. The compressed archives live outside Git in the local runtime. Checksums are pinned in the scripts. Use the application root and a Python environment with NumPy and assertions enabled. The following commands use the CellTypist interpreter and were tested with R 4.6.1. This invokes analysis functions directly. The original full validation script uses a test-only 1,536 MiB estimate limit to work with its combined sparse input. The standalone script is separate from the per-batch loader in Explore. Use the installed example for this special file format. A new temporary directory keeps expanded data separate. Retain the summary tables and terminal output before discarding work files.
 
 ```sh
 set -eu
-. "$HOME/Library/Application Support/PencilLab/activate.sh"
+# Use the project's installed packages, including private libraries in paths containing spaces.
+export R_LIBS="$(Rscript --vanilla -e 'source("R/setup_plan.R"); pl_setup_environment(); cat(paste(.libPaths(), collapse=.Platform$path.sep))')"
+# Resolve an existing setup without creating a runtime or choosing a particular CPU or R version.
+export PENCIL_RUNTIME="$(Rscript --vanilla -e 'source("R/setup_plan.R"); cat(pl_setup_root())')"
+export PENCIL_CACHE="${PENCIL_CACHE:-$PENCIL_RUNTIME/references}"
+export PENCIL_CELLTYPIST_MODELS="${PENCIL_CELLTYPIST_MODELS:-$PENCIL_RUNTIME/models}"
+export PENCIL_CELLTYPIST_PYTHON="$(Rscript --vanilla -e 'source("R/setup_plan.R"); source("R/annotate_math.R"); pl_setup_environment(); cat(pl_celltypist_python())')"
+archives="${PENCIL_DEMO_DIR:-$PENCIL_RUNTIME/data}"
 p=tests/acceptance/validation
 d=$(mktemp -d)
 echo "$d"
-f="$PENCIL_RUNTIME/data/GSE229791_PDC101.gex.matrix.txt.gz"
+f="$archives/GSE229791_PDC101.gex.matrix.txt.gz"
 Rscript --vanilla "$p/independent.R" --self-test
-Rscript --vanilla "$p/baron-qc.R" "$PENCIL_RUNTIME/data/GSE84133_RAW.tar"
-Rscript --vanilla "$p/10x-protein.R" "$PENCIL_RUNTIME/data/pbmc_1k_protein_v3_filtered_feature_bc_matrix.tar.gz"
+Rscript --vanilla "$p/baron-qc.R" "$archives/GSE84133_RAW.tar"
+Rscript --vanilla "$p/10x-protein.R" "$archives/pbmc_1k_protein_v3_filtered_feature_bc_matrix.tar.gz"
 "$PENCIL_CELLTYPIST_PYTHON" "$p/pdc101.py" "$f" "$d/inputs"
 Rscript --vanilla "$p/pdc101.R" "$d/inputs" "$d/results"
 Rscript --vanilla "$p/compare.R" "$d/results"

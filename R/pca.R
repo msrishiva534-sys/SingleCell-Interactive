@@ -80,7 +80,7 @@ pcaUI <- function(classroom) {
               shiny::tags$label("Ruler", shiny::tags$select(class = "form-control pca-axis"))),
             shiny::div(id = "pca-weight"),
             shiny::tags$details(shiny::tags$summary("Reproduce the ruler weights in R"),
-              shiny::p("Run this code from the Pencil Lab project folder. Each ruler can point in either direction. A sign flip changes its scores and preserves distances."),
+              shiny::p("Run this code from the SingleCell Interactive project folder. Each ruler can point in either direction. A sign flip changes its scores and preserves distances."),
               shiny::tags$pre(id = "pca-r-code"))),
           shiny::tags$details(shiny::tags$summary("Check the distance from BagX to another bag"),
             shiny::tags$label("Compare with", shiny::tags$select(class = "form-control pca-other")),

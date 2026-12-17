@@ -127,10 +127,11 @@ The original graph and normalization engines are unchanged. The new code reads t
 
 The baseline lacked the graph and population functions and both comparison states in Chrome. Once the panel existed, new tests exposed unwired actions, stale labels after a rejected replacement, missing group-to-cell aliases and an incorrect available flag for disjoint metadata. An early test fixture also lacked the source checksum and was corrected to mirror the actual importer. The final browser check compares complete directed pair sets against two separate graph downloads and checks both return paths.
 
-From the app root, activate the Pencil Lab runtime and run the new regression files individually.
+From the app root, activate the SingleCell Interactive runtime and run the new regression files individually.
 
 ```sh
-. "$HOME/Library/Application Support/PencilLab/activate.sh"
+# Use the project's installed packages, including private libraries in paths containing spaces.
+export R_LIBS="$(Rscript --vanilla -e 'source("R/setup_plan.R"); pl_setup_environment(); cat(paste(.libPaths(), collapse=.Platform$path.sep))')"
 Rscript --vanilla tests/normalization-overlap.R
 Rscript --vanilla tests/normalization-populations.R
 Rscript --vanilla tests/normalization-evidence.R

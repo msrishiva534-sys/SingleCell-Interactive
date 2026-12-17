@@ -1,4 +1,4 @@
-# Pencil Lab — internal API contract
+# SingleCell Interactive — internal API contract
 
 Plain R scripts (not a package). `R/*.R` are sourced by `app.R`, `check.R` and
 `tests/testthat/helper-source.R`. Dependencies: `Matrix`, `shiny`, `ggplot2`,

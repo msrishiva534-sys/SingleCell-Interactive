@@ -1,9 +1,9 @@
-# Run the Pencil Lab test suite.
+# Run the SingleCell Interactive test suite.
 #
 #   Rscript tests/testthat.R          (from the project root)
 #   Rscript testthat.R                (from tests/)
 #
-# Pencil Lab is a set of plain R scripts, not a package, so this uses
+# SingleCell Interactive is a set of plain R scripts, not a package, so this uses
 # testthat::test_dir() rather than test_check(). helper-source.R finds the
 # project root and sources R/*.R before any test runs.
 

@@ -82,8 +82,10 @@ pl_evidence_server <- function(input,output,session,loaded,run,ref,locked,snapsh
   output$import_rows <- DT::renderDT({
     r <- run()
     t <- Matrix::colSums(r$raw)
-    view(data.frame(barcode=names(t),column=seq_along(t),total=unname(t),subtotal=cumsum(unname(t)),
-                    candidate=names(t) %in% r$candidates))
+    rows <- data.frame(barcode=names(t),column=seq_along(t),total=unname(t),subtotal=cumsum(unname(t)),
+                       candidate=names(t) %in% r$candidates)
+    if (!is.null(r$pdc_columns)) rows$source_field <- unname(r$pdc_columns[names(t)])
+    view(rows)
   })
   output$cell_diff <- DT::renderDT(DT::formatRound(view(filtered()),c("before","after","delta"),6))
   output$feature_diff <- DT::renderDT(view(ft(),"gene"))
@@ -138,6 +140,7 @@ pl_evidence_server <- function(input,output,session,loaded,run,ref,locked,snapsh
       p("In the imported counts, ",fmt(sum(r$raw[g,r$retained,drop=FALSE]>0))," of ",fmt(length(r$retained))," retained barcodes contain ",g,"."))
     tagList(h4("1. Benchmark context and match"),
       p(strong(if (isTRUE(loaded()$demo))"Synthetic classroom example. " else if (isTRUE(loaded()$pbmc)) "Public PBMC example · 230-gene subset. "
+        else if (!is.null(loaded()$example_id)) paste0(loaded()$label, ". ")
         else if (isTRUE(loaded()$pbmc1k)) "Public PBMC 1k example · 10x Genomics. " else "Your upload · no matched benchmark. "),
         txt[1]," Assay, tissue, depth, chemistry and donor matching have not been independently established."),
       h4("2. Baseline versus tool result"),
@@ -209,6 +212,21 @@ pl_evidence_server <- function(input,output,session,loaded,run,ref,locked,snapsh
     if (length(x)) div(class="pl-grid",lapply(x,function(v)
       div(class="pl-card",strong(v$id)," · ",v$gene," · ",v$barcode,p(v$work))))
   })
+}
+
+# Display the active cohort and its calculated limit, including after a QC edit.
+pl_pdc_context <- function(x, r) {
+  lim <- r$limits[r$limits$metric == "genes", , drop = FALSE]
+  # Detected gene limits are fit on log(1 + genes). Undo that transform for the reader.
+  threshold <- if (nrow(lim) == 1L && is.finite(lim$upper) && !lim$zero_mad)
+    sprintf("The upper limit for detected genes is %s, calculated from %s cells in this batch.",
+            fmt(expm1(lim$upper), 2), fmt(lim$n_ref))
+  else "There is no usable upper limit for detected genes in the current reference."
+  lesson_box(paste("PDC101 batch", x$batch, "· quality control"),
+    shiny::p(shiny::strong(sprintf("%s of %s supplied cells retained.", fmt(length(r$retained)), fmt(ncol(x$counts)))),
+             " ", threshold),
+    shiny::p("Both batches come from one donor. Six barcode sequences occur in both batches. The -0 and -1 endings distinguish the cells. The other batch contributes no counts to this run."),
+    shiny::p("These blood cells were sorted before sequencing. The analysis uses RNA counts without the sort labels. A high gene count can flag monocytes even when they are genuine cells. Review the flags before drawing conclusions."))
 }
 
 pl_import_cards <- function(x,tot) {

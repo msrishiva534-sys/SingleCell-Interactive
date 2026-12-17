@@ -67,7 +67,7 @@ For the historical target, 10% tolerance requires at least **ceiling(0.90 × 1,2
 
 A deliberately selected positive software test uses AIF1 and IFITM2 in the active 230-gene reference. With the nine selected, CTSS and FCER1G formed a disjoint comparison with 3 versus 3 counts inside, 543 versus 564 outside and 93 versus 102 total detections. It met all six default checks. This verifies the scored-control path. It does not independently validate a cell type.
 
-**Research context.** [scDRS](https://pmc.ncbi.nlm.nih.gov/articles/PMC9891382/) uses control sets matched for size, expression mean and variance. [Adjusted Neighborhood Scoring](https://pmc.ncbi.nlm.nih.gov/articles/PMC12951948/) compares expression-matched control genes and evaluates the effect of dataset composition. Both are gene scoring methods. Pencil Lab's combination of count loss, detection, membership strata, a greedy search and an adjustable 10% default is an exploratory design choice. It has no calibrated significance level. The selected group and ranking reuse the same observations, a concern related to [post-clustering inference](https://pubmed.ncbi.nlm.nih.gov/31521605/). [Platelet marker work in another cohort](https://pmc.ncbi.nlm.nih.gov/articles/PMC10099319/) supports the platelet-like interpretation. Independent labels, replicated donors and a held-out dataset would make the biological check stronger.
+**Research context.** [scDRS](https://pmc.ncbi.nlm.nih.gov/articles/PMC9891382/) uses control sets matched for size, expression mean and variance. [Adjusted Neighborhood Scoring](https://pmc.ncbi.nlm.nih.gov/articles/PMC12951948/) compares expression-matched control genes and evaluates the effect of dataset composition. Both are gene scoring methods. SingleCell Interactive's combination of count loss, detection, membership strata, a greedy search and an adjustable 10% default is an exploratory design choice. It has no calibrated significance level. The selected group and ranking reuse the same observations, a concern related to [post-clustering inference](https://pubmed.ncbi.nlm.nih.gov/31521605/). [Platelet marker work in another cohort](https://pmc.ncbi.nlm.nih.gov/articles/PMC10099319/) supports the platelet-like interpretation. Independent labels, replicated donors and a held-out dataset would make the biological check stronger.
 
 ## Label files, saved results and privacy
 
@@ -114,7 +114,8 @@ matches <- pl_withhold_matches(old, new, group)                    # Compare com
 From the application root in the persistent Mac runtime, run the checks below. The replay performs 228 independent single omissions and 100 equal-size control refits. The Shiny and Chrome tests include cancellation and changes in the active study.
 
 ```sh
-. "$HOME/Library/Application Support/PencilLab/activate.sh"
+# Use the project's installed packages, including private libraries in paths containing spaces.
+export R_LIBS="$(Rscript --vanilla -e 'source("R/setup_plan.R"); pl_setup_environment(); cat(paste(.libPaths(), collapse=.Platform$path.sep))')"
 Rscript --vanilla tests/panel-controls.R
 Rscript --vanilla tests/panel-study.R
 Rscript --vanilla tests/panel-replay.R

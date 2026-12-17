@@ -1,8 +1,7 @@
 # Implementation notes · tabs after PCA
 
-The Phase 1 app (Learn, classroom PCA, Explore through PCA) is unchanged in behaviour. Its
-tests all still pass. Everything below was added in `Pencil-Lab-Next/`. The baseline copy
-`Pencil-Lab-Phase-1/` was never modified.
+These historical notes describe the addition of downstream tabs to the Phase 1 app.
+See the [current setup guide](../README.md) for installation and launch.
 
 ## New tabs inside Explore
 
@@ -70,15 +69,14 @@ the matrix.
 
 ## Security and privacy
 
-- Uploads stay local. No external request contains user data. Setup downloads go only to
-  celldex/ExperimentHub and the CellTypist model URLs, and only from `tools/setup_annotation.R`.
+- Uploads stay local. The installer receives the selected options only. The launcher can fetch missing CRAN packages. Setup and the command-line installer can also contact Bioconductor, Python package servers, R for macOS, celldex data services and the CellTypist model host. Selected public matrices come directly from 10x Genomics and NCBI GEO.
 - Models are never deserialized from uploads.
   - CellTypist loads only the two named models, and only after their SHA-256 matches the
     hash pinned in `pl_references()`.
   - A custom SingleR reference must be plain-text TSV: expression plus labels, checksummed
     and displayed.
 - Optional dependencies are isolated.
-  - Bioconductor packages go in the user library.
+  - New Bioconductor packages go in a private library for this R series and CPU.
   - CellTypist runs in its own venv under the user cache, started with `python -I`.
   - The app never installs anything during navigation.
 - The default export aliases every barcode, including graph edge endpoints, and withholds
@@ -99,4 +97,4 @@ the matrix.
   unaffected in this version.
 - **CellTypist model terms:** the files are served under Sanger terms, read conservatively
   as CC BY-NC-ND 4.0, so they are not bundled. celldex references are not bundled either.
-  `tools/setup_annotation.R` fetches both once.
+  [Setup](../README.md#choose-an-installation) or `tools/setup_annotation.R` retrieves the selected assets and reuses verified copies.

@@ -1,4 +1,4 @@
-"""Generate pencil-lab/data/classroom/ from the PDF (pages 4, 14, 15).
+"""Generate singlecell-interactive/data/classroom/ from the PDF (pages 4, 14, 15).
 
 Run from anywhere:  python -I tools/make_classroom.py
 Re-runnable: every file is rewritten byte-for-byte identically (gzip mtime = 0).
@@ -66,7 +66,7 @@ CLASS_A = [("Amy", 10, 1), ("David", 12, 2), ("Sarah", 8, 0), ("Alex", 11, 1),
            ("John", 9, 1), ("Emma", 10, 2), ("James", 13, 1), ("Lisa", 7, 0),
            ("Henry", 10, 1), ("Grace", 10, 1)]
 
-MTX_COMMENT = "% Pencil Lab synthetic classroom (PDF page 4). Rows = features, columns = barcodes."
+MTX_COMMENT = "% SingleCell Interactive synthetic classroom (PDF page 4). Rows = features, columns = barcodes."
 
 
 def col(name):

@@ -36,6 +36,10 @@ run_pipeline <- function(data, settings = default_settings(), run_id = NULL, par
   # whole matrix, so large datasets stay fast (p.29).
   list(id = if (is.null(run_id)) run_hash(s) else run_id, parent = parent_id,
        settings = s, raw = data$counts, format = data$format, features = data$features, candidates = cand,
+       # Source row numbers are needed only for the transposed pancreatic CSV. Keep them out of exported settings.
+       baron_rows = data$baron_rows,
+       # A selected batch omits columns. Preserve original TSV positions outside the exported settings.
+       pdc_columns = data$pdc_columns,
        metrics = metrics, limits = limits, flags = flags, review = review,
        retained = retained, branch = branch, target = target,
        totals = Matrix::colSums(branch))

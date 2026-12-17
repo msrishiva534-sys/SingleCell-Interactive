@@ -1,10 +1,13 @@
-# Pencil Lab: where did this number come from?
-# RStudio: open Pencil-Lab.Rproj, then app.R and click Run App.
-# Or click Source in run.R to check dependencies and launch.
+# SingleCell Interactive: where did this number come from?
+# RStudio: open SingleCell-Interactive.Rproj and source run.R for first-time setup.
+# Once installed, app.R also works with Run App.
 
 user_lib <- Sys.getenv("R_LIBS_USER")
 if (nzchar(user_lib) && dir.exists(user_lib)) .libPaths(c(user_lib, .libPaths()))
 
+# Resolve the same persistent library when opened directly in RStudio or via run.R.
+source(file.path("R", "setup_plan.R"), local = TRUE)
+pl_setup_environment()
 library(shiny)
 for (f in sort(list.files("R", pattern = "\\.R$", full.names = TRUE))) source(f, local = TRUE)
 
@@ -14,10 +17,12 @@ options(pencil.project = normalizePath("."))
 classroom <- classroom_data(file.path("data", "classroom"))
 
 ui <- navbarPage(
-  title = "Pencil Lab",
+  title = "SingleCell Interactive",
   id = "top",
+  selected = if (isTRUE(getOption("pencil.first.launch"))) "setup" else "learn",
   header = tags$head(
     tags$link(rel = "stylesheet", href = "styles.css"),
+    tags$link(rel = "stylesheet", href = "setup.css"),
     tags$link(rel = "stylesheet", href = "pca.css"),
     tags$link(rel = "stylesheet", href = "phase.css"),
     tags$link(rel = "stylesheet", href = "explore-next.css"),
@@ -28,6 +33,7 @@ ui <- navbarPage(
   tabPanel("Learn: the pencil classroom", value = "learn", learnUI("learn", classroom)),
   tabPanel("Explore my data", value = "explore", exploreUI("explore")),
   tabPanel("PCA", value = "pca", pcaUI(classroom)),
+  tabPanel("Setup", value = "setup", pl_setup_ui("setup")),
   tabPanel("About",
     fluidRow(column(8, offset = 1,
       h2("What this app is for"),
@@ -51,7 +57,10 @@ ui <- navbarPage(
 
 server <- function(input, output, session) {
   learnServer("learn", classroom)
-  exploreServer("explore", normalizePath(file.path("data", "classroom", "mex")))
+  # Refresh the downloaded-example menu without resetting a researcher’s current run.
+  refreshed <- reactiveVal(0L)
+  pl_setup_server("setup", refreshed, function() updateTabsetPanel(session, "top", "explore"))
+  exploreServer("explore", normalizePath(file.path("data", "classroom", "mex")), refreshed)
 }
 
 shinyApp(ui, server)

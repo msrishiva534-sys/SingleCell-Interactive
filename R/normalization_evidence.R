@@ -156,9 +156,9 @@ pl_normalization_evidence_server <- function(input, output, session, ctx) {
     if (is.null(x)) return(NULL)
     x$barcode <- ctx$barcode()                                # A QC-excluded selection has no coordinates.
     source <- ctx$loaded()
-    x$source <- if (isTRUE(source$pbmc)) "Public PBMC panel" else if (isTRUE(source$pbmc1k))
+    x$source <- if (!is.null(source$example_id)) source$label else if (isTRUE(source$pbmc)) "Public PBMC panel" else if (isTRUE(source$pbmc1k))
       "Public 10x PBMC 1k" else if (isTRUE(source$demo)) "Synthetic classroom example" else "Uploaded RNA matrix"
-    x$specimen <- if (isTRUE(source$pbmc) || isTRUE(source$pbmc1k)) "Cells" else specimen()
+    x$specimen <- if (!is.null(source$example_id) || isTRUE(source$pbmc) || isTRUE(source$pbmc1k)) "Cells" else specimen()
     x
   })
   output$ne_available <- function(...) !is.null(pair())

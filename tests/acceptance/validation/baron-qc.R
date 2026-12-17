@@ -1,4 +1,4 @@
-# Run in Pencil Lab with Rscript --vanilla tests/acceptance/validation/baron-qc.R /path/to/GSE84133_RAW.tar
+# Run in SingleCell Interactive with Rscript --vanilla tests/acceptance/validation/baron-qc.R /path/to/GSE84133_RAW.tar
 # Human files only, unchanged counts. https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE84133
 # Motivation for local thresholds https://bioconductor.org/books/release/OSCA.basic/quality-control.html
 # Compare the reference sets for the same rule. The assigned clusters cannot establish viability.
