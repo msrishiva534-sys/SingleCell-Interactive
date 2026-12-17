@@ -21,10 +21,18 @@ pl_setup_python_runtime <- function(download = utils::download.file) {
   # Astral's python-build-standalone release asset. Check before extraction or execution.
   url <- "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only.tar.gz"
   sha <- "8f49cf65aeaf5f9e412ba809c8fd298bdd062e51995dcbe68fc566d70495ead4"
-  if (download(url, archive, mode = "wb", quiet = TRUE) != 0L ||
-      !isTRUE(file.size(archive) == 22885300) ||
-      !identical(digest::digest(file = archive, algo = "sha256"), sha))
-    stop("Python download checksum failed. Retry CellTypist setup.")
+  # Recheck the original runtime pin even for the mirror. Never extract partial bytes.
+  valid <- function(path) isTRUE(file.size(path) == 22885300) &&
+    identical(digest::digest(file = path, algo = "sha256"), sha)
+  ready <- tryCatch(isTRUE(suppressWarnings(download(url, archive, mode = "wb", quiet = TRUE)) == 0L) &&
+                      valid(archive), error = function(e) FALSE)
+  if (!ready) {
+    message("Standalone Python download failed or differed. Trying the verified release copy.")
+    # Setup sources the release helper with the Mac installer. Standalone probes may omit it.
+    if (!exists("pl_release_asset", mode = "function")) stop("Python download or checksum failed.")
+    archive <- pl_release_asset("cpython-macos-arm64-py312.tar.gz", stage, download)
+    if (!valid(archive)) stop("Python release checksum failed. Retry CellTypist setup.")
+  }
   utils::untar(archive, exdir = stage, tar = "/usr/bin/tar")
   extracted <- file.path(stage, "python")
   if (file.access(file.path(extracted, "bin", "python3"), 1L) != 0L ||
@@ -94,8 +102,27 @@ pl_setup_python <- function(check_only) {
   }, error = function(e) FALSE)))
     pl_setup_command(py, c("-I", "-m", "ensurepip", "--upgrade"), "Restoring private pip")
   # The 3.12 requirements already include CellTypist. Other platforms use a single root request.
-  pl_setup_command(py, c("-I", "-m", "pip", "--disable-pip-version-check", "--no-input", "--no-cache-dir",
-                         "--require-virtualenv", "install", "--quiet", pins, if (!locked) "celltypist==1.7.1"),
-                   "Installing CellTypist", timeout = 1800L)
+  install <- function(extra = character()) {
+    pl_setup_command(py, c("-I", "-m", "pip", "--disable-pip-version-check", "--no-input", "--no-cache-dir",
+                           "--require-virtualenv", "install", "--quiet", extra, pins,
+                           if (!locked) "celltypist==1.7.1"), "Installing CellTypist", timeout = 1800L)
+  }
+  # Only the managed 3.12 profile has an exact wheel lock and matching release.
+  tryCatch(install(), error = function(e) {
+    if (!locked) stop(e)
+    message("Python package installation failed. Trying the verified release wheels.")
+    stage <- tempfile("celltypist-wheels-")
+    if (!dir.create(stage, mode = "0700")) stop("Cannot create the wheel staging directory.")
+    on.exit(unlink(stage, recursive = TRUE))
+    archive <- pl_release_asset("Python-macos-arm64-py312.tar", stage)
+    # The helper verifies the tar digest first. Accept only the expected flat layout.
+    members <- utils::untar(archive, list = TRUE, tar = "/usr/bin/tar")
+    if (!length(members) || anyDuplicated(members) ||
+        any(!grepl("^[A-Za-z0-9][A-Za-z0-9_.+-]*[.]whl$", members)))
+      stop("Invalid Python wheel archive.")
+    utils::untar(archive, exdir = stage, tar = "/usr/bin/tar")
+    # Reuse --require-hashes and the original lock. No PyPI queries on this pass.
+    install(c("--no-index", "--find-links", shQuote(stage)))
+  })
   probe()
 }

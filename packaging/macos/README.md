@@ -30,3 +30,5 @@ bash packaging/macos/test-dmg.sh ../SingleCell-build/SingleCell-Interactive-macO
 The native tests run headlessly and leave the user's browser alone. Blocking the HTTP and HTTPS proxies during verification checks for attempted downloads through those proxies. It does not disable all possible network traffic. On a separate Mac, also test a Finder download, dragging to Applications, first launch, opening a second browser tab, reopening after closing the tab and quitting. Test each supported version of macOS before widening the compatibility claim.
 
 Use **GitHub Releases** for the DMG and matching checksum. Publish the source, tests and builder in Git. The outer signature is ad hoc. Local signature verification checks the bundle's integrity. Developer ID signing and Apple notarization are separate steps for wider distribution. See [Apple’s guidance](https://support.apple.com/en-us/102445).
+
+The [dependency archive guide](../release/README.md) covers the matching source files, archive pins and the fresh-install test with package repositories blocked.

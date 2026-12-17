@@ -17,3 +17,11 @@ celltypist-venv/
 GSE84133_RAW.tar
 GSE229791_PDC101.gex.matrix.txt.gz
 pbmc_1k_protein_v3_filtered_feature_bc_matrix.tar.gz
+
+# Local builds and release assets stay out of source history.
+/dist/
+/.build-inputs/
+/.r-build/
+/scratch-python/
+*.dmg
+*.dmg.sha256

@@ -1,0 +1,28 @@
+SingleCell Interactive · Python dependencies for macOS arm64, CPython 3.12
+
+The wheel bundle contains the 47 unmodified upstream wheels. The interpreter
+archive is the original install_only artifact from Astral's 20261215 release
+of python-build-standalone. Use each wheel's .dist-info folder for license,
+attribution and third-party notices. Python and pip include their own notices.
+
+Python-sources-py312.tar accompanies these two assets on the same release.
+Its build-python.tsv lists the exact wheel files and corresponding PyPI
+source releases, project versions, download locations and SHA-256 digests.
+The source bundle also contains the following upstream releases.
+
+* Python 3.12.16 and the 20261215 python-build-standalone build scripts.
+  The latter includes python-licenses.rst, LICENSE files and a dependency
+  manifest in pythonbuild/downloads.json.
+* The native Leiden library 0.13.0. The Python igraph 1.0.0 source includes
+  the C library under vendor/source/igraph. See the leidenalg source for
+  both build scripts.
+* GCC 12.1 Darwin release 0 for the Fortran libraries in SciPy. See
+  tools/wheels/cibw_before_build_macos.sh in SciPy 1.13.1 for the selected
+  ARM 12.1 Monterey compiler distribution. The GCC source snapshot is the
+  Darwin maintainer's corresponding release branch on the date that build
+  shipped. The upstream binary does not identify an exact source commit.
+
+Licenses remain those of the respective authors. Consult each package's
+included license and notices for its redistribution terms. The installer
+uses the locked binary assets only. No separate Python installation or
+source compilation is needed for this Mac configuration.

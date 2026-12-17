@@ -15,7 +15,7 @@ drop <- grepl("(^|/)(\\.Rproj\\.user|\\.git|renv|packrat|__pycache__|\\.ipynb_ch
   grepl("^tests/e2e/(screens|screens-next)/", files) |
   grepl("(^|/)(browser-profile|celltypist-venv|PencilLab|SingleCellInteractive|runtime-r[0-9.]+-[^/]+)(/|$)", files)
 # Keep the optional downloads out of a source distribution, including custom cache locations.
-drop <- drop | basename(files) %in% c("GSE84133_RAW.tar", "GSE229791_PDC101.gex.matrix.txt.gz",
+drop <- drop | grepl("^(dist|[.]build-inputs|[.]r-build|scratch-python)/", files) | basename(files) %in% c("GSE84133_RAW.tar", "GSE229791_PDC101.gex.matrix.txt.gz",
                                       "pbmc_1k_protein_v3_filtered_feature_bc_matrix.tar.gz")
 ship <- files[!drop]
 big <- ship[file.size(ship) > 20 * 2^20]

@@ -1,0 +1,48 @@
+# Publishing the dependency archives
+
+The Apple silicon installer in v0.2.1 tries its normal repositories first. The pinned GitHub release provides recovery if a download is missing or does not match its hash. Existing installations using the earlier renv profile keep that profile. An already downloaded v0.2.0 application must be replaced with v0.2.1 to gain this behavior.
+
+## Assets for the installer
+
+| File | Contents | Download size |
+| --- | --- | ---: |
+| `R-basic-macos-arm64-r46.tar` | 94 packages required to start Shiny | 122 MB |
+| `R-extra-macos-arm64-r46.tar` | 149 additional R packages for the Full and Custom options | 247 MB |
+| `cpython-macos-arm64-py312.tar.gz` | Standalone CPython 3.12.16 | 23 MB |
+| `Python-macos-arm64-py312.tar` | 47 pinned wheels for the managed CellTypist environment | 136 MB |
+
+A single missing package can trigger a whole archive download. Only requested packages are installed. Setup verifies the release file against [the installed application's SHA-256 pins](../../R/setup_macos.R) and verifies the contained R packages or Python wheels against their locks. When neither route supplies trusted bytes, that installation step fails. Verify only does not fetch an archive.
+
+The release also supplies [R sources and license information](R-NOTICES.txt) and [Python sources and notices](build-python.NOTICES.txt) in separate tar files. Keep both source archives with the distribution. Respect the upstream licenses, including package-specific conditions such as those for UCSC code in rtracklayer. The Python notices describe the available compiler source information.
+
+SingleR references, CellTypist model files and example matrices still come from their own providers. They are outside these archives. A first-time Full installation needs access to those providers.
+
+## Rehearse a release
+
+Use a clean Apple silicon build environment with the R 4.6 Sonoma build, Python 3.9 or later, curl and the Mac development tools. From the project root, use an empty output directory.
+
+```sh
+mkdir dist
+Rscript --vanilla packaging/release/build-r.R dist
+python3 packaging/release/build-python.py dist
+python3 packaging/release/verify.py dist
+Rscript --vanilla tests/setup-archives.R
+Rscript --vanilla tests/setup-python-archive.R
+Rscript --vanilla packaging/release/test-recovery.R . dist
+bash packaging/macos/build.sh dist
+image="$PWD/dist/SingleCell-Interactive-macOS-arm64.dmg"
+bash packaging/macos/test-dmg.sh "$image"
+SCI_TEST_OUTAGE=1 SCI_RELEASE_DIR="$PWD/dist" bash packaging/macos/test-dmg.sh "$image" --full
+(cd dist && shasum -a 256 *.dmg *.tar *.tar.gz > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
+```
+
+The outage test uses an empty home and a proxy on an unused loopback port for the R repositories. It checks that those hosts cannot be reached and disables the pip index. The staged test uses local copies of the four release assets after the primary routes fail. Its allowlist permits the separate reference, model and example downloads. It verifies all 243 R package versions, six functional probes on 80 PBMCs, three public example archives and a restart with external proxies blocked. The tests leave system proxy settings unchanged.
+
+Use the same source snapshot for all checks. After the regression suite passes, publish the DMG, its individual checksum, the four installer assets, both corresponding source archives and `SHA256SUMS.txt` as release assets on the tested commit. To exercise the actual public fallback, run the following with no local override after publication.
+
+```sh
+unset SCI_RELEASE_DIR
+SCI_TEST_OUTAGE=1 bash packaging/macos/test-dmg.sh "$image" --full
+```
+
+For a subsequent dependency change, prepare a new release tag and a reviewed set of locks, manifests, tests and archive pins. Rebuild in a clean directory. Existing apps request a fixed release by tag, so replacing or deleting old assets can break recovery. The source builders deliberately reject bytes that differ from the pins. Preserve an independent copy of the release files if your lab needs long-term access.

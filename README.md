@@ -6,7 +6,7 @@ Follow a single RNA count from the original matrix through quality control, norm
 
 For **Apple silicon (M1 or newer), macOS 14 or later**, the disk image includes R 4.6.1. The first launch needs internet access to install the selected packages in your own Library folder. You can use the desktop app without installing R, RStudio, Python or Xcode separately.
 
-1. Download the Mac disk image and its SHA-256 checksum from the [project releases](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases) when available. Check the filename and compare the digest with `shasum -a 256` before installing.
+1. Download the Mac disk image and its SHA-256 checksum from the [v0.2.1 release](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1). Check the filename and compare the digest with `shasum -a 256` before installing.
 2. Open the disk image, drag **SingleCell Interactive** to **Applications**, then eject the disk image.
 3. Open the app in Applications. Keep its small launcher window open while using the analysis in your browser. The server listens only on this Mac. Quitting the launcher stops it. Export results before quitting.
 4. Choose **Basic** or **Full** in Setup, click **Install selected**, then **Verify only**. Restart the app after installing optional tools.
@@ -74,6 +74,14 @@ Start with **run.R** or the desktop launcher. Setup selects one of two package l
 - On a different R series, the installer uses packages compatible with that series and reports version differences to the R process. It does not force an incompatible Bioconductor release. Matching version numbers cannot guarantee identical results across systems. A missing historical build or system library can still prevent a repair. Read the failed step before interpreting a result.
 - The new [Python 3.12 lock](tools/requirements-macos-arm64-py312.txt) pins the versions and wheel hashes used with the [private interpreter](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215). When installing CellTypist into a managed CPython 3.9 environment on Apple silicon with macOS 14 or later, the installer applies [52 tested Python constraints](tools/requirements-macos-arm64-py39.txt). Other Python versions use the package resolver for CellTypist 1.7.1. Existing working interpreters are left in place. You can point `PENCIL_CELLTYPIST_PYTHON` to a working Conda interpreter if you already use one.
 - **Verify only** performs local checks. For a strict comparison of all R dependencies on a fully configured machine, run `Rscript --vanilla tests/setup-versions.R` in the project directory. That script also checks the structure of the Python constraints. Model and dataset checksums are checked separately during setup.
+
+## If a package disappears
+
+On new Apple silicon installations using the R 4.6 Sonoma build, **v0.2.1 automatically tries a verified GitHub Release archive** when the usual package servers cannot supply an exact dependency. The managed Python 3.12 interpreter and CellTypist wheels also have backups. Download the DMG as usual. Setup chooses the required archives automatically. Existing v0.2.0 app copies need the new DMG to use this feature.
+
+The backup downloads are about 122 MB for Basic, 247 MB for the remaining R packages, 23 MB for Python and 136 MB for the Python packages. Setup checks both the archive and the contained package hashes. If no verified copy is available it reports the failed step. An already installed, matching package does not require a download. The older renv profile, other platforms, reference data, classifier models and public demos remain separate.
+
+Labs can also keep the four installer archives from the same release in a local folder. When starting from source, set `Sys.setenv(SCI_RELEASE_DIR = "/path/to/release-files")` before sourcing `run.R`. This replaces the GitHub fallback location only. Keep the original filenames and leave the files compressed. See the [archive list, tests and maintainer instructions](packaging/release/README.md).
 
 ## Storage and troubleshooting
 

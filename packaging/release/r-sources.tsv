@@ -1,0 +1,244 @@
+archive	sha256	url	license
+abind_1.4-8.tar.gz	aa184bb3856aee9106b8bf5dceb0ff8ffd4565cf73cbdc621a5f2b428b7a0c83	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/abind_1.4-8.tar.gz	MIT + file LICENSE
+alabaster.base_1.14.0.tar.gz	5b76a3f0024d0d478576594725b3d172e0f05735ea90bb116deddd9b94232853	https://bioc-release.r-universe.dev/src/contrib/alabaster.base_1.14.0.tar.gz	MIT + file LICENSE
+alabaster.matrix_1.14.0.tar.gz	8093251f722a7b95e46208b6695531707282424338b971005a4cee2e2d0fbac2	https://bioc-release.r-universe.dev/src/contrib/alabaster.matrix_1.14.0.tar.gz	MIT + file LICENSE
+alabaster.ranges_1.14.0.tar.gz	ceefb2849f29d4c542f9f61036a62e47c22390df30e5fc8cabf18ec283df20a3	https://bioc-release.r-universe.dev/src/contrib/alabaster.ranges_1.14.0.tar.gz	MIT + file LICENSE
+alabaster.schemas_1.14.0.tar.gz	78f50273e93089c5bb3e332228078e5facebd84e13798b64335fd24bb97f56ee	https://bioc-release.r-universe.dev/src/contrib/alabaster.schemas_1.14.0.tar.gz	MIT + file LICENSE
+alabaster.se_1.14.0.tar.gz	b676e6218ab6f2c38fc5df836a2c3b09bcd30809b637212a4ab322bc75bdd80b	https://bioc-release.r-universe.dev/src/contrib/alabaster.se_1.14.0.tar.gz	MIT + file LICENSE
+AnnotationDbi_1.76.1.tar.gz	53daf66ba24e0be9577d6fb81bd1c4f8465162d3d6d776cc20b8f775c791c9f1	https://bioc-release.r-universe.dev/src/contrib/AnnotationDbi_1.76.1.tar.gz	Artistic-2.0
+AnnotationHub_4.4.0.tar.gz	0078aafcfeaee73a1244b8f22272c12f9ac8966c66305c9dcbed0840f6e5d36d	https://bioconductor.posit.co/packages/3.24/bioc/src/contrib/AnnotationHub_4.4.0.tar.gz	Artistic-2.0
+askpass_1.2.1.tar.gz	310ca256386f1297fb3bc40b2ac88d00fe42d941e42ad2a0761117bdac03601d	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/askpass_1.2.1.tar.gz	MIT + file LICENSE
+assorthead_1.8.0.tar.gz	cc6c1bc4e0727780960fd13cb98698a53565f5eaa38e5a7283b98a74d4d496c6	https://bioc-release.r-universe.dev/src/contrib/assorthead_1.8.0.tar.gz	MIT + file LICENSE
+backports_1.5.1.tar.gz	4ed4102246025181c77b12a082ed42865a7454ee9bd47974864deaa9e1272e27	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/backports_1.5.1.tar.gz	GPL-2 | GPL-3
+base64enc_0.1-6.tar.gz	fcf9e148f85d39690493c158cf966f88f223d26e7a546487026c7c8372c34dcc	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/base64enc_0.1-6.tar.gz	GPL-2 | GPL-3
+beachmat_2.30.0.tar.gz	587123f77686e2806138c450850cc9a4c0080b1f46de5ae6e681e86eacb6aef2	https://bioc-release.r-universe.dev/src/contrib/beachmat_2.30.0.tar.gz	GPL-3
+beeswarm_0.4.0.tar.gz	1326adf3263146e303f6e490cd18bf5981ae7ddecb160bd53dcc50fac7b6ef51	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/beeswarm_0.4.0.tar.gz	Artistic-2.0
+BH_1.93.0-1.tar.gz	d7ba3820495bc2442d39a0c8a437f440c8326d4e9756da4311ab7fa6fa1ae41a	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/BH_1.93.0-1.tar.gz	BSL-1.0
+Biobase_2.74.1.tar.gz	82e9c48a9b8978c0e9f3f94203acf0a0fc16fcde5f695a61d91ebd85f6a58dd4	https://bioc-release.r-universe.dev/src/contrib/Biobase_2.74.1.tar.gz	Artistic-2.0
+BiocBaseUtils_1.16.0.tar.gz	16ed0ec4455d8e49e0357223fa04ba6c2e2ea2b363bfce81f9fadcc1e24411cb	https://bioc-release.r-universe.dev/src/contrib/BiocBaseUtils_1.16.0.tar.gz	Artistic-2.0
+BiocFileCache_3.4.0.tar.gz	25893c4bd146a0dbd864689739dfeb9efbe3486cb5f3fea180cacfe9af2162fd	https://bioc-release.r-universe.dev/src/contrib/BiocFileCache_3.4.0.tar.gz	Artistic-2.0
+BiocGenerics_0.60.1.tar.gz	7cd0b7180bc6cb62c633a2175682aa4b4efd467ca354d1b8dd39a9b2ec18a59e	https://bioc-release.r-universe.dev/src/contrib/BiocGenerics_0.60.1.tar.gz	Artistic-2.0
+BiocIO_1.24.0.tar.gz	c4c4d21c86e05b11460fea8785273eb3c96e86ee5c0fb00cf7a71cd093ddc7fb	https://bioc-release.r-universe.dev/src/contrib/BiocIO_1.24.0.tar.gz	Artistic-2.0
+biocmake_1.6.0.tar.gz	1ba2a7e1cb56e57492374895b938bd0ecd88607342237b511a9f8ee15a2b52a6	https://bioc-release.r-universe.dev/src/contrib/biocmake_1.6.0.tar.gz	MIT + file LICENSE
+BiocManager_1.30.27.tar.gz	fb447ccf6e0888543c80841420e6964866cce7622b691fb44436839434712476	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/BiocManager_1.30.27.tar.gz	Artistic-2.0
+BiocNeighbors_2.8.0.tar.gz	e2d0fb64d5d2919bf733a03db4d280a6ee1fe1c90fb3f9154dc714feff5aedd0	https://bioc-release.r-universe.dev/src/contrib/BiocNeighbors_2.8.0.tar.gz	GPL-3
+BiocParallel_1.47.0.tar.gz	11fa35013ceebae8c353c0d819f31323adc56422fa81cf2ac992fed11e0fb35a	https://bioconductor.statistik.tu-dortmund.de/packages/3.24/bioc/src/contrib/BiocParallel_1.47.0.tar.gz	GPL-2 | GPL-3 | BSL-1.0
+BiocSingular_1.30.0.tar.gz	4b4f455fb31458627b3f54031a0b7330eb7f0985f496288ca7a16d8abe9e5716	https://bioc-release.r-universe.dev/src/contrib/BiocSingular_1.30.0.tar.gz	GPL-3
+BiocVersion_3.24.0.tar.gz	dce33f3a998b6c72c96abee2090c78411d577c5029ff1a1d83a774c1806485fb	https://bioconductor.org/packages/3.24/bioc/src/contrib/BiocVersion_3.24.0.tar.gz	Artistic-2.0
+Biostrings_2.82.0.tar.gz	9567e2bc357567e52f0313805f0304f4f252d1cd6ebf219336854663d3f6f15b	https://bioc-release.r-universe.dev/src/contrib/Biostrings_2.82.0.tar.gz	Artistic-2.0
+bit64_4.8.6.tar.gz	34e53874269dc62b50a3902232fe4217fba80fb3a432699597600efa2fc494e6	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/bit64_4.8.6.tar.gz	GPL-2 | GPL-3
+bit_4.6.0.tar.gz	b7647b93eba46c785c1d0dc20152a150af67d2b595141f7a51ff258a06591449	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/bit_4.6.0.tar.gz	GPL-2 | GPL-3
+bitops_1.1-0.tar.gz	e552f53feb6b0e467c032e5912b3d85161547100460e1630f1af96004c0e16d7	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/bitops_1.1-0.tar.gz	GPL (>= 2)
+blob_1.3.0.tar.gz	b4d0c9556b26f0777788512ed9fc02b8296c11dbb0c5969b645727febaa13174	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/blob_1.3.0.tar.gz	MIT + file LICENSE
+bluster_1.24.0.tar.gz	0355ddf389f367b15fd4da843b14566b0a4e13f9c1719f7d1f044cdfe685d086	https://bioconductor.posit.co/packages/3.24/bioc/src/contrib/bluster_1.24.0.tar.gz	GPL-3
+bslib_0.12.0.tar.gz	de5cc185fcb49bf2791e80be3043b4c9546f473c322eaae8e3efa751fa76c858	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/bslib_0.12.0.tar.gz	MIT + file LICENSE
+cachem_1.1.0.tar.gz	b6aad32383658fb598616355d512c89527aa21512fc7fb53e586d134b06a17b6	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/cachem_1.1.0.tar.gz	MIT + file LICENSE
+callr_3.8.0.tar.gz	c5b240be7c15de73e5f78296c87cada1efaf1e50781eca3ee3c3e45448c1b90d	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/callr_3.8.0.tar.gz	MIT + file LICENSE
+carrier_0.4.0.tar.gz	dadf04e8d5bb03c4cedab409f57fd8c77abf0dfea753d533e5652e2d3abf8074	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/carrier_0.4.0.tar.gz	MIT + file LICENSE
+celldex_1.24.0.tar.gz	250d99ee2c375627bc8014e095cb55014d8f4422a18aa108b336b2feb509f3f5	https://bioconductor.org/packages/3.24/data/experiment/src/contrib/celldex_1.24.0.tar.gz	GPL-3
+checkmate_2.3.4.tar.gz	54762457f1f27736f81985a75993a69ddda4d979c46099803ec0431d50ec9916	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/checkmate_2.3.4.tar.gz	BSD_3_clause + file LICENSE
+cigarillo_1.4.0.tar.gz	6e6afbc1936425ce9885c64ac4329f003e4cf2fed00f664d7db8e8000129223b	https://bioc-release.r-universe.dev/src/contrib/cigarillo_1.4.0.tar.gz	Artistic-2.0
+cli_3.6.6.tar.gz	27b5e74a6b2a8264457ce8412ded40aa7b660e01894bea4bfde956bbc4b5b294	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/cli_3.6.6.tar.gz	MIT + file LICENSE
+cluster_2.1.8.3.tar.gz	d7e28924e1a2f80aca33714b32f44d213f71a7f728bdd317e79d3d6cee86e648	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/cluster_2.1.8.3.tar.gz	GPL (>= 2)
+codetools_0.2-20.tar.gz	345d039d3a026d32a679f6eae894ffd7796d3351f8dbcdba4b8e55096ad1bee4	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/codetools_0.2-20.tar.gz	GPL
+combinat_0.0-9.tar.gz	6115a22c5673371299dc9923933c9ea7a822f8e9898fd556dff10584aed34fc2	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/combinat_0.0-9.tar.gz	GPL-2
+commonmark_2.0.0.tar.gz	c3a033013ee002920472a42e2ee11b7fc1507f39624c7f5a92fd10f0ee710932	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/commonmark_2.0.0.tar.gz	BSD_2_clause + file LICENSE
+cowplot_1.2.0.tar.gz	999cce72f858aabe5abc77f9e6294109957de7c0f07771884985761c6891a9b1	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/cowplot_1.2.0.tar.gz	GPL-2
+cpp11_0.5.5.tar.gz	34bd9f6a132b8d661f610a060fde090043463035239ad5ddaa01172797422030	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/cpp11_0.5.5.tar.gz	MIT + file LICENSE
+crayon_1.5.3.tar.gz	54d0c5414dd95d9d7f1a70b9e0d5f79a72b6104f55582cfecc1bd30b7d2eef60	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/crayon_1.5.3.tar.gz	MIT + file LICENSE
+crosstalk_1.2.2.tar.gz	a746df85a62cf02f93b0c7bf71cf669d725e0ccaad673e7b54da28bd1bac3980	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/crosstalk_1.2.2.tar.gz	MIT + file LICENSE
+curl_8.3.0.tar.gz	ccaa91762d8edbbfe1f02b941680a277434cfe236c5afd23134593448bea9886	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/curl_8.3.0.tar.gz	MIT + file LICENSE
+data.table_1.18.6.1.tar.gz	a6fd2ab26667e3be013417e5d3d89b99d6775b6a799114c1064ffdc70f842d93	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/data.table_1.18.6.1.tar.gz	MPL-2.0 | file LICENSE
+DBI_1.4.0.tar.gz	3f848caee1560bf405e06c472c5832443d9fe1a7c4e5eb23fc27588af92d628f	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/DBI_1.4.0.tar.gz	LGPL (>= 2.1)
+dbplyr_2.6.1.tar.gz	bd374cf6bb37b00415b28828ed2943a4797209392a462f9b84c0988c31770ff2	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/dbplyr_2.6.1.tar.gz	MIT + file LICENSE
+dbscan_1.3.0.tar.gz	758b61826e6fb8bb3afb84fdec8292efd01c094b710bb41d27c472a309952439	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/dbscan_1.3.0.tar.gz	GPL (>= 3)
+decontX_1.12.1.tar.gz	09af95ff9e42302e7905cd4fe141a94d286c59fd7271c1f483a4dd2a519b1769	https://bioc-release.r-universe.dev/src/contrib/decontX_1.12.1.tar.gz	MIT + file LICENSE
+DelayedArray_0.40.0.tar.gz	e45252018f97d56227a789ce8c1cb589c9314e2d1592796b9c739239783f269c	https://bioc-release.r-universe.dev/src/contrib/DelayedArray_0.40.0.tar.gz	Artistic-2.0
+DelayedMatrixStats_1.36.0.tar.gz	6a935401442b34b02e99acd0b3d72cd339418a2d9d69c60d1905cb7f8c1176ff	https://bioc-release.r-universe.dev/src/contrib/DelayedMatrixStats_1.36.0.tar.gz	MIT + file LICENSE
+desc_1.4.3.tar.gz	0771a5cf0bfacc22784b65d4e61715083326e76f52b36cb4924c6020eafd6d9f	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/desc_1.4.3.tar.gz	MIT + file LICENSE
+digest_0.6.39.tar.gz	9376a3a438097e11048c37c71a14b633ac6c0a286bca068f32c86769f434d5ab	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/digest_0.6.39.tar.gz	GPL (>= 2)
+dir.expiry_1.22.0.tar.gz	371be3aeb9693e8c97da594569c8aea19bac1023491064f30681ba050f63b92c	https://bioc-release.r-universe.dev/src/contrib/dir.expiry_1.22.0.tar.gz	GPL-3
+distributional_0.9.0.tar.gz	8704b6a05c2636b171a8f86329a7cd01c4759f8f4adcb0654c578c286eb77a9a	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/distributional_0.9.0.tar.gz	GPL-3
+dotCall64_1.2.tar.gz	73247da195c6106b5b4ee22d659c719487109282ff4e8a74fe36f4f9a21e9609	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/dotCall64_1.2.tar.gz	GPL (>= 2)
+dplyr_1.2.1.tar.gz	fbaccd3d0bbe7c29410581afd2aad0d57183c5867958b4678a69f959d0d2af43	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/dplyr_1.2.1.tar.gz	MIT + file LICENSE
+dqrng_0.4.1.tar.gz	0fb2879e3f150510b90d6f6dcaab8bd487ddf129a9721c02ab6540d94cce099e	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/dqrng_0.4.1.tar.gz	AGPL-3
+DT_0.34.0.tar.gz	e4c1da34c1ae8efdd6d9a3b72cd9cf5ab119fb1db249e7291341b8c2695bf9f3	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/DT_0.34.0.tar.gz	MIT + file LICENSE
+edgeR_5.0.0.tar.gz	55d5292f1fd2e0c50e38e1a34a554c250b108efbe11a9a91fd426255624e8f7f	https://bioc-release.r-universe.dev/src/contrib/edgeR_5.0.0.tar.gz	GPL (>=2)
+evaluate_1.0.5.tar.gz	63b1bfa40e1c35066354d2eb93ac93decc0845b4150fd8867d0d40b775851b46	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/evaluate_1.0.5.tar.gz	MIT + file LICENSE
+ExperimentHub_3.4.0.tar.gz	40f8ad533a5d429cbf860bdb8d6c60392e1f0498fbcc225abac1f21e5288a6a5	https://bioc-release.r-universe.dev/src/contrib/ExperimentHub_3.4.0.tar.gz	Artistic-2.0
+farver_2.1.2.tar.gz	f13b9f6c87e5ad6fc1805596239a073ea7e0983d56b9148d2d1745b3f5f42b1f	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/farver_2.1.2.tar.gz	MIT + file LICENSE
+fastDummies_1.7.6.tar.gz	10abcca084fbd058c2f57f18eca32f7b2e74f4f384c4e6e24c670efa43f33d5c	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/fastDummies_1.7.6.tar.gz	MIT + file LICENSE
+fastmap_1.2.0.tar.gz	460e2a3c423df89851f98f43de95827fd7c6b767366fb6cc23492834cf7171a2	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/fastmap_1.2.0.tar.gz	MIT + file LICENSE
+filelock_1.0.3.tar.gz	45aa7badafb28b60f16ded2affa565b45252ab7ec136170c61270b9d78412137	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/filelock_1.0.3.tar.gz	MIT + file LICENSE
+FNN_1.1.4.1.tar.gz	c78f7910a896d768cacc8f9c8b3b14573e927c7108735eafda3bec0a088655d2	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/FNN_1.1.4.1.tar.gz	GPL (>= 2)
+fontawesome_0.5.3.tar.gz	e7bf55a0db08b3cbec7c1140a77ee454650d07a0673d2c38d35add847e4f8c26	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/fontawesome_0.5.3.tar.gz	MIT + file LICENSE
+formatR_1.14.tar.gz	67b88032ea3d9b4985af231cf653180b4572cdebb34ddcf89348baa7a82dd224	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/formatR_1.14.tar.gz	GPL
+fs_2.1.0.tar.gz	4891d0f872469ca31243d37cb1d49dee348e8b219037f6e6ea2d668904bfcaa5	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/fs_2.1.0.tar.gz	MIT + file LICENSE
+futile.logger_1.4.9.tar.gz	54cff6c88a6e8814536dcd0b35a0954c56b8817038ab9486d40636e61e4a6b10	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/futile.logger_1.4.9.tar.gz	LGPL-3
+futile.options_1.0.1.tar.gz	ad5c5571d2ba44efe70b23feed1ef3851a5862cc2309eed1edec742b7e76d4f0	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/futile.options_1.0.1.tar.gz	LGPL-3
+future.apply_1.21.0.tar.gz	6c6a01840fabacd3c113722a97715fbdc2431aa0f798c5815191154c770f3783	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/future.apply_1.21.0.tar.gz	GPL (>= 2)
+future_1.83.0.tar.gz	cd41a738b3d199fa793630e2c5e959915f352c736e5ea89e80a7449f9dea1646	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/future_1.83.0.tar.gz	Apache License (>= 2)
+generics_0.1.4.tar.gz	ef76e2bd0721831bc0d4c9af41efcc367489d5cab13a3a91194baa04876e2110	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/generics_0.1.4.tar.gz	MIT + file LICENSE
+GenomeInfoDb_1.50.0.tar.gz	58ff0c03d9e71fbea044719910550e37d957a445c568b23c56635e096ea438a4	https://bioc-release.r-universe.dev/src/contrib/GenomeInfoDb_1.50.0.tar.gz	Artistic-2.0
+GenomicAlignments_1.50.0.tar.gz	76bab0c7a99b98042101e265c0c43dba24a152e0e245f6cf0f71609b0ede5893	https://bioc-release.r-universe.dev/src/contrib/GenomicAlignments_1.50.0.tar.gz	Artistic-2.0
+GenomicRanges_1.66.0.tar.gz	22d3c3510a87ec456ebd405e6f74e92795619060eec0d02ee872455355368f71	https://bioc-release.r-universe.dev/src/contrib/GenomicRanges_1.66.0.tar.gz	Artistic-2.0
+ggbeeswarm_0.7.3.tar.gz	df43a2b56159a4a4684a5b295d3dcf37bb55a8d7fca71ea056f77757c7292f8c	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/ggbeeswarm_0.7.3.tar.gz	GPL (>= 3)
+ggplot2_4.0.5.tar.gz	6f9082c7e9d072248860d68baf4f00bea6723c6098b5df40223a46bf20e4ce4e	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/ggplot2_4.0.5.tar.gz	MIT + file LICENSE
+ggrepel_0.9.8.tar.gz	75c404f1e8803dd40cb88c88b7bd8939b6ead899a402aa5566daccee72570540	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/ggrepel_0.9.8.tar.gz	GPL-3 | file LICENSE
+ggridges_0.5.7.tar.gz	4d055259c4b5a7ab167081dcc792993258e3b1c71d93738cad5e6e7528994ad5	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/ggridges_0.5.7.tar.gz	GPL-2 | file LICENSE
+glmGamPoi_1.26.0.tar.gz	57cd432fdff1c9a1cdc2d932eb46a70b6737c8664da5bb358a4326a890e95fa1	https://bioc-release.r-universe.dev/src/contrib/glmGamPoi_1.26.0.tar.gz	MIT + file LICENSE
+globals_0.20.0.tar.gz	005af32b45990da5dc9d5b84770f47b3aa1ff94d07e793aab5721f47f7295b0b	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/globals_0.20.0.tar.gz	LGPL (>= 2.1)
+glue_1.8.1.tar.gz	99321aee09ffda849202c0b363e8b4975ef69057f2cdb93c526c270542c952e5	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/glue_1.8.1.tar.gz	MIT + file LICENSE
+gridExtra_2.3.1.tar.gz	93521c6628d9da17b4e113c1c4695c3904965ccb936a31a2200d51b6bfa30f0b	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/gridExtra_2.3.1.tar.gz	GPL (>= 2)
+gtable_0.3.6.tar.gz	4e96a8888995f7c535c696c5ccf5da1839aaea5368b7f03b798e0453adba8087	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/gtable_0.3.6.tar.gz	MIT + file LICENSE
+gypsum_1.10.0.tar.gz	ebb90015b0975201685e46274c4b16a53cdb6fac625e493d41311c56d03357cc	https://bioc-release.r-universe.dev/src/contrib/gypsum_1.10.0.tar.gz	MIT + file LICENSE
+h5mread_1.6.0.tar.gz	2772b60faf19fbc422e01a73a76aec074641dfec3419c3feadff15ba6a283497	https://bioc-release.r-universe.dev/src/contrib/h5mread_1.6.0.tar.gz	Artistic-2.0
+HDF5Array_1.42.2.tar.gz	8e8c7c00ac77b5b0ac0c50011860fda5c627a1a20a4b1d2bf9d1aa10053870e9	https://bioconductor.org/packages/3.24/bioc/src/contrib/HDF5Array_1.42.2.tar.gz	Artistic-2.0
+highr_0.12.tar.gz	7923399501ecabb4dcec52861c3c431fcdc245d9ed5e0927468cdc85a3511e1b	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/highr_0.12.tar.gz	GPL
+htmltools_0.5.9.tar.gz	b2f92a5a12ab4f5920cc09d3b56e83891017dc401f803df0f394285c6bbd8739	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/htmltools_0.5.9.tar.gz	GPL (>= 2)
+htmlwidgets_1.6.4.tar.gz	f2262e7d89c838027e6346c80868ce9c63d52a2f0ce5aa8a8a9bba4216ee689a	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/htmlwidgets_1.6.4.tar.gz	MIT + file LICENSE
+httpuv_1.6.17.tar.gz	2348cb67b306db7645a2d8865a90c1bd375339b03f9ccd348792d477eecceb27	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/httpuv_1.6.17.tar.gz	GPL (>= 2) | file LICENSE
+httr2_1.3.0.tar.gz	042f25cc5e342504e34bde648f1668de41c3d0454d372e8d722e754544cb836a	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/httr2_1.3.0.tar.gz	MIT + file LICENSE
+httr_1.4.9.tar.gz	cd7e2e42d02f9df322a1af0bedf72d71acc96eb04b9f62640aefc825c544a9de	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/httr_1.4.9.tar.gz	MIT + file LICENSE
+ica_1.0-3.tar.gz	4b3f8bcc57bc8456369041727abb3fc49d2e5bf009623d794b4979f44c5751e6	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/ica_1.0-3.tar.gz	GPL (>= 2)
+igraph_2.3.4.tar.gz	db5871853fd30da190c589df0cc7162a048347ffaee9ef76197fce0dc641ceaa	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/igraph_2.3.4.tar.gz	GPL (>= 2)
+inline_0.3.21.tar.gz	6dab7753beb4c8c15e48e15b4e7cc767de40c74870a4be7575249175ad27a589	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/inline_0.3.21.tar.gz	LGPL
+IRanges_2.48.0.tar.gz	f10a9a7eaa85a7cd97374227f8702baccc382de5d3be21308680a33d581f7979	https://bioc-release.r-universe.dev/src/contrib/IRanges_2.48.0.tar.gz	Artistic-2.0
+irlba_2.4.1.tar.gz	dfd4e48b610f704f9ef4f06b88e2fd611dcef659c5f588aa3795781c396680a9	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/irlba_2.4.1.tar.gz	GPL-3
+isoband_0.3.0.tar.gz	13d6ac1bc8055d4892f7fecc3c955197fd9e0dbfa6e72f06028c62928d3db441	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/isoband_0.3.0.tar.gz	MIT + file LICENSE
+jquerylib_0.1.4.tar.gz	6573a4632c5d5317526eeab896b810284bab55d82deeadea70c9256203bb8f77	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/jquerylib_0.1.4.tar.gz	MIT + file LICENSE
+jsonlite_2.0.0.tar.gz	887344a4c87300b3756614a2c403f6e00b0ad95ddd3b671dcbe0e8e9a1103841	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/jsonlite_2.0.0.tar.gz	MIT + file LICENSE
+jsonvalidate_1.5.0.tar.gz	d8eb730c72f9e1fef4d7ddd64609677dd232a2d8aaa571869bcb5291b7382ba7	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/jsonvalidate_1.5.0.tar.gz	MIT + file LICENSE
+KEGGREST_1.54.0.tar.gz	cdaaac5707be0832ea195afa356ea7e067134398a6e5a43d291d45b767a553cc	https://bioc-release.r-universe.dev/src/contrib/KEGGREST_1.54.0.tar.gz	Artistic-2.0
+KernSmooth_2.23-27.tar.gz	39b22808b96aa01c5e13339d24ce07840c91c8fc9d64d717aaed4e883cf8f6da	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/KernSmooth_2.23-27.tar.gz	Unlimited
+knitr_1.52.tar.gz	8a67ccea9c6b711a5a44265c295ccf7f7e5c539004d4861dcc32a3cd5e2a20f5	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/knitr_1.52.tar.gz	GPL
+labeling_0.4.3.tar.gz	9b56821964d7fcfe09d47b0d489a7f988db8f7878fb4bf001e6ac7aed989f3e1	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/labeling_0.4.3.tar.gz	MIT + file LICENSE | Unlimited
+lambda.r_1.2.6.tar.gz	adf1d56ed4490a048494c012edd2f31c69e55ae18f6732cd0559e03c802a6275	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/lambda.r_1.2.6.tar.gz	LGPL-3
+later_1.4.8.tar.gz	d055d622f1cabff601a4dee2df94af5c43528aa0f3d3f22054906a088112a10c	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/later_1.4.8.tar.gz	MIT + file LICENSE
+lattice_0.23-1.tar.gz	0f3c1e44fd35c82728bc6c82fdf5569f5644f85942256d88ed5fbd24f33a49ea	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/lattice_0.23-1.tar.gz	GPL (>= 2)
+lazyeval_0.2.3.tar.gz	4c6f04df91deaffb5f0b6e3abaac300bb133235d4055d1efaac70b0c38cb75bc	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/lazyeval_0.2.3.tar.gz	GPL-3
+lifecycle_1.0.5.tar.gz	3ca2451dc1a4957832cb8d8dc9823b23378b5a1d9bb0c9cbc212d14849d83ab7	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/lifecycle_1.0.5.tar.gz	MIT + file LICENSE
+limma_4.0.0.tar.gz	0b6f4d67d0e70f59bb3993647a85fdecef66d2532a940df29ae9b2295b2419a0	https://bioc-release.r-universe.dev/src/contrib/limma_4.0.0.tar.gz	GPL (>=2)
+listenv_1.1.0.tar.gz	7543e4b0a7c87cf7c01b98b740dc155df7f49851eb57cd20127d071d4c975d90	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/listenv_1.1.0.tar.gz	Apache License (>= 2)
+lobstr_1.2.2.tar.gz	0ac095444fd26b2e038eff269cfb1726598786e6d599dbd0c95db829be7d144c	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/lobstr_1.2.2.tar.gz	MIT + file LICENSE
+loo_2.10.1.tar.gz	c13e13460ebeff96578b0ccc67595c7f5108264fc8a81d5a890c82acbefbe2f9	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/loo_2.10.1.tar.gz	GPL (>= 3)
+magrittr_2.0.5.tar.gz	9d8ecca2e4be9f32a1813e9e54c70480c00d3df610ff23fe44dfdca7b13f12cd	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/magrittr_2.0.5.tar.gz	MIT + file LICENSE
+MASS_7.3-66.tar.gz	d89fabc9b34a3be00040b68ac15c5718527746c3aac1772dccf27ad4861ac197	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/MASS_7.3-66.tar.gz	GPL-2 | GPL-3
+Matrix_1.7-8.tar.gz	292146683750b72fee5faca7a8a5a47b53287b48c5faa4aa6d85f9d27ba910c5	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/Matrix_1.7-8.tar.gz	GPL (>= 2) | file LICENCE
+MatrixGenerics_1.26.0.tar.gz	52e6495314bedf2b8cae7e561444d20e041c79f56990a06926c8bea6d88b4f75	https://bioc-release.r-universe.dev/src/contrib/MatrixGenerics_1.26.0.tar.gz	Artistic-2.0
+matrixStats_1.6.0.tar.gz	0ae1bf2744928db92730238cfb0a093d41762b9db6084992c41cce9c30fc9418	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/matrixStats_1.6.0.tar.gz	Artistic-2.0
+MCMCprecision_0.4.2.tar.gz	3e5bed29ae68c716c87e737d0d04c9282b3b05d6e7065328359c5c67d61f5d74	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/MCMCprecision_0.4.2.tar.gz	GPL-3
+memoise_2.0.1.tar.gz	d2c1018e70a8548bbf959cf82e5f054588c9cb63a9ecfb21028931cf0061a48b	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/memoise_2.0.1.tar.gz	MIT + file LICENSE
+metapod_1.22.0.tar.gz	804ff77941f9c089d9258399244114814b3423a364bcb95df6bf490f1b20882a	https://bioc-release.r-universe.dev/src/contrib/metapod_1.22.0.tar.gz	GPL-3
+mime_0.13.tar.gz	f25183fe5cd8caf179024aff19d86ccc6cb725a9e24f769606e215925976d8b6	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/mime_0.13.tar.gz	GPL
+mirai_2.7.4.tar.gz	15565b52208e4867f5f5398adc359639ded6381907cc854dc16e8b076c19da57	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/mirai_2.7.4.tar.gz	MIT + file LICENSE
+nanonext_1.10.4.tar.gz	8a1fe6740843b074340e9aa4e46df74bcb8251a5845cb245752365137bf70665	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/nanonext_1.10.4.tar.gz	MIT + file LICENSE
+numDeriv_2016.8-1.1.tar.gz	24cc9d48c3f8d76f03fce268f22220823e6da7ba065481723a2d08d257993bf9	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/numDeriv_2016.8-1.1.tar.gz	GPL-2
+openssl_3.0.0.tar.gz	d059c565704fb3ade698173722f2133943b486f70e5a704db374e27ed0e3f370	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/openssl_3.0.0.tar.gz	MIT + file LICENSE
+otel_0.3.0.tar.gz	943b6e364bf439b0e2a3e58a6269fac39f28852f99c52525b15a6208cc189dd1	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/otel_0.3.0.tar.gz	MIT + file LICENSE
+parallelly_1.50.0.tar.gz	66c2e2c2262993832438a7fef20916656d7044ff83c3c4c1a16f50adb37a81c3	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/parallelly_1.50.0.tar.gz	LGPL (>= 2.1)
+patchwork_1.3.2.tar.gz	b8e4771b94d1a360afa9243875c17f08e19e13c6537fd7a27c7df7a11326aed3	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/patchwork_1.3.2.tar.gz	MIT + file LICENSE
+pbapply_1.7-5.tar.gz	42ec48d0d4497107f5f7242ebfa42e355ff4801f150a12d97054918834c1716c	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/pbapply_1.7-5.tar.gz	GPL (>= 2)
+pheatmap_1.0.13.tar.gz	faa6dcd2e7b4c94ae5c4b9b394f1f3619e45a9e16d6408b48a8a79aeaf9f14b5	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/pheatmap_1.0.13.tar.gz	GPL-2
+pillar_1.11.1.tar.gz	d67a3746698206b56c2f8e5457e48343ade87e86cbbf77d564931aa4f9cc0e4e	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/pillar_1.11.1.tar.gz	MIT + file LICENSE
+pkgbuild_1.4.8.tar.gz	85bc437b529d7c8e9565be915a8c2c266a0326c0ac1cc9184bc526de1f5ee5a9	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/pkgbuild_1.4.8.tar.gz	MIT + file LICENSE
+pkgconfig_2.0.3.tar.gz	fffe5625fb6912f3c4bb068561ec3025b15645fc0e4007b8e43ab78f87e4f8af	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/pkgconfig_2.0.3.tar.gz	MIT + file LICENSE
+plotly_4.12.1.tar.gz	9131de81d5407880609225d10527c2ebe8f3c957378c0dd4afcdff2009c6676d	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/plotly_4.12.1.tar.gz	MIT + file LICENSE
+pls_2.9-0.tar.gz	d115540890083d5787c387d53e2e600aa46a710622523ed27a3bee766efd1e3f	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/pls_2.9-0.tar.gz	GPL-2
+plyr_1.8.9.tar.gz	100dc0a36552a955d2c706b23542220bc5cffd74479b06584591a0498f60dd0b	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/plyr_1.8.9.tar.gz	MIT + file LICENSE
+png_0.1-9.tar.gz	a20698d524c0f539cffa12c6b36ef5d7666279900bae0be5ac77e82d729a7eba	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/png_0.1-9.tar.gz	GPL-2 | GPL-3
+posterior_1.8.1.tar.gz	4e376c24a63e09ba4f8c58b4ac79e65669262ddf30ef9722bc61e9723494582b	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/posterior_1.8.1.tar.gz	BSD_3_clause + file LICENSE
+prettyunits_1.2.0.tar.gz	2c02bb99b8e14f3ee1cdfcc10b08257edf90dc8ea3b67f98076ef749eee690d3	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/prettyunits_1.2.0.tar.gz	MIT + file LICENSE
+processx_3.10.0.tar.gz	3ec5bf7830ee76cc7caa685eb27bf382d6c5b8f79dc729182f9af85f162146ec	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/processx_3.10.0.tar.gz	MIT + file LICENSE
+progressr_1.1.0.tar.gz	341e3e8c116cda94f712b98fcfe84fb2d47f663558ed59a6da9f956b5ab36a0e	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/progressr_1.1.0.tar.gz	Apache License (>= 2)
+promises_1.5.0.tar.gz	33e43b02e792619175b13bf62d155c67f28ffeddcc0710e63b184254628f8234	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/promises_1.5.0.tar.gz	MIT + file LICENSE
+ps_1.9.3.tar.gz	778fe099842d9a1680a3ee7fb7ed23871b2b72f1c1a262b3c61cbae22de71697	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/ps_1.9.3.tar.gz	MIT + file LICENSE
+purrr_1.3.0.tar.gz	0a79e172560fdc1224b65b5519a839942f2c368236738dbfb2609a89f79513d8	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/purrr_1.3.0.tar.gz	MIT + file LICENSE
+QuickJSR_1.11.0.tar.gz	990787615bf30d6eab84952d4cb1fccb3491ca8a225b6bf9a2835114cc4bc50d	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/QuickJSR_1.11.0.tar.gz	MIT + file LICENSE
+R6_2.6.1.tar.gz	586ac3b49cf53294a57935a150793a994db5229509feab7c51c7d1b2073df910	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/R6_2.6.1.tar.gz	MIT + file LICENSE
+RANN_2.6.3.tar.gz	b3adb79dd98825922ac10777155c7b36f1826f5a17341e52fb23fd4aa0866783	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RANN_2.6.3.tar.gz	GPL (>= 3)
+rappdirs_0.3.4.tar.gz	4bce5bc6793efc13668c91908c47b90f58e6851a1b06b0bf490f0c401a76526f	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/rappdirs_0.3.4.tar.gz	MIT + file LICENSE
+RColorBrewer_1.1-3.tar.gz	87da4805036a319f2b1ab79804134d99e72bc24ebe43bd9bef1cc6982359f767	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RColorBrewer_1.1-3.tar.gz	Apache License 2.0
+Rcpp_1.1.2.tar.gz	b136cd78cbbbca713713cc94a525b87b6fa1000559b7ffd1e1e4eeda52f12414	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/Rcpp_1.1.2.tar.gz	GPL (>= 2)
+RcppAnnoy_0.0.23.tar.gz	c47ee4abb63b2619e12f9d6c1aaa0026725490bb3e3a7a6a65fae204545e6c64	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RcppAnnoy_0.0.23.tar.gz	GPL (>= 2)
+RcppArmadillo_15.8.0-1.tar.gz	8d1cb256a5523fa1cb611848f01ee77c59ac04b4c9a3770b14f0b0178ab1c837	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RcppArmadillo_15.8.0-1.tar.gz	GPL (>= 2)
+RcppEigen_0.5.0.1-1.tar.gz	29a04fa6fa13f4d7652061706c1b2cbec38812b9f64cda31c9d74babf49e3b82	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RcppEigen_0.5.0.1-1.tar.gz	GPL (>= 2) | file LICENSE
+RcppHNSW_0.7.0.tar.gz	eba09055844986aeddb725b5d5c1884fdead678100872d42ae2aa91ab2c45ab7	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RcppHNSW_0.7.0.tar.gz	GPL (>= 3)
+RcppML_0.3.7.1.tar.gz	905a3e85a3d9ae8b5ce4fd1d231a07dbeba148c5a71697aecacfaa8fe2646d6d	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RcppML_0.3.7.1.tar.gz	GPL (>= 2)
+RcppParallel_6.2.2.tar.gz	f08d3e13469b2426bb0e7d4145d2482e8f9ad7c30c9e63a5e48e3efa26b4a761	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RcppParallel_6.2.2.tar.gz	GPL (>= 3)
+RcppProgress_0.4.2.tar.gz	9a7403f8befa78c585ae9a94c23b24b1c31ab2b13d641c6cfd75ca0e0cc758ca	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RcppProgress_0.4.2.tar.gz	GPL (>= 3)
+RcppThread_2.4.0.tar.gz	ef66d66e8ce7e06112b34337875290b4cec61e19168479df9f9a38c5784d7ae6	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RcppThread_2.4.0.tar.gz	MIT + file LICENSE
+RCurl_1.98-1.20.tar.gz	620602c14ee53f2c4b1632e5ed2568dcf3658780d3b406fb68d0b4add6a98a55	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RCurl_1.98-1.20.tar.gz	BSD_3_clause + file LICENSE
+reshape2_1.4.5.tar.gz	86f73cbae917c02747b052cb9d76e8b0401fa6e840ea05c07972151e55ac8386	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/reshape2_1.4.5.tar.gz	MIT + file LICENSE
+restfulr_0.0.17.tar.gz	d06e153f23d527ec4a9b3bc83c99194d9c3f24989204c163f1fb8f0af095d6ec	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/restfulr_0.0.17.tar.gz	Artistic-2.0
+rhdf5_2.58.1.tar.gz	3b1282e65c9b85bacd6a812ab6d8ce7b35f51c14d55651858a78c939f36df13d	https://bioc-release.r-universe.dev/src/contrib/rhdf5_2.58.1.tar.gz	Artistic-2.0
+rhdf5filters_1.26.0.tar.gz	63840fc4ba9300749f7d81f5b46335549e4a2d5f662c5a4f8fe39bf38fd777a0	https://bioc-release.r-universe.dev/src/contrib/rhdf5filters_1.26.0.tar.gz	BSD_2_clause + file LICENSE
+Rhdf5lib_2.2.0.tar.gz	f188219a9522622494199bacd75aa968de0dd86a2eff6dd2d1c86ebbb376db13	https://bioc-release.r-universe.dev/src/contrib/Rhdf5lib_2.2.0.tar.gz	Artistic-2.0
+Rhtslib_3.10.0.tar.gz	940d5f5096b84371bca1298ae92cf54ed8723fc408feb33de30061046dce234e	https://bioc-release.r-universe.dev/src/contrib/Rhtslib_3.10.0.tar.gz	LGPL (>= 2)
+Rigraphlib_1.6.0.tar.gz	fdd85d82ad07aed1a84612fe5f07b14d8130431bd0fa33c78aaf6ccfa744229a	https://bioc-release.r-universe.dev/src/contrib/Rigraphlib_1.6.0.tar.gz	GPL-3
+rjson_0.2.23.tar.gz	bfcca53eb591bd463f1ca0c9a4f27ba112d61e98a2107da546e860ab2c2d013c	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/rjson_0.2.23.tar.gz	GPL-2
+rlang_1.3.0.tar.gz	459f92e11b8a5a51fa4d13de6906621078bae163ade7d595e1962dd26306f5ff	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/rlang_1.3.0.tar.gz	MIT + file LICENSE
+rmarkdown_2.32.tar.gz	d521da5169a3f2cbabe9581011ac49235ec15cc68df18d141b83c6d87e043d77	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/rmarkdown_2.32.tar.gz	MIT + file LICENSE
+Rsamtools_2.30.1.tar.gz	3065b24ba6cea1b9fd25cc0e7b92a6d88afe663a8ac088a8be4acc260a880330	https://bioc-release.r-universe.dev/src/contrib/Rsamtools_2.30.1.tar.gz	Artistic-2.0 | file LICENSE
+RSpectra_0.16-2.tar.gz	03c2ae5378e70503aa8eab30ca264dab3def7514d4904f1c46441be8b7746c02	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RSpectra_0.16-2.tar.gz	MPL (>= 2)
+RSQLite_3.54.1.tar.gz	f5e4c36ab2fbb33136b65a78e76a3df75d6106f5301681d4c421ae5efe690125	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/RSQLite_3.54.1.tar.gz	LGPL (>= 2.1)
+rstan_2.39.1.tar.gz	653a6e644a087b56ab54578fd5eaf61c3ef920bb560e5e47b8f73cd3bd731741	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/rstan_2.39.1.tar.gz	GPL (>= 3)
+rstantools_2.7.1.tar.gz	d989bdb16ab140816cee11a2c65bbee72fa0f8b320bcdfd0d0b04ca213abea75	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/rstantools_2.7.1.tar.gz	GPL (>= 3)
+rsvd_2.0.0.tar.gz	fa48f772ec87000e698b2c04c810ee3deb80160f26978155f776268bfeeb046d	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/rsvd_2.0.0.tar.gz	GPL (>= 3)
+rtracklayer_1.74.0.tar.gz	f6c9ffab57de95ee6ce21943cb94138a7bc048469a4a4b55be9f68000e30c813	https://codeload.github.com/bioc/rtracklayer/tar.gz/1168aea5753eec5d1e8f001be6b541795590f3f3	Artistic-2.0 + file LICENSE
+Rtsne_0.17.tar.gz	d4f41836339ae14c1d63191fd73f1e573c4213dae3eced8a4527579959305260	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/Rtsne_0.17.tar.gz	file LICENSE
+S4Arrays_1.14.0.tar.gz	f53b8bc7a1ffdb689b44d989ef1e008ef814b703bcfb52d39445095199db7c37	https://codeload.github.com/bioc/S4Arrays/tar.gz/329f926f405aec0c1c183e40946654493674d651	Artistic-2.0
+S4Vectors_0.52.1.tar.gz	9351e31d4237b029b04d635282be4bd900d24a469a85200d2a327ed1ed30134e	https://bioc-release.r-universe.dev/src/contrib/S4Vectors_0.52.1.tar.gz	Artistic-2.0
+S7_1.0.1.tar.gz	4410840157abc63c97d4be8d62355fe001e0a9a0d43d051593e5cc0782580ac3	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/S7_1.0.1.tar.gz	MIT + file LICENSE
+sass_0.5.0.tar.gz	ad3a29784c0a0f1e383cd39fa234edb65728d8dea88b9f287d96713196a58444	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/sass_0.5.0.tar.gz	MIT + file LICENSE
+ScaledMatrix_1.22.0.tar.gz	104e5e6fece9b49f6a644cd0771e5dc21b64015edec29f1442ed61bdb3cda66d	https://bioc-release.r-universe.dev/src/contrib/ScaledMatrix_1.22.0.tar.gz	GPL-3
+scales_1.4.0.tar.gz	8e2c3c8976c4b3c305f11e69088695868c84f834fb26b15b434d06279ae91a90	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/scales_1.4.0.tar.gz	MIT + file LICENSE
+scater_1.42.0.tar.gz	78e730d66616e79a45b1a74ff83264ce214770078d3d04018f474f02f0fd34a7	https://bioc-release.r-universe.dev/src/contrib/scater_1.42.0.tar.gz	GPL-3
+scattermore_1.2.tar.gz	74611673a9825bbfa52c7fd6cdf56e651a60aa624a335ee9d454c8ce46598616	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/scattermore_1.2.tar.gz	GPL (>= 3)
+scDblFinder_1.28.1.tar.gz	e6ac40135d7b3ee483b305b0ae6c92a72d047ce4d27e56322069fc67e06f6895	https://bioc-release.r-universe.dev/src/contrib/scDblFinder_1.28.1.tar.gz	GPL-3 + file LICENSE
+scran_1.42.0.tar.gz	7322c97f7aa83bb4d3f1ba6389e256193dd35922a0b5819db7e2b109dc935237	https://bioc-release.r-universe.dev/src/contrib/scran_1.42.0.tar.gz	GPL-3
+scrapper_1.8.0.tar.gz	9cdea21fbe64e1b0a08affb4fd7d793b65641b03a98d71b336c505ca888b86b6	https://bioc-release.r-universe.dev/src/contrib/scrapper_1.8.0.tar.gz	MIT + file LICENSE
+sctransform_0.4.3.tar.gz	05e76fe4df5d1a1babc68de2341b4678a5e5b422b8da09668d764d5d8c997b21	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/sctransform_0.4.3.tar.gz	GPL-3 | file LICENSE
+scuttle_1.24.0.tar.gz	459912ccd9177895754307c753a4d845f59eabb4b021024635c39c1676ddf69b	https://bioc-release.r-universe.dev/src/contrib/scuttle_1.24.0.tar.gz	GPL-3
+Seqinfo_1.4.0.tar.gz	4bfcb9e83c96e12e27603cd487f2d109abc5f89de55a9b7568a2d1902bb0eef2	https://bioc-release.r-universe.dev/src/contrib/Seqinfo_1.4.0.tar.gz	Artistic-2.0
+Seurat_6.0.1.tar.gz	5f414f1d32851385df8da099833beddf14c77cc812e973d27bf8bb4008212132	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/Seurat_6.0.1.tar.gz	MIT + file LICENSE
+SeuratObject_5.4.0.tar.gz	85ed42673dd9f3d5fbc053cf44a08abbab62450b67135f303ac5d6497bc7df69	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/SeuratObject_5.4.0.tar.gz	MIT + file LICENSE
+shiny_1.16.0.tar.gz	ab0be8eb74e5f37945b2ea3ec9721b3c916352d8238c96445af8b01f283615cd	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/shiny_1.16.0.tar.gz	MIT + file LICENSE
+SingleCellExperiment_1.36.0.tar.gz	fdb9261da324bdb1f9e3091a322966c184eaa1c42436a4ffa558f24c51a5abc5	https://bioc-release.r-universe.dev/src/contrib/SingleCellExperiment_1.36.0.tar.gz	GPL-2 | GPL-3
+SingleR_2.16.0.tar.gz	9ad73c0f0d2e85cb209439e349fa5058612ddbe9b91068a9bfc8c09b12472ab9	https://bioc-release.r-universe.dev/src/contrib/SingleR_2.16.0.tar.gz	GPL-3
+sitmo_2.0.2.tar.gz	2b0d3b05a037b6872b3a8abfa7eff8e227edd6045ab7fa54d7dfaac4eec660f3	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/sitmo_2.0.2.tar.gz	MIT + file LICENSE
+snow_0.4-4.tar.gz	0de197c29886b9d08f947be6c6aac723fb57fee862dfe7f9f36a256059943d8e	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/snow_0.4-4.tar.gz	GPL
+SoupX_1.6.2.tar.gz	ffb954dbae8922c8f22a783497e4b83802dd8d85ee0a6238b4e9af5154508d7f	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/SoupX_1.6.2.tar.gz	GPL-2
+sourcetools_0.1.7-2.tar.gz	f4def2da2b18fc3c01badb27a614ad03799c0ea49370fa2511891b7720f6ba26	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/sourcetools_0.1.7-2.tar.gz	MIT + file LICENSE
+sp_2.2-4.tar.gz	fa158d9159b0dfb908ae6cf50744cb7aff0d88d574be74f74fba21c2a8af5361	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/sp_2.2-4.tar.gz	GPL (>= 2)
+spam_2.11-4.tar.gz	62cdcd41c8712108e062a5cf7248d767283be00dfff4d14e30a14c6bf02817bb	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/spam_2.11-4.tar.gz	LGPL-2 | BSD_3_clause + file LICENSE
+SparseArray_1.14.0.tar.gz	e632bbf2d0510d68d65aebfa4967e5a854669269cefb1c6c5b6e78b09da14e1c	https://bioc-release.r-universe.dev/src/contrib/SparseArray_1.14.0.tar.gz	Artistic-2.0
+sparseMatrixStats_1.26.0.tar.gz	f3a82f3b856fcf1ac361c58182ac253b28b2cb7fe4d20b410266655d213c8611	https://bioc-release.r-universe.dev/src/contrib/sparseMatrixStats_1.26.0.tar.gz	MIT + file LICENSE
+StanHeaders_2.39.2.tar.gz	7f234359c0a0d68f3ecd286444c128067d1d70062a82d991c1188e31ae64e99b	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/StanHeaders_2.39.2.tar.gz	BSD_3_clause + file LICENSE
+statmod_1.5.3.tar.gz	20f96290ef7c8765522c4facc9b1093b60e53d8b207955f9e6d71ff8fe1faa32	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/statmod_1.5.3.tar.gz	GPL-2 | GPL-3
+stringi_1.8.9.tar.gz	d620eeaa1fe369fdd185e20db3137955e33f9b4c4ce05917dc1e89f106299f0a	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/stringi_1.8.9.tar.gz	file LICENSE
+stringr_1.6.0.tar.gz	c66051b1f2a81ec733c301ff7d3ff7b57c97f73d2b86e329b037b863f4c2010d	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/stringr_1.6.0.tar.gz	MIT + file LICENSE
+SummarizedExperiment_1.44.0.tar.gz	b26520f93d07a7603452a62c56eeb8bbe61900b53123487731168a1c6b7d63b6	https://bioc-release.r-universe.dev/src/contrib/SummarizedExperiment_1.44.0.tar.gz	Artistic-2.0
+sys_3.4.3.tar.gz	aea9770a412bd0c2f9600449238cd69b8f16104b0525b36d4bf4f0231156c9bb	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/sys_3.4.3.tar.gz	MIT + file LICENSE
+tensorA_0.36.2.1.tar.gz	72fd8ff33707612e5328c60f1e4fa86e05d6b45d9b3784bf633d0ddad7268e74	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/tensorA_0.36.2.1.tar.gz	GPL (>= 2)
+tibble_3.3.1.tar.gz	ec7db482744b3f37ec31d4533417173a43a37d2da15f3c72b6aa286d27d97164	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/tibble_3.3.1.tar.gz	MIT + file LICENSE
+tidyr_1.3.2.tar.gz	98d9f0ad269651df90403773169f6ff64de40c6c17444551a33e765a66f398e6	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/tidyr_1.3.2.tar.gz	MIT + file LICENSE
+tidyselect_1.2.1.tar.gz	9f58032a71c50d329d9c51397e8579acbcaf57241550c98beec9bda5a9497c63	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/tidyselect_1.2.1.tar.gz	MIT + file LICENSE
+tinytex_0.62.tar.gz	8dbd969b6a1e6bd07f66e7544d28f20b5bdd76388ee5ada976cbf23652b74da0	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/tinytex_0.62.tar.gz	MIT + file LICENSE
+UCSC.utils_1.10.1.tar.gz	168fd73a0330670e3ab52bfdf03e5f41ea2ed083167bbd3351d72694d1fbedd3	https://bioc-release.r-universe.dev/src/contrib/UCSC.utils_1.10.1.tar.gz	Artistic-2.0
+utf8_1.2.6.tar.gz	564a322d61db9dcd1fa7ee13434297f971665ab5177f716bcac34405aa55037c	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/utf8_1.2.6.tar.gz	Apache License (== 2.0) | file LICENSE
+uwot_0.2.5.tar.gz	183afde3097720402111882624119b6cbef1156fe81e3f676a718940f9db7b5a	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/uwot_0.2.5.tar.gz	GPL (>= 3)
+V8_8.3.0.tar.gz	ce77796451ed2152b6d55f11d96254bdc8371e8f8f48b99252e74373accebf98	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/V8_8.3.0.tar.gz	MIT + file LICENSE
+vctrs_0.7.4.tar.gz	e84a4e2c530133948101737349486b268986411a13dcd75fbe795749b2189695	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/vctrs_0.7.4.tar.gz	MIT + file LICENSE
+vipor_0.4.7.tar.gz	f2b200d8c14f02b0cce7250a483439d9f1be2e57db2bc7c4b0067ee81097dcb0	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/vipor_0.4.7.tar.gz	GPL (>= 2)
+viridis_0.6.5.tar.gz	f4822d5110457e1b40bff2467f1a6370a821f3b2cf81d88f1e4209a98a195e3c	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/viridis_0.6.5.tar.gz	MIT + file LICENSE
+viridisLite_0.4.3.tar.gz	cdbd790964a56d9b3ddde7f7b52d45a6a60fe130ef3db58ce52b3bc67ccdd5ad	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/viridisLite_0.4.3.tar.gz	MIT + file LICENSE
+watcher_0.2.3.tar.gz	51ae0d6e5a6022648c97095e4650d1855f43f76e058944ed624a4cea2062d0a8	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/watcher_0.2.3.tar.gz	MIT + file LICENSE
+withr_3.0.3.tar.gz	9796258d140e3bd9a351c407eb705238ef0cbc3176f0498de9159f19b900d656	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/withr_3.0.3.tar.gz	MIT + file LICENSE
+xfun_0.63.tar.gz	5428d0a7a81b7aeca9ee7cda0d8d92a8d96dbba7ebea42f0cb868c52a998d645	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/xfun_0.63.tar.gz	MIT + file LICENSE
+xgboost_3.2.1.1.tar.gz	f6266e14d5eafecd3d4db12b9211b87b25e2ecd93ef2b07f8a5073b9b4874c3d	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/xgboost_3.2.1.1.tar.gz	Apache License (== 2.0) | file LICENSE
+XML_3.99-0.25.tar.gz	ffe8acb67f8ea84a28bdaa80e1cf617df7b132ab70e127624d646c7713262e92	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/XML_3.99-0.25.tar.gz	BSD_3_clause + file LICENSE
+xtable_1.8-8.tar.gz	14b0e84726581de68bbe836945b10d7580557d66daa2b629e7fadd65ec1f4084	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/xtable_1.8-8.tar.gz	GPL (>= 2)
+XVector_0.54.0.tar.gz	8d2b30b3318144c668865500ea95bc7dadeb34866fdc08959ee9e1935a9815df	https://bioc-release.r-universe.dev/src/contrib/XVector_0.54.0.tar.gz	Artistic-2.0
+yaml_2.3.12.tar.gz	7f562a45c6ffc9a28647aaa04aab416fca8d905c6469441e3030248b411986f1	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/yaml_2.3.12.tar.gz	BSD_3_clause + file LICENSE
+zip_3.0.2.tar.gz	5482eb1cc855bf79dbc75f5fb91c3ceb3f305bdbaa4f2d982526264cd25fd4d3	https://packagemanager.posit.co/cran/2026-12-16/src/contrib/zip_3.0.2.tar.gz	MIT + file LICENSE

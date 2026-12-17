@@ -1,0 +1,21 @@
+SingleCell Interactive · R dependencies for macOS arm64, R 4.6
+
+R-basic-macos-arm64-r46.tar and R-extra-macos-arm64-r46.tar contain upstream
+packages as downloaded. R-sources-macos-arm64-r46.tar on the same release
+provides the corresponding source packages, the versioned inventory and
+license texts. No package in these three archives has been edited.
+
+See r-sources.tsv for each source filename, SHA-256, download address and
+license declaration. Two source tarballs (S4Arrays and rtracklayer) are
+upstream Git snapshots at the exact RemoteSha of the respective binary.
+Their root directory includes the commit identifier.
+
+Consult each package's DESCRIPTION, LICENSE or LICENCE and any included
+third-party notices. Author, copyright and license information stays with
+the original packages. License texts and templates from R accompany the
+source packages. The Boost Software License is also in BH/inst/LICENSE_1_0.txt
+and the Mozilla Public License in data.table/LICENSE.
+
+Review rtracklayer's LICENSE for terms governing its UCSC Kent code, including
+the provisions for commercial use. This distribution does not grant rights
+beyond those granted by the original publishers or imply their endorsement.

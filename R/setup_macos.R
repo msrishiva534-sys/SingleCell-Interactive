@@ -53,9 +53,54 @@ pl_mac_plan <- function(packages, project = ".", installed = NULL) {
        r = "4.6.1", bioc = "3.24", records = records)
 }
 
+# These digests ship with the installer. Never trust a checksum fetched with a failed download.
+pl_release_pins <- function() c(
+  "R-basic-macos-arm64-r46.tar" = "51f7d65773e0dbd2832b0f3b20935f337d69022e882904c7d46e2d35f144fd0a",
+  "R-extra-macos-arm64-r46.tar" = "8bf29b6ad5515cf4078d8e4fb274fbf1b093c9df9a76bf181146b5306bd7d6c1",
+  "Python-macos-arm64-py312.tar" = "b076876057994a8e16dce8cff13f8cd5375eb53526e70bb88d06f1d5ba401e11",
+  "cpython-macos-arm64-py312.tar.gz" = "8f49cf65aeaf5f9e412ba809c8fd298bdd062e51995dcbe68fc566d70495ead4"
+)
+
+# Pin the release as well as the bytes. Older apps must not follow a newer dependency set.
+pl_release_root <- function() "https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.1/"
+
+pl_release_asset <- function(name, folder, download = utils::download.file) {
+  pins <- pl_release_pins()
+  if (!is.character(name) || length(name) != 1L || !name %in% names(pins))
+    stop("Unknown dependency archive.")
+  target <- file.path(folder, name)
+  # Stock R 4.6 can verify Basic before any packages exist. Earlier Python setups have digest.
+  valid <- function(path) {
+    if (!file.exists(path)) return(FALSE)
+    actual <- if ("sha256sum" %in% getNamespaceExports("tools")) unname(tools::sha256sum(path)) else
+      digest::digest(file = path, algo = "sha256")
+    identical(actual, pins[[name]])
+  }
+  # Reuse the same verified tar across groups in this worker. It expires with the R session.
+  if (valid(target)) return(target)
+  part <- tempfile("archive-", tmpdir = folder)
+  on.exit(unlink(part))
+  local_dir <- Sys.getenv("SCI_RELEASE_DIR")
+  message("Recovering dependencies from ", if (nzchar(local_dir)) "local release files" else "GitHub Releases",
+          " · ", name)
+  # Allow a lab to stage the identical release files locally. Never accept alternate URLs or hashes.
+  timeout <- options(timeout = max(600, getOption("timeout")))
+  on.exit(options(timeout), add = TRUE)
+  ok <- tryCatch({
+    if (nzchar(local_dir)) file.copy(file.path(local_dir, name), part) else
+      isTRUE(suppressWarnings(download(paste0(pl_release_root(), name), part,
+                                        mode = "wb", quiet = TRUE)) == 0L)
+  }, error = function(e) FALSE)
+  if (!ok || !valid(part)) stop("Release download or SHA-256 verification failed for ", name,
+                                ". Check the connection or staged release files and retry.")
+  if (!file.rename(part, target)) stop("Could not stage the verified dependency archive.")
+  target
+}
+
 # Fetch small batches with a timeout. Each mirror must match its own exact digest.
 # The alternate CRAN URL also covers a temporary outage at the dated snapshot.
-pl_mac_fetch <- function(records, folder, download = utils::download.file) {
+pl_mac_fetch <- function(records, folder, download = utils::download.file,
+                         project = ".", archive_dir = folder) {
   suffix <- ifelse(records$source == "data", ".tar.gz", ".tgz")
   names <- paste0(records$package, "_", records$version, suffix)
   paths <- file.path(folder, names)
@@ -83,13 +128,33 @@ pl_mac_fetch <- function(records, folder, download = utils::download.file) {
     if (length(found)) valid[valid] <- unname(tools::sha256sum(paths[found])) == hashes[found]
     ids[!valid | is.na(valid)]
   }
-  # Retain successful downloads during retries and never install partial files.
-  for (batch in split(seq_along(paths), ceiling(seq_along(paths) / 8))) {
+  # A failed batch should not trigger hundreds of further requests to an unavailable repository.
+  # Once a release tar is needed, use it for the remaining requested members of that group.
+  remaining <- seq_along(paths)
+  while (length(remaining)) {
+    batch <- head(remaining, 8L)
     failed <- fetch(batch, primary, expected)
     if (length(failed)) failed <- fetch(failed, retry, records$sha256)
-    if (length(failed))
-      stop("Download or SHA-256 verification failed for ", paste(names[failed], collapse = ", "),
-           ". Check the connection and retry. No unverified package was installed.")
+    remaining <- setdiff(remaining, setdiff(batch, failed))
+    if (!length(failed)) next
+    # Calculate Basic from the lock, not from whichever packages happen to be installed.
+    basic <- pl_mac_plan(pl_setup_core(), project, installed = setNames(character(), character()))$expected
+    groups <- ifelse(records$package %in% names(basic), "R-basic-macos-arm64-r46.tar",
+                     "R-extra-macos-arm64-r46.tar")
+    for (name in unique(groups[failed])) {
+      ids <- remaining[groups[remaining] == name]
+      archive <- pl_release_asset(name, archive_dir, download)
+      # Extract only the locked leaf filenames. A failed mirror may have left partial files.
+      unlink(paths[ids])
+      status <- utils::untar(archive, files = names[ids], exdir = folder, tar = "/usr/bin/tar")
+      if (!isTRUE(status == 0L) || !all(file.exists(paths[ids])))
+        stop("Incomplete release archive ", name, ". No replacement packages were installed.")
+      # CRAN's snapshot and public mirror can package the same version with different bytes.
+      actual <- unname(tools::sha256sum(paths[ids]))
+      valid <- actual == expected[ids] | actual == records$sha256[ids]
+      if (!isTRUE(all(valid))) stop("Package SHA-256 verification failed inside ", name, ".")
+      remaining <- setdiff(remaining, ids)
+    }
   }
   paths
 }
@@ -135,7 +200,7 @@ pl_mac_install <- function(packages, project = ".") {
   stopifnot(dir.create(stage), dir.create(backup))
   rows <- plan$records[match(plan$drift, plan$records$package), , drop = FALSE]
   message("Installing ", nrow(rows), " verified packages into the private R 4.6 Mac library.")
-  files <- pl_mac_fetch(rows, tmp)
+  files <- pl_mac_fetch(rows, tmp, project = project, archive_dir = tempdir())
   # Local archives prevent install.packages from selecting newer dependencies.
   binary <- rows$source != "data"
   if (any(binary)) utils::install.packages(files[binary], lib = stage, repos = NULL,

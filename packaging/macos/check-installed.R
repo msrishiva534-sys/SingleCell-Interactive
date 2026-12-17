@@ -20,10 +20,18 @@ worker <- function(verify) {
   }
 }
 worker(FALSE)
+# Verify even transitive dependencies in the new home, independent of loaded namespaces.
+packages <- pl_setup_core()
+if (full) packages <- unique(c(packages, unlist(pl_setup_package_set("all"), use.names = FALSE)))
+installed <- pl_mac_plan(packages)
+stopifnot(!length(installed$drift), length(installed$expected) == if (full) 243L else 94L)
+cat("PASS", length(installed$expected), "pinned packages in the private library\n")
 stopifnot(!pl_setup_first(), !dir.exists(file.path(root, "setup.lock")))
 # A separate R process must resolve the same bundled runtime.
 stopifnot(identical(callr::r(function() R.home()), R.home()))
 blocked <- "http://127.0.0.1:1"
-Sys.setenv(http_proxy = blocked, https_proxy = blocked)
+Sys.setenv(http_proxy = blocked, https_proxy = blocked,
+           NO_PROXY = "127.0.0.1,localhost", no_proxy = "127.0.0.1,localhost")
+Sys.unsetenv("SCI_RELEASE_DIR")
 worker(TRUE)
 cat("PASS", plan$mode, "worker, completion marker and local verification\n")

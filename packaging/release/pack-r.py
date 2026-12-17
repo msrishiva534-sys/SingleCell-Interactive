@@ -1,0 +1,87 @@
+"""Build reproducible release tarballs from the exact locked R package files."""
+from concurrent.futures import ThreadPoolExecutor
+import csv
+import hashlib
+import pathlib
+import subprocess
+import sys
+import tarfile
+
+Path = pathlib.Path
+
+
+def digest(path):
+    # Read in chunks so the full release archive never needs to fit in RAM.
+    sha = hashlib.sha256()
+    with path.open('rb') as stream:
+        for part in iter(lambda: stream.read(1024 * 1024), b''):
+            sha.update(part)
+    return sha.hexdigest()
+
+
+def pack(files, destination):
+    # Reject duplicate names or symlinks. Only intended, regular files belong here.
+    if len(set(file.name for file in files)) != len(files):
+        raise ValueError('Duplicate archive filenames')
+    with tarfile.open(destination, 'x:', format=tarfile.USTAR_FORMAT) as archive:
+        for file in sorted(files, key=lambda x: x.name):
+            if not file.is_file() or file.is_symlink():
+                raise ValueError(f'Expected a regular file: {file.name}')
+            # New headers omit developer paths, local account IDs and timestamps.
+            info = tarfile.TarInfo(file.name)
+            info.size = file.stat().st_size
+            info.mode = 0o644
+            with file.open('rb') as stream:
+                archive.addfile(info, stream)
+    print(f'{digest(destination)}  {destination.name}  {len(files)} files  {destination.stat().st_size} bytes')
+
+
+def source_file(row, folder):
+    # A source is never installed or executed by the packer. Verify the full file.
+    path = folder / row['archive']
+    if not path.exists():
+        subprocess.run(['curl', '-q', '--proto', '=https', '--proto-redir', '=https',
+                        '--retry', '3', '--max-time', '240', '-fsSL', '-o', path,
+                        row['url']], check=True)
+    if digest(path) != row['sha256']:
+        raise ValueError(f'Source digest mismatch: {path.name}')
+    return path
+
+
+def build(cache, licenses):
+    # R computes the transitive Basic set directly from the application's package plan.
+    core = set((cache / 'basic.txt').read_text().splitlines())
+    groups = {'basic': [], 'extra': []}
+    expected_sources = set()
+    with Path('tools/macos-arm64-r46.tsv').open() as handle:
+        for row in csv.DictReader(handle, delimiter='\t'):
+            expected_sources.add(row['package'] + '_' + row['version'] + '.tar.gz')
+            suffix = '.tar.gz' if row['source'] == 'data' else '.tgz'
+            file = cache / 'binary' / (row['package'] + '_' + row['version'] + suffix)
+            # Prefer the dated CRAN snapshot for byte-for-byte repeatability.
+            expected = row['snapshot'] if row['source'] == 'cran' else row['sha256']
+            if digest(file) != expected:
+                raise ValueError(f'Package differs from release input: {file.name}')
+            groups['basic' if row['package'] in core else 'extra'].append(file)
+    if [len(groups[g]) for g in ('basic', 'extra')] != [94, 149]:
+        raise ValueError('Recheck the package sets before changing the release lock')
+    # Include the matching unmodified sources and notices on the same release.
+    manifest = Path('packaging/release/r-sources.tsv')
+    with manifest.open() as handle:
+        rows = list(csv.DictReader(handle, delimiter='\t'))
+    if len(rows) != len(expected_sources) or {row['archive'] for row in rows} != expected_sources:
+        raise ValueError('Every package must have exactly one matching source')
+    folder = cache / 'source'
+    folder.mkdir(exist_ok=True)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        sources = list(pool.map(lambda row: source_file(row, folder), rows))
+    texts = ['AGPL-3', 'Apache-2.0', 'Artistic-2.0', 'BSD_2_clause', 'BSD_3_clause',
+             'GPL-2', 'GPL-3', 'LGPL-2', 'LGPL-2.1', 'LGPL-3', 'MIT']
+    notices = [manifest, manifest.with_name('R-NOTICES.txt')] + [licenses / x for x in texts]
+    pack(sources + notices, cache / 'R-sources-macos-arm64-r46.tar')
+    for name, files in groups.items():
+        pack(files, cache / f'R-{name}-macos-arm64-r46.tar')
+
+
+if __name__ == '__main__':
+    build(Path(sys.argv[1]), Path(sys.argv[2]))
