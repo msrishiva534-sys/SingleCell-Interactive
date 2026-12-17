@@ -4,9 +4,11 @@ Follow a single RNA count from the original matrix through quality control, norm
 
 ## Install the Mac app
 
-**Apple silicon (M1 or newer) · macOS 14 or later.** The [v0.2.2 release](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.2) includes R 4.6.1. You can run the app without separately installing R, RStudio, Python or Xcode. Intel Macs need the [source installation](#first-launch-from-source-on-a-mac).
+**Apple silicon (M1 or newer) · macOS 14 or later.** The [v0.2.3 release](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.3) includes R 4.6.1. You can run the app without separately installing R, RStudio, Python or Xcode. Intel Macs need the [source installation](#first-launch-from-source-on-a-mac).
 
-1. Download the [Mac disk image](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.2/SingleCell-Interactive-macOS-arm64.dmg) and [SHA-256 checksum](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.2/SingleCell-Interactive-macOS-arm64.dmg.sha256) to the same folder. If you saved both in Downloads, run the following in Terminal and check for **OK** before opening the image.
+**New in v0.2.3** · [Review storage, remove installed tools or uninstall the app](#review-storage-and-uninstall-on-a-mac). You can keep your installed tools when you upgrade.
+
+1. Download the [Mac disk image](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.3/SingleCell-Interactive-macOS-arm64.dmg) and [SHA-256 checksum](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.3/SingleCell-Interactive-macOS-arm64.dmg.sha256) together. Use an empty folder so older files with the same names won’t get mixed in. If you saved both in Downloads, run the following in Terminal and check for **OK** before opening the image.
 
    ```sh
    cd "$HOME/Downloads" &&
@@ -22,9 +24,9 @@ The prototype is locally signed and has no Apple notarization. If macOS says it 
 
 ### First launch on a Mac
 
-**New in v0.2.2** — The launcher checks for verified local R packages before it downloads anything. The Mac package list contains **94 R packages for Basic** and **243 in total for Full**. These counts describe what the app needs. The number it downloads depends on your Mac.
+The launcher checks for verified local R packages before it downloads anything. The Mac package list contains **94 R packages for Basic** and **243 in total for Full**. These counts describe what the app needs. The number it downloads depends on your Mac.
 
-- The launcher keeps matching versions already in the app's private library. For missing or mismatched packages it checks earlier app libraries, the standard user and system R 4.6 libraries, and bundled R.
+- The launcher keeps matching versions already in the app's private library. For missing packages it checks earlier app libraries, the standard user and system R 4.6 libraries, and bundled R. If a conflicting private package blocks setup, the launcher asks you to move it aside before retrying.
 - Before reusing an outside binary, the installer compares its version, filenames and file checksums with an [approved build](tools/macos-arm64-r46-reuse.tsv). It retrieves a verified replacement if no copy matches. The source-only celldex package follows the normal installation route.
 - Setup reports how many Basic packages the launcher reused from other libraries and how many it retrieved. In one test on a Mac with existing R libraries, Basic reused 71 and retrieved 23. On a new Mac it may need all 94.
 
@@ -92,7 +94,7 @@ Start with **run.R** or the desktop launcher. Setup selects one of two package l
 
 ## If a package disappears
 
-If the usual repositories cannot supply a verified package, **v0.2.2 automatically tries the [v0.2.1 dependency archives](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1)**. Both releases use the same pinned dependencies. The archives also cover the managed Python 3.12 interpreter and CellTypist wheels. Setup retrieves the required archive automatically. Even a single missing package can require the whole archive.
+If the usual repositories cannot supply a verified package, **v0.2.3 automatically tries the [v0.2.1 dependency archives](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1)**. Both releases use the same pinned dependencies. The archives also cover the managed Python 3.12 interpreter and CellTypist wheels. Setup retrieves the required archive automatically. Even a single missing package can require the whole archive.
 
 The backup downloads are about 122 MB for Basic, 247 MB for the remaining R packages, 23 MB for Python and 136 MB for the Python packages. Setup checks both the archive and the contained package hashes. If no verified copy is available it reports the failed step. An already installed, matching package does not require a download. The older renv profile, other platforms, reference data, classifier models and public demos remain separate.
 
@@ -102,16 +104,36 @@ Labs can also keep the four installer archives from v0.2.1 in a local folder. Wh
 
 ### Review storage and uninstall on a Mac
 
-These controls are in the **v0.2.3 source and desktop build**. The v0.2.2 disk image predates installation records. Upgrading does not grant the app permission to remove old files.
+**To remove the app and its installed tools, use Manage Storage first.** Moving the app to Trash by itself keeps packages and downloads for later use. The downloaded DMG is a separate file.
 
-1. In **Setup → On this computer → Review storage**, check the categories, file sizes and protected counts. This is a read-only snapshot. Basic includes 94 packages and, after setup, one completion record. The size shown includes protected items. Shared APFS blocks may mean you recover less disk space than the file sizes suggest.
-2. Export any results you want to keep. Close other app and R sessions using this installation. Bring the small Mac launcher to the front and choose **SingleCell Interactive → Manage Storage…**. Stopping the session disconnects its browser tabs. No category is selected initially.
-3. Select the categories you want to remove and choose **Preview Removal**. Review the eligible item count and size. Cancel to keep everything. Confirming permanently removes only the selected, unchanged items. To continue using the app, quit and reopen it. Missing Basic packages are prepared again on launch. Optional tools and datasets can be added back through Setup.
-4. To remove the desktop application as well, choose **SingleCell Interactive → Uninstall SingleCell Interactive…** from the launcher in Applications. The launcher checks its installed path, signature and file inventory before moving only that copy to Trash. Moving the app to Trash alone leaves packages and downloads in place. The downloaded disk image is a separate file.
+#### Check what is installed
 
-Setup records new private Mac package copies (including copies made from your other R libraries), verified demo archives, references, gene lists, models, private Python and the setup record. It checks file identity and SHA-256 again before removal. A changed or untracked item stays protected, including a package containing an added file. The original R libraries, external environments, legacy package folders, user matrices, exports, shared Gypsum cache and custom destinations are outside cleanup. Empty folders may remain. Do not delete the entire Application Support folder. If a private package or reference conflicts with an existing file, review the file and move it aside before retrying.
+In the browser, go to **Setup → On this computer → Review storage**. This read-only view shows the size of each category and how many items are removable or protected. Basic can show 95 items for 94 packages and one setup record. The category sizes include protected items. On APFS, files can share disk space, so the space you recover may be smaller than the total shown.
 
-**Source installation** on Apple silicon with the standard R 4.6 runtime can use the local helper from the project directory with all sessions closed. The list columns are category, label, logical bytes, removable count and protected count. Use one or more of `basic`, `extra`, `references`, `python`, `models` and `demos`, separated by commas. The helper disables removal for custom runtimes. It does not need Shiny or an internet connection.
+#### Remove selected tools or downloads
+
+1. Export your results and close other sessions using the same installation, including RStudio sessions. Bring the small **SingleCell Interactive** launcher window to the front.
+2. From the macOS menu bar, choose **SingleCell Interactive → Manage Storage… → Stop and Review**. This ends the current session in all its browser tabs. No files have been removed yet.
+3. Select the categories you want to remove and click **Preview Removal**. Nothing is selected by default. Check the eligible item count and size. **Cancel** leaves the files in place. The session stays stopped.
+4. Choose **Remove Permanently** only when you are ready. This cannot be undone. To keep using the app, quit and reopen it. The launcher prepares missing Basic packages again. You can reinstall optional tools and examples in Setup.
+
+#### Move the app to Trash
+
+If you also want to uninstall, stay in the launcher after cleanup. Reopening it can reinstall Basic packages. To remove only the app, export your results and skip the cleanup steps.
+
+Use the installed copy in `/Applications` or `~/Applications`. Choose **SingleCell Interactive → Uninstall SingleCell Interactive… → Move App to Trash**. The launcher checks the installed path, signature and file inventory before moving that copy to Trash. It refuses to uninstall from a disk image or remove a modified bundle.
+
+#### What stays protected
+
+- **Upgrades from v0.2.2 or earlier** keep files without installation records. Matching a package name or version alone does not make a file removable.
+- **Personal files and external libraries** stay outside cleanup. This includes your existing R packages, research matrices, exports, external Python environments, custom storage locations and the shared Gypsum cache. Only the app’s private copies of reused R packages are eligible.
+- **Changed or untracked items** stay in place. Setup records new private packages, public demo archives, references, gene lists, models, private Python and the setup record. Before removal it checks file identity and SHA-256 again. Even one added file protects the whole package. Empty folders can remain.
+
+Do not delete the entire Application Support folder. If an existing file blocks installation, inspect it and move it aside before retrying.
+
+#### Manage storage from source
+
+On Apple silicon with the standard R 4.6 runtime, close all sessions and run the helper from the source project directory. The list columns are category, label, logical bytes, removable count and protected count. Use one or more of `basic`, `extra`, `references`, `python`, `models` and `demos`, separated by commas. The helper disables removal for custom runtimes. It does not need Shiny or an internet connection.
 
 ```sh
 Rscript --vanilla tools/storage.R --list
