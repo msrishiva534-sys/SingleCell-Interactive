@@ -272,18 +272,23 @@ Rscript --vanilla tests/setup-demos.R "$runtime"
 Rscript --vanilla tests/setup-pdc.R "$runtime"
 ```
 
-Run from this folder. The smoke and Learn checks use the app dependencies. The Seurat check also requires Seurat, SeuratObject and data.table. Browser tests also require shinytest2, chromote and a compatible Chrome browser. The unit suite needs testthat. These development packages are separate from the installation plans.
+The smoke and Learn checks use bundled examples and the app’s dependencies. Run these commands from the project folder.
 
-```
+```sh
 Rscript tests/phase-pbmc.R
 Rscript tests/smoke.R
 Rscript tests/learn-regression.R
-Rscript tests/validate-seurat.R /path/to/counts.tsv
 ```
 
-For the full MCC integration check, pass the uncompressed MCC-001-06-1A TSV to `tests/smoke.R` as its first argument. Other matrices can use the general validation script. The numerical acceptance suite and optional tests follow.
+To compare calculations with Seurat on your own data, supply an uncompressed, filtered gene-by-barcode count matrix in TSV format. This optional check requires Seurat, SeuratObject and data.table.
 
+```sh
+Rscript tests/validate-seurat.R "/path/to/counts.tsv"
 ```
+
+For the unit tests, install testthat. The browser tests require shinytest2, chromote and a compatible Chrome browser. These development packages are separate from the app’s installation plans.
+
+```sh
 Rscript check.R              # page 34 acceptance checks (41) against tests/expected/
 Rscript tests/testthat.R     # unit + edge-case tests (8 files)
 Rscript tests/e2e/test-app.R # drives the real app in headless Edge/Chrome (29 checks)
