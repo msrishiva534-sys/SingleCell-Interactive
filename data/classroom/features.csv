@@ -1,0 +1,26 @@
+feature_id,name,type,is_mt,hex
+G01,Red,Gene Expression,FALSE,#D9453B
+G02,White,Gene Expression,FALSE,#FFFFFF
+G03,Orange,Gene Expression,FALSE,#F28A2E
+G04,Amber,Gene Expression,FALSE,#F2AE2E
+G05,Yellow,Gene Expression,FALSE,#F2D541
+G06,Lime,Gene Expression,FALSE,#A8C94A
+G07,Green,Gene Expression,FALSE,#5E9A44
+G08,Emerald,Gene Expression,FALSE,#1F8A65
+G09,Teal,Gene Expression,FALSE,#167A73
+G10,Cyan,Gene Expression,FALSE,#36B6C9
+G11,Sky blue,Gene Expression,FALSE,#8EC5E8
+G12,Blue,Gene Expression,FALSE,#3A72B8
+G13,Indigo,Gene Expression,FALSE,#45509A
+G14,Violet,Gene Expression,FALSE,#7B55C2
+G15,Purple,Gene Expression,FALSE,#7D3AA8
+G16,Magenta,Gene Expression,FALSE,#B8337E
+G17,Pink,Gene Expression,FALSE,#F0A6CA
+G18,Rose,Gene Expression,FALSE,#D23C64
+G19,Coral,Gene Expression,FALSE,#EF7058
+G20,Brown,Gene Expression,FALSE,#8A5230
+G21,Gray,Gene Expression,FALSE,#8F959A
+G22,Black,Gene Expression,FALSE,#1E2A36
+MT01,Lavender,Gene Expression,TRUE,#C3B1E1
+MT02,Mauve,Gene Expression,TRUE,#C584B4
+MT03,Plum,Gene Expression,TRUE,#7A3E6A

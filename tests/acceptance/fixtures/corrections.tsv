@@ -1,0 +1,3 @@
+scenario	on_1	on_2	off_1	off_2
+selective	49	49	1	1
+aggressive	5	5	0	0

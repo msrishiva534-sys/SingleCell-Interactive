@@ -1,0 +1,5 @@
+run,rule,retained_totals,target,bob_red_input,bob_total,bob_scaled_red,joe_scaled_red
+observed,fixed,"6,12,10,8,9,7,28",60,2,6,20.0,20.0
+observed,median,"6,12,10,8,9,7,28",9,2,6,3.0,3.0
+amy_example,fixed,"6,12,8,8,9,7,28",60,2,6,20.0,20.0
+amy_example,median,"6,12,8,8,9,7,28",8,2,6,2.6666666666666665,2.6666666666666665

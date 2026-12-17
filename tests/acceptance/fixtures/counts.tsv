@@ -1,0 +1,5 @@
+feature_id	A	B	C	D
+signal	8	4	0	4
+steady	5	5	5	5
+other	87	91	95	91
+absent	0	0	0	0

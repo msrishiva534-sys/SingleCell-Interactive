@@ -1,0 +1,43 @@
+/* Tabs after PCA. Laptop-first: one column below 1030px, no table over a plot. */
+.pl-explore .pl-step-card { background:#f7fafb }
+.pl-explore .pl-settings { align-items:flex-end; gap:12px }
+.pl-explore .pl-settings .form-group { margin-bottom:0 }
+.pl-explore .pl-num { appearance:none; border:0; background:transparent; padding:0 2px; color:inherit; font:inherit;
+  font-weight:700; border-bottom:1px dotted #0f6e64; cursor:pointer; font-variant-numeric:tabular-nums; position:relative }
+.pl-explore .pl-num:hover, .pl-explore .pl-num:focus-visible { color:#0b514d; background:#e8f3f1; border-radius:3px }
+.pl-explore .pl-num.estimated { border-bottom-color:#9a2f1f }
+.pl-explore .pl-num.observed { border-bottom-color:#1f4e79 }
+.pl-explore .pl-num-tip { position:absolute; z-index:30; margin:1.8em 0 0 -1em; padding:5px 9px; border-radius:6px;
+  background:#172b40; color:#fff; font-size:.85em; font-weight:400; max-width:340px; pointer-events:none }
+.pl-explore .pl-calc[open] { border-left:3px solid #2a78d6 }
+.pl-explore .pl-check dl { display:grid; grid-template-columns:minmax(150px,max-content) minmax(0,1fr); gap:6px 16px; margin:0 }
+.pl-explore .pl-check dt { font-weight:700; color:#0f665d }
+.pl-explore .pl-check dd { margin:0 }
+@media (max-width:700px) { .pl-explore .pl-check dl { grid-template-columns:1fr } }
+.pl-explore .pl-kinds { font-size:.88em; color:#465a68 }
+.prov.literature { background:#e6e6e0; color:#4b4b40 }
+.pl-explore .pl-ids { display:inline-flex; flex-wrap:wrap; gap:4px; margin:4px 0 }
+.pl-explore .pl-idlink { border:1px solid #c6d6de; background:#fff; border-radius:12px; padding:1px 8px;
+  font-size:.86em; color:#0f5e74; font-family:Consolas, monospace }
+.pl-explore .pl-idlink:hover, .pl-explore .pl-idlink:focus-visible { background:#e8f3f1; outline:2px solid #0f6e64 }
+.pl-explore table.pl-cross th, .pl-explore table.pl-cross td { text-align:center; padding:3px 5px; min-width:38px }
+.pl-explore .pl-cellbtn { border:0; width:100%; padding:3px 2px; border-radius:4px; font-variant-numeric:tabular-nums; color:#172b40 }
+.pl-explore .pl-cellbtn:hover, .pl-explore .pl-cellbtn:focus-visible { outline:2px solid #eb6834 }
+.pl-explore .pl-zero { color:#b4bcc3 }
+.pl-explore .pl-overflow { overflow-x:auto; max-width:100% }
+.pl-explore .pl-card .plotly, .pl-explore .pl-card .html-widget { max-width:100% }
+.pl-explore .pl-split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px }
+@media (max-width:1030px) { .pl-explore .pl-split { grid-template-columns:1fr } }
+.pl-explore .pl-pills-row { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 }
+.pl-explore .pl-chip { display:inline-block; border-radius:11px; padding:1px 9px; font-size:.84em; background:#eef3f6; color:#294456 }
+.pl-explore .pl-chip.warn { background:#fbebe6; color:#9a2f1f }
+.pl-explore .pl-chip.ok { background:#e2f2ec; color:#0f6e64 }
+.pl-explore .pl-meta { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:3px 12px; font-size:.93em; margin:6px 0 }
+.pl-explore .pl-meta dt { font-weight:650; color:#33505f }
+.pl-explore .pl-meta dd { margin:0 }
+.pl-explore .pl-dot { cursor:pointer }
+.pl-explore .pl-history li { font-size:.92em; margin:2px 0 }
+.pl-explore .pl-search { max-width:420px }
+
+/* Header words never split; the table scrolls sideways instead. */
+.pl-card table.dataTable thead th { white-space: nowrap; }

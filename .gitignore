@@ -1,0 +1,17 @@
+.DS_Store
+.Rhistory
+.RData
+.Rproj.user/
+.Renviron
+.env
+__pycache__/
+*.log
+*.pkl
+*.h5ad
+tests/e2e/screens/
+tests/e2e/screens-next/
+PencilLab/
+celltypist-venv/
+GSE84133_RAW.tar
+GSE229791_PDC101.gex.matrix.txt.gz
+pbmc_1k_protein_v3_filtered_feature_bc_matrix.tar.gz

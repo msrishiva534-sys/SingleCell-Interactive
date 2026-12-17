@@ -1,0 +1,42 @@
+.pl-layer { overflow-wrap:anywhere; min-width:0; font-variant-numeric:tabular-nums }
+.pl-layer .pl-flow { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0 }
+.pl-layer .pl-step {
+  flex:1 1 105px; padding:9px 11px; border:1px solid transparent; border-radius:8px;
+  background:#f1f5f8; text-align:left; color:#344e64; font-size:.87em;
+}
+.pl-layer .pl-step b { display:block; font-size:1.3em; color:var(--navy) }
+.pl-layer .pl-step:last-child { color:white; background:#106961 }
+.pl-layer .pl-step:last-child b { color:white }
+.pl-layer .pl-step:hover, .pl-layer .pl-step:focus-visible,
+.pl-layer tbody tr[tabindex]:focus-visible, .pl-layer summary:focus-visible {
+  outline:2px solid #b16100; outline-offset:1px
+}
+.pl-layer .pl-overflow { overflow-x:auto; margin:10px 0 14px }
+.pl-layer .pl-overflow table { min-width:390px; font-size:.94em }
+.pl-layer table.calc td { overflow-wrap:normal }
+.pl-layer .pl-steps { margin:.65em 0; padding-left:1.5em }
+.pl-layer .pl-steps li { margin:.4em 0 }
+.pl-layer .pl-detail { padding:4px 0 6px }
+.pl-layer .pl-detail summary { color:var(--teal); cursor:pointer; font-weight:600 }
+.pl-layer [data-tip]::after { content:attr(data-tip); display:none; color:#42596b; font-weight:400; font-size:.91em }
+/* Keep the result's unit hint legible on the dark final tile, including keyboard focus. */
+.pl-layer .pl-step:last-child[data-tip]::after { color:inherit }
+.pl-layer [data-tip]:hover::after,.pl-layer [data-tip]:focus::after { display:block }
+.pl-layer .pl-ops { display:flex; gap:.8em; align-items:center; margin:5px 0 9px; flex-wrap:wrap }
+.pl-layer .pl-ops .form-group { margin:0 }
+.pl-layer .pl-math { scroll-margin-top:110px }
+.pl-layer .pl-rows { overflow:auto; margin:8px 0 14px; font-size:.92em; min-width:0 }
+.pl-layer .pl-rows td { white-space:nowrap }
+.pl-layer .pl-rows tr[tabindex] { cursor:pointer }
+.pl-layer .pl-rows tr.pl-chosen td { background:#fff1cb!important; color:#2f3c47 }
+.pl-layer .pl-rows tr[tabindex]:hover td { background:#e3f3ef!important; color:#2f3c47 }
+.pl-layer .pl-rows tr[tabindex] td:first-child { color:var(--teal); text-decoration:underline; font-weight:600 }
+.pl-layer .pl-rows .dataTables_filter input { max-width:145px }
+.pl-layer .pl-track { height:9px; border-radius:4px; background:#bad8e8; margin:5px 0 4px; overflow:hidden }
+.pl-layer .pl-track div { height:100%; background:var(--teal); border-right:2px solid white }
+.pl-layer .pl-gap-label { display:flex; justify-content:space-between; font-size:.9em; margin-bottom:10px; gap:8px }
+.pl-layer .pl-gap-label span:last-child { text-align:right }
+.pl-layer .pl-link { color:var(--teal); text-decoration:underline; border:0; background:none; padding:0 2px }
+.pl-layer .pl-rule { margin:8px 0 0; font-size:.93em; color:#465a68 }
+.pl-layer .pl-sub { font-weight:650; color:var(--navy); margin:14px 0 5px; font-size:1.07em }
+.pl-layer .pl-plot { cursor:crosshair }

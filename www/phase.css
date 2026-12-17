@@ -1,0 +1,49 @@
+.pl-explore { --edge:#d5e2e7; --ink:#172e42; --hint:#466171; }
+.pl-explore .well {background:#f7fafb; border:1px solid var(--edge); box-shadow:none; border-radius:12px}
+.pl-explore .well h4 {font-weight:650; margin:7px 0 14px; font-size:1.13rem}
+.pl-explore .well hr {margin:16px 0}
+.pl-explore label {font-weight:560}
+.pl-explore .radio label,.pl-explore .checkbox label {font-weight:400}
+.pl-explore summary {cursor:pointer;color:#1d6279;font-weight:600;padding:.5em 0}
+.pl-explore summary:hover,.pl-explore summary:focus {color:#0b514d;text-decoration:underline}
+.pl-explore .btn {white-space:normal;height:auto;}
+.pl-explore .nav-pills {border-bottom:1px solid var(--edge);display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px;padding:0 0 9px;font-weight:520}
+.pl-explore .nav-pills>li {margin:0}
+.pl-explore .nav-pills>li>a {padding:9px 12px;border-radius:7px;color:#205a77}
+.pl-explore .nav-pills>li.active>a {background:#154a62;color:white}
+.pl-explore .context-bar{position:static;overflow-wrap:anywhere;gap:8px;flex-wrap:wrap}
+.pl-explore .tab-pane,.pl-explore .col-sm-9,.pl-grid>* {min-width:0}
+.pl-card,.pl-evidence {border:1px solid var(--edge);border-radius:12px;padding:16px;background:white;margin:10px 0;overflow-wrap:anywhere}
+.pl-note {background:#e9f6f2;border-left:3px solid #238175;border-radius:5px;padding:11px 15px;margin:12px 0}
+.pl-question {font-size:1.4rem;font-weight:650;margin:10px 0;color:var(--ink)}
+.pl-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pl-explore .pl-math {background:#f5f8fa;padding:5px 12px;border-radius:7px;margin:8px 0;overflow-wrap:anywhere}
+.pl-explore .pl-math pre,.pl-explore code {white-space:pre-wrap;overflow-wrap:anywhere}
+.pl-line {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pl-line .form-group {margin:0;min-width:0}
+.pl-line .btn {font-weight:550;border-radius:7px}
+.pl-line .btn-primary {background:#10685f;border-color:#10685f}
+.pl-explore .pl-run {padding:9px 0;margin-bottom:10px}
+.pl-explore .pl-run .shiny-html-output {flex:1;min-width:175px}
+.pl-explore .pl-run span {overflow-wrap:anywhere}
+.pl-explore .pl-evidence {margin-top:24px;background:#f5f9fb}
+.pl-evidence h3 {font-size:1.28rem;font-weight:650;margin:0 0 15px}
+.pl-evidence h4 {font-size:1rem;font-weight:700;color:#0f665d;margin:13px 0 6px}
+.pl-evidence p {max-width:95ch}
+.pl-explore .pl-tag {font-size:.86rem;color:var(--hint);font-weight:600}
+.pl-explore .pl-block {color:#99461d}
+.pl-explore :focus-visible {outline:3px solid #cd7800;outline-offset:3px}
+.pl-explore .dataTables_wrapper {max-width:100%;overflow-x:auto}
+.pl-explore .pl-preview {border-top:1px solid var(--edge);margin-top:14px}
+.pl-explore [data-pin] {cursor:pointer}
+.pl-explore [data-pin]:focus,.pl-explore [data-pin]:hover {outline:2px solid var(--teal);outline-offset:1px}
+.pl-explore .form-control {height:auto;min-height:34px}
+@media (max-width:1030px) { .pl-grid {grid-template-columns:1fr} .pl-explore .well{padding:12px} }
+@media (max-width:767px) { .pl-explore .well {max-height:340px;overflow:auto} .pl-explore .nav-pills>li>a{padding:7px} }
+.pl-explore table.dataTable tbody tr.pl-selected>td {background:#fff1cb}
+.pl-explore .pl-import summary {list-style:none; height:100%; padding:0}
+.pl-import summary::-webkit-details-marker {display:none}
+.pl-explore .pl-import[open] summary {height:auto;margin-bottom:7px}
+.pl-import .card-num {height:100%}
+.pl-import[open] {grid-column:1/-1}
+.pl-import[open] .card-num{height:auto}

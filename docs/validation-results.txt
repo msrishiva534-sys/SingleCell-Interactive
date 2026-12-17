@@ -1,0 +1,53 @@
+R version 4.6.1 (2026-06-24) 
+Seurat 5.5.1 
+SeuratObject 5.4.0 
+Matrix 1.7.6 
+data.table 1.18.4 
+jsonlite 2.0.0 
+Import agrees on 17541 genes x 3876 barcodes, 9608283 counts, 3798160 nonzeros.
+PASS  Seurat nCount_RNA                                max abs error 0
+PASS  Seurat nFeature_RNA                              max abs error 0
+PASS  Seurat mitochondrial percentage                  max abs error 1.776e-15
+PASS  Independent total                                max abs error 0
+PASS  Independent genes                                max abs error 0
+PASS  Independent mt                                   max abs error 0
+PASS  Independent other                                max abs error 0
+PASS  Independent topk_sum                             max abs error 0
+PASS  Independent topk_pct                             max abs error 1.421e-14
+PASS  Independent mt_pct                               max abs error 1.776e-15
+PASS  Independent log1p_total                          max abs error 0
+PASS  Independent log1p_genes                          max abs error 0
+PASS  Independent mt_logodds                           max abs error 1.332e-15
+PASS  Independent QC centers                           max abs error 0
+PASS  Independent unscaled MADs                        max abs error 6.661e-16
+PASS  QC lower limits                                  max abs error 0
+PASS  QC upper limits                                  max abs error 2.22e-15
+PASS  flag_total               49 barcodes
+PASS  flag_genes               203 barcodes
+PASS  flag_topk                135 barcodes
+PASS  flag_mt_relative         142 barcodes
+PASS  flag_mt_pct              208 barcodes
+PASS  flag_mt                  142 barcodes
+PASS  flagged                  346 barcodes
+Retained 3530 of 3876 barcodes. Comparing 61919730 entries per target.
+Target fixed 10000 
+PASS  Scaled column totals                             max abs error 3.402e-10
+PASS  Seurat LogNormalize across the retained matrix   max abs error 8.882e-16
+PASS  UI trace for row 1                               max abs error 0
+PASS  UI trace for row 17541                           max abs error 2.22e-16
+PASS  UI trace for row 9150                            max abs error 8.882e-16
+PASS  UI trace for row 17524                           max abs error 8.882e-16
+PASS  UI trace for row 2090                            max abs error 0
+PASS  UI trace for row 9913                            max abs error 4.441e-16
+PASS  UI trace for row 10604                           max abs error 8.882e-16
+Target median 2185 
+PASS  Scaled column totals                             max abs error 7.503e-11
+PASS  Seurat LogNormalize across the retained matrix   max abs error 8.882e-16
+PASS  UI trace for row 1                               max abs error 0
+PASS  UI trace for row 17541                           max abs error 1.11e-16
+PASS  UI trace for row 9150                            max abs error 4.441e-16
+PASS  UI trace for row 17524                           max abs error 4.441e-16
+PASS  UI trace for row 2090                            max abs error 0
+PASS  UI trace for row 9913                            max abs error 2.22e-16
+PASS  UI trace for row 10604                           max abs error 4.441e-16
+PASS  All matched-setting comparisons completed.

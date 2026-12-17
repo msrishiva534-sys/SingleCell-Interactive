@@ -1,0 +1,3 @@
+Called cells: 1222. Background droplets kept: 233233 of 6794880 raw columns (RNA total 1-99).
+Source MD5 filtered_feature_bc_matrix 77f4125f1e28a485cb5e08759a11c616
+Source MD5 raw_feature_bc_matrix 41b51e57de989f31ee3a5b72fc4efcb7
