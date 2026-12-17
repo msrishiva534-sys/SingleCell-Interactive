@@ -101,7 +101,15 @@ pl_expected_multiplets <- function(cells, chemistry) {
 
 # ---- Package backends (run in a separate R process) ------------------------------
 
-pl_run_soupx <- function(counts, background, clusters, soup_range = c(0, 100), rho = NULL) {
+pl_run_soupx <- function(counts, background, clusters, soup_range = c(0, 100), rho = NULL, seed = 42L) {
+  # Pin the entire calculation, including SoupX's random rounding of fractional counts.
+  seed <- pl_integer(seed, "SoupX seed", 0L)
+  # Restore the session's previous random stream on success or error.
+  pl_with_seed(seed, pl_soupx_fit(counts, background, clusters, soup_range, rho, seed))
+}
+
+# Keep the fitted matrix and the exact inputs to its integer rounding together.
+pl_soupx_fit <- function(counts, background, clusters, soup_range, rho, seed) {
   if (!requireNamespace("SoupX", quietly = TRUE)) stop("SoupX is not installed. Run tools/setup_annotation.R.")
   if (is.null(background) || !ncol(background)) stop("SoupX needs matched empty droplets from the same capture. Cell-only input is not supported here.")
   if (!identical(rownames(background), rownames(counts))) stop("Background and cells must have the same genes in the same order.")
@@ -117,7 +125,7 @@ pl_run_soupx <- function(counts, background, clusters, soup_range = c(0, 100), r
   list(method = "SoupX", rho = unique(sc$metaData$rho), corrected = adj, log = log,
        soup = stats::setNames(sc$soupProfile$est, rownames(sc$soupProfile)),
        settings = list(soupRange = soup_range, clusters = "Leiden partition carried forward", rho = if (is.null(rho)) "autoEstCont" else rho,
-                       adjust = "adjustCounts(roundToInt = TRUE)"),
+                       adjust = "adjustCounts(roundToInt = TRUE)", seed = seed),
        versions = c(SoupX = pl_pkg_version("SoupX")))
 }
 
@@ -171,9 +179,37 @@ pl_run_scdblfinder <- function(counts, capture, seed = 42L, dbr = NULL) {
       # Preserve the decision boundary separately from the scores.
        threshold = S4Vectors::metadata(s)$scDblFinder.threshold,
       # Record the expected rate setting and seed. A rate assumption cannot identify doublets.
-       settings = list(samples = "capture", dbr = if (is.null(dbr)) "package default (0.8% per 1,000 cells)" else dbr, seed = seed),
+       settings = list(samples = "capture", dbr = if (is.null(dbr)) "package default" else dbr, seed = seed),
+      # Record the worker's loaded dependencies. A fixed detector version alone does not identify a fit.
+       dependencies = pl_detector_versions(),
       # Include the installed detector version with the result.
        versions = c(scDblFinder = pl_pkg_version("scDblFinder")))
+}
+
+# Read versions inside the worker where classification actually ran.
+pl_detector_versions <- function() {
+  # Restrict the record to analysis software, excluding paths and unrelated UI packages.
+  used <- intersect(c("Matrix", "scuttle", "scran", "scater", "xgboost", "BiocNeighbors",
+                      "BiocSingular", "igraph", "irlba", "BiocParallel"), loadedNamespaces())
+  # Use the loaded namespaces so a later on-disk update cannot alter this snapshot.
+  as.list(vapply(used, function(p) as.character(getNamespaceVersion(p)), character(1)))
+}
+
+# Validate the entire cohort before using the package's decisions to remove any columns.
+pl_doublet_child <- function(parent, name, result, key) {
+  ids <- parent$retained                         # Use the exact order submitted to the detector.
+  if (!identical(names(result$class), ids) || !identical(names(result$score), ids) ||
+      !all(result$class %in% c("singlet", "doublet")) || !all(is.finite(result$score)) ||
+      length(result$threshold) != 1L || !is.finite(result$threshold))
+    stop("Doublet calls, scores or threshold do not match the current capture.")
+  # Preserve categorical calls directly. Reapplying a threshold may change tied predictions.
+  child <- pl_child_run(parent$id, name, "scDblFinder removal", remove = ids[result$class == "doublet"],
+    detail = list(settings = result$settings, threshold = unname(result$threshold),
+                  versions = as.list(result$versions), dependencies = result$dependencies, preview = key))
+  # Keep raw IDs out of JSON settings. Only the exporter decides whether to alias these IDs.
+  child$doublet_calls <- data.frame(barcode = ids, score = unname(result$score),
+                                    call = unname(result$class), row.names = NULL)
+  child
 }
 
 # ---- Child runs ----------------------------------------------------------------
@@ -200,6 +236,8 @@ pl_artifact_run <- function(parent, child, labels) {
   if (is.null(m) == (length(remove) == 0L)) stop("Choose one correction or a nonempty exclusion.")
   # R shares unchanged data until modified. The parent keeps its raw matrix and QC.
   r <- parent
+  # Store the accepted detector evidence on this child only. Restoring the parent drops it.
+  r$doublet_calls <- child$doublet_calls
   # Without a replacement matrix, the only valid operation is a change of membership.
   if (is.null(m)) {
     # Check for repeats, IDs outside the parent and removal of the entire cohort.

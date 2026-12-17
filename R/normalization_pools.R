@@ -19,8 +19,18 @@ pl_pool_points <- function(expr, pool) {
              scran = sf, ratio = library / sf, row.names = NULL)
 }
 
-# Reconstruct two examples from scuttle 1.22.0's .per_cluster_normalize and .generateSphere.
-# Pool equations are documented in bioc/scuttle RELEASE_3_24, src/pool_size_factors.cpp.
+# Match exact versions tested against scuttle's .generateSphere and .create_linear_system.
+PL_POOL_SCUTTLE_VERSIONS <- c("1.22.0", "1.24.0")
+
+# A saved fit can outlive its runtime. Never fill in a missing version from today's installation.
+pl_pool_version <- function(pool, package) {
+  value <- pool$versions[which(names(pool$versions) == package)] # Keep duplicates visible for the ambiguity check.
+  if (!is.character(value) || length(value) != 1L || is.na(value) || !nzchar(value))
+    return("unknown")                                           # Show the fitted factors even if provenance is incomplete.
+  unname(value)
+}
+
+# Reconstruct two examples using the recorded scuttle version's depth ordering and filtering rules.
 # Neither scran nor scuttle returns this design matrix with the fitted factors.
 pl_pool_trace <- function(expr, pool, gene, barcode, points = pl_pool_points(expr, pool)) {
   i <- match(barcode, points$barcode)                           # Resolve selection by identity, independent of table order.
@@ -29,8 +39,9 @@ pl_pool_trace <- function(expr, pool, gene, barcode, points = pl_pool_points(exp
   y <- as.numeric(expr$counts[gene, barcode])                    # Current count source, including an accepted correction.
   x <- list(count = y, library_log = log1p(y / points$library[i]), scran_log = log1p(y / points$scran[i]),
             windows = list(), reason = NULL)                     # The matched log calculation needs only the stored factors.
-  if (!identical(unname(pool$versions["scuttle"]), "1.22.0")) {
-    x$reason <- "Window reconstruction has only been verified for scuttle 1.22.0. The saved factors are shown above."
+  if (!pl_pool_version(pool, "scuttle") %in% PL_POOL_SCUTTLE_VERSIONS) {
+    x$reason <- paste0("Window reconstruction requires a recorded scuttle version of ",
+                       paste(PL_POOL_SCUTTLE_VERSIONS, collapse = " or "), ". The saved factors remain available.")
     return(x)                                                   # Never impute another version's internal behavior.
   }
   peers <- which(points$cluster == points$cluster[i])            # Pool only within the selected precluster.
@@ -122,7 +133,7 @@ pl_pool_calculation <- function(z, p, x) {
       ". Pooled log = ln(1 + ", num(x$count), " / ", num(p$scran[i]), ") = ", num(x$scran_log),
       ". Pooled minus library = ", num(x$scran_log - x$library_log), "."),
     shiny::p("This comparison fixes the centering of the factors. A separate library target of 10,000 also changes the scale before logging."),
-    shiny::p("scran ", pool$versions[["scran"]], " · scuttle ", pool$versions[["scuttle"]],
+    shiny::p("scran ", pl_pool_version(pool, "scran"), " · scuttle ", pl_pool_version(pool, "scuttle"),
       " · seed ", pool$seed, " · ", length(unique(p$cluster)), " fitted preclusters."),
     shiny::tags$pre(sprintf(paste0("set.seed(%dL)\ncl <- scran::quickCluster(sce, min.size = %dL)\n",
       "sce <- scran::computeSumFactors(sce, clusters = cl,\n  sizes = c(%s), positive = FALSE)\n",

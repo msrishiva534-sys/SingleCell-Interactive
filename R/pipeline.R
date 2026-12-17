@@ -94,6 +94,10 @@ export_run <- function(run, dir, gene = "G01", include_ids = TRUE,
   }
   utils::write.csv(run$limits, file.path(dir, "qc_limits.csv"), row.names = FALSE)
   utils::write.csv(anon(run$metrics), file.path(dir, "qc_metrics.csv"), row.names = FALSE)
+  # Preserve every detector decision, even for barcodes subsequently excluded from this child.
+  if (!is.null(run$doublet_calls))
+    # Reuse the QC aliases unless the researcher explicitly enabled identifier export.
+    utils::write.csv(anon(run$doublet_calls), file.path(dir, "doublet_calls.csv"), row.names = FALSE)
   tr <- run_trace(run, gene)
   utils::write.csv(anon(tr), file.path(dir, sprintf("trace_%s.csv", gsub("[^A-Za-z0-9_.-]", "_", gene))), row.names = FALSE)
   run$retained <- alias(run$retained)

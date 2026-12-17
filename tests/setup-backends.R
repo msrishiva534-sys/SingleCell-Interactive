@@ -2,6 +2,9 @@
 # Always isolate these negative controls from the researcher's library and cache.
 root <- tempfile("setup with spaces ")
 dir.create(root)
+# Keep the tested lock active so version errors cannot masquerade as a bad reference or model.
+source("tests/helpers/setup-home.R", local = TRUE)
+fixture <- setup_test_library(root, optional = TRUE)
 cache <- file.path(root, "references")
 lib <- file.path(root, "library")
 # A real executable that can't import the classifier. File existence alone proves nothing.
@@ -35,6 +38,7 @@ saveRDS(matrix(1), broken)
 sr <- check_cli("--group=singler")
 check("unusable reference is unavailable", !sr$ok && !sr$has("monaco_main +ready"))
 check("a check never writes a gene list", !file.exists(paste0(broken, ".genes.txt")))
+fixture$verify()  # All command-line checks must leave the starting library unchanged.
 if (length(failures)) stop(length(failures), " setup checks failed", call. = FALSE)
 
 # Verify staging without contacting a download server or deserializing a model.

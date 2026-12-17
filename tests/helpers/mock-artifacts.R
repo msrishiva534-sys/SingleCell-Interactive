@@ -25,6 +25,8 @@ pl_job_start <- function(fun, args, key, label, mode) {
   } else {
     # Only the tracked barcode should be excluded in the doublet scenario.
     result$class <- setNames(ifelse(colnames(m) == cell, "doublet", "singlet"), colnames(m))
+    # Keep mock scores in the exact submitted order for the export integrity checks.
+    result$score <- setNames(ifelse(colnames(m) == cell, 0.9, 0.1), colnames(m))
     # Provide a fixed display threshold for the simulated result.
     result$threshold <- 0.5
   }

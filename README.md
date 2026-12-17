@@ -4,11 +4,11 @@ Follow a single RNA count from the original matrix through quality control, norm
 
 ## Install the Mac app
 
-**Apple silicon (M1 or newer) · macOS 14 or later.** The [v0.2.3 release](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.3) includes R 4.6.1. You can run the app without separately installing R, RStudio, Python or Xcode. Intel Macs need the [source installation](#first-launch-from-source-on-a-mac).
+**Apple silicon (M1 or newer) · macOS 14 or later.** The [v0.2.4 release](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.4) includes R 4.6.1. You can run the app without separately installing R, RStudio, Python or Xcode. Intel Macs need the [source installation](#first-launch-from-source-on-a-mac).
 
-**New in v0.2.3** · [Review storage, remove installed tools or uninstall the app](#review-storage-and-uninstall-on-a-mac). You can keep your installed tools when you upgrade.
+**New in v0.2.4** · The scran pooling lesson supports both tested scuttle versions. SoupX records a reproducible rounding seed. Doublet exclusions now include a per-cell audit table. UMAP retries a failed PCA initialization with full singular value decomposition when memory allows. [How to compare runs](#comparing-runs-across-machines) · [Storage and uninstall](#review-storage-and-uninstall-on-a-mac)
 
-1. Download the [Mac disk image](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.3/SingleCell-Interactive-macOS-arm64.dmg) and [SHA-256 checksum](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.3/SingleCell-Interactive-macOS-arm64.dmg.sha256) together. Use an empty folder so older files with the same names won’t get mixed in. If you saved both in Downloads, run the following in Terminal and check for **OK** before opening the image.
+1. Download the [Mac disk image](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.4/SingleCell-Interactive-macOS-arm64.dmg) and [SHA-256 checksum](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.4/SingleCell-Interactive-macOS-arm64.dmg.sha256) together. Use an empty folder so older files with the same names won’t get mixed in. If you saved both in Downloads, run the following in Terminal and check for **OK** before opening the image.
 
    ```sh
    cd "$HOME/Downloads" &&
@@ -41,6 +41,26 @@ On APFS the app requests independent copies that can share disk space until a fi
 5. Use **Setup** again whenever you want more tools. After installing optional methods, stop the app, restart R and source **run.R** again. Subsequent launches open Learn after a successful setup. You can also use **Run App** in `app.R` once the core is installed.
 
 **Terminal alternative** — From the extracted project folder, run `Rscript --vanilla run.R`. For a fixed port use `Rscript --vanilla run.R 3838` and open [the local app](http://127.0.0.1:3838/). Stop it with Ctrl+C in Terminal or Esc in RStudio. Export any results you want to keep before closing the session or replacing a dataset.
+
+### Opening app.R in RStudio
+
+Use `run.R` for the first launch and after an update so the launcher checks the installed versions. After Setup, open **SingleCell-Interactive.Rproj** in a fresh RStudio session. With the project root as the working directory, enter these lines in the R console.
+
+```r
+source("R/setup_plan.R")   # Locate the private library for this R version and processor.
+pl_setup_environment()     # Make installed packages available before Shiny loads.
+shiny::runApp("app.R")     # Start the same app from the source checkout.
+```
+
+You can also open `app.R` and click **Run App** after the first two lines. Stop with Esc. If Setup reports mismatched packages, restart R and source `run.R`. Direct launch does not bootstrap a new installation. The DMG already includes R and uses the same Setup wizard.
+
+### Comparing runs across machines
+
+- Keep the exported settings, input matrix and versions together. The Apple silicon package manifest and older source lock can select different dependencies. Use the same profile for a repeat analysis.
+- After adopting a doublet exclusion, compare `doublet_calls.csv` by cell. `analysis.json` records the threshold, seed and versions. Aliases follow the QC table unless you explicitly export identifiers. Equal numbers of predicted doublets can still represent different cells. Predictions alone cannot establish which calls are correct.
+- SoupX uses seed 42 for the estimation and random rounding of fractional counts. The child records the seed. Reproducibility also requires the same cells, background droplets, clusters and software.
+- The pool explanation is verified for scuttle 1.22.0 and 1.24.0. Other versions retain the calculated factors but omit the unverified reconstruction.
+- A solver warning during 3D initialization can change the positions on a UMAP. The app reports the full SVD retry and saves the solver in `after_pca.json`. Check neighbors and cluster membership before interpreting distances on the display.
 
 [View the setup screen](docs/Setup.png) · [See the PBMC PCA example](docs/PBMC-PCA.png) · [Browse the project checklist](docs/PHASES.md)
 
@@ -94,7 +114,7 @@ Start with **run.R** or the desktop launcher. Setup selects one of two package l
 
 ## If a package disappears
 
-If the usual repositories cannot supply a verified package, **v0.2.3 automatically tries the [v0.2.1 dependency archives](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1)**. Both releases use the same pinned dependencies. The archives also cover the managed Python 3.12 interpreter and CellTypist wheels. Setup retrieves the required archive automatically. Even a single missing package can require the whole archive.
+If the usual repositories cannot supply a verified package, **v0.2.4 automatically tries the [v0.2.1 dependency archives](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1)**. Both releases use the same pinned dependencies. The archives also cover the managed Python 3.12 interpreter and CellTypist wheels. Setup retrieves the required archive automatically. Even a single missing package can require the whole archive.
 
 The backup downloads are about 122 MB for Basic, 247 MB for the remaining R packages, 23 MB for Python and 136 MB for the Python packages. Setup checks both the archive and the contained package hashes. If no verified copy is available it reports the failed step. An already installed, matching package does not require a download. The older renv profile, other platforms, reference data, classifier models and public demos remain separate.
 

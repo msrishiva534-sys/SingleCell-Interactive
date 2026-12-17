@@ -45,10 +45,14 @@ check("A lock prevents a second session from installing into the same library", 
   first()
 })
 check("Successful Basic launch is remembered and verification leaves the record alone", {
+  # Seed only after the empty-home, failed-step and lock checks have run.
+  source("tests/helpers/setup-home.R", local = TRUE)
+  fixture <- setup_test_library(root)
   p <- pl_setup_plan("basic")
   stopifnot(pl_setup_execute(p)$ok, file.exists(pl_setup_marker()), !pl_setup_first())
   saved <- readLines(pl_setup_marker())
   stopifnot(pl_setup_execute(p, verify = TRUE)$ok, identical(readLines(pl_setup_marker()), saved))
+  fixture$verify()  # Neither Basic nor Verify should rewrite existing packages.
 })
 check("Baron backtrace gives original CSV field and line, including zeros", {
   x <- classroom_data("data/classroom")

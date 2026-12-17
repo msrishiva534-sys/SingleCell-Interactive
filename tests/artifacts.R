@@ -64,10 +64,20 @@ cat(sprintf("PASS E04 parents recorded, total = parent sum, simulation never add
 bgx <- read_counts_mex("data/examples/pbmc1k_v3/background_droplets_1_99")$counts
 stopifnot(identical(rownames(bgx), rownames(counts)))
 keep <- Matrix::colSums(counts) > 0
+# Fix the input partition as well as the independent rounding seed.
+set.seed(42L)
 cl <- stats::setNames(as.character(stats::kmeans(log1p(t(as.matrix(counts[order(-Matrix::rowSums(counts))[1:500], ]))),
                                                  8, nstart = 3, iter.max = 50)$cluster), colnames(counts))
 if (requireNamespace("SoupX", quietly = TRUE)) {
+  # The correction should not consume the session's random stream.
+  set.seed(317L)
+  previous <- .Random.seed
   s <- pl_run_soupx(counts, bgx, cl)
+  stopifnot(identical(previous, .Random.seed), identical(s$settings$seed, 42L))
+  # Even after an unrelated random draw, replaying the recorded seed must restore every entry.
+  invisible(runif(3L))
+  again <- pl_run_soupx(counts, bgx, cl, seed = s$settings$seed)
+  stopifnot(identical(again$corrected, s$corrected), identical(again$rho, s$rho))
   stopifnot(is.finite(s$rho), s$rho >= 0, s$rho < 1, identical(dimnames(s$corrected), dimnames(counts)),
             all(s$corrected@x >= 0), sum(s$corrected) <= sum(counts))
   stopifnot(inherits(try(pl_run_soupx(counts, NULL, cl), silent = TRUE), "try-error"))
@@ -82,6 +92,11 @@ if (requireNamespace("decontX", quietly = TRUE)) {
 if (requireNamespace("scDblFinder", quietly = TRUE)) {
   db <- pl_run_scdblfinder(counts, rep("capture1", ncol(counts)))
   stopifnot(identical(names(db$class), colnames(counts)), all(db$class %in% c("singlet", "doublet")), is.finite(db$threshold))
+  # Reject a detector result that would attach another cell's score to an exclusion.
+  stale <- db
+  stale$score <- rev(stale$score)
+  stopifnot(inherits(try(pl_doublet_child(list(id = "parent", retained = colnames(counts)),
+    "misaligned", stale, "old"), silent = TRUE), "try-error"))
   cat(sprintf("PASS scDblFinder %s by capture: %d of %d called doublet, threshold %.3f\n", db$versions, sum(db$class == "doublet"),
               ncol(counts), db$threshold))
 } else skip("scDblFinder", "package not installed (tools/setup_annotation.R)")

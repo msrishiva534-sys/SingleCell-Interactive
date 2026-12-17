@@ -364,8 +364,14 @@ pl_graph_server <- function(input, output, session, ctx) {
       " The graph remains available. If spectral initialization failed, choose Random under Start and refit both maps."))
     # Both dimensions are separate fits. Never claim readiness with a missing layout.
     if (is.null(map2()) || is.null(map3())) return(span(class = "pl-tag", "Fit the maps for the current graph."))
-    span(class = "pl-tag", sprintf("Ready · seed %s · min_dist %s · spread %s · %s epochs · requested start %s · one thread",
-                                   s$seed, s$min_dist, s$spread, s$n_epochs, s$init), " · ", run_label())
+    # Each dimension has its own optimization. A failed 3D start need not affect 2D.
+    retried <- vapply(list(map2(), map3()), function(u) !is.null(u$settings$initialization_warning), logical(1))
+    tagList(
+      span(class = "pl-tag", sprintf("Ready · seed %s · min_dist %s · spread %s · %s epochs · requested start %s · one thread",
+                                     s$seed, s$min_dist, s$spread, s$n_epochs, s$init), " · ", run_label()),
+      # Surface a worker's recovery in the main status even if the other dimension is selected.
+      if (any(retried)) span(class = "pl-block", paste(c("2D", "3D")[retried], collapse = " and "),
+        " initialization did not converge. The app discarded that attempt and reran with full SVD at the same seed. The graph and clusters stayed fixed."))
   })
   colour_choices <- reactive({
     # Separate QC measures from quantities that reflect the fitted count layer.
@@ -591,14 +597,17 @@ pl_graph_server <- function(input, output, session, ctx) {
         tags$li(strong("Graph settings"), " (Neighbors tab): PCs ", graph()$settings$npcs, ", k ", graph()$k, ", ", graph()$metric, ". Changing them builds a new graph."),
         tags$li(strong("Layout settings"), ": seed ", s$seed, ", min_dist ", s$min_dist, ", spread ", s$spread, ", epochs ", s$n_epochs,
                 ", requested start ", s$init, ". These redraw the same graph."),
+        # Explain the recorded retry without implying that the main PCA fit was replaced.
+        if (!is.null(s$initialization_warning)) tags$li(strong("Initialization retry. "),
+          "The first solver could not reliably approximate the starting coordinates. Full singular value decomposition (SVD) used all selected PC columns to initialize this map."),
         # uwot returns coordinates but does not certify which initialization actually completed.
         if (identical(s$init, "spectral")) tags$li("With a disconnected graph, uwot can use scaled PCA instead of spectral initialization. If the eigensolver fails, it can use a random start."),
         tags$li(strong("Curve"), ": uwot turns min_dist and spread into 1 / (1 + a d^(2b)) with a = ", pl_full(u$ab[1]), ", b = ", pl_full(u$ab[2]), "."),
         tags$li(strong("Pruning for layout only"), ": edges below max weight / epochs = ", pl_full(u$prune_cut), " are skipped during optimization. ",
                 fmt(u$pruned), " of ", fmt(u$edges), " undirected edges. The saved graph and clusters keep them."),
         tags$li(strong("Camera"), ": rotation, zoom and pan change the view only. They never refit.")),
-      tags$pre(sprintf("uwot::umap(pcs[, 1:%d], nn_method = list(idx = cbind(self, neighbors), dist = cbind(0, distances)),\n  n_neighbors = %d, n_components = %d, init = \"%s\", n_epochs = %d, min_dist = %s, spread = %s,\n  seed = %d, n_threads = 1, n_sgd_threads = 1)  # uwot %s",
-        graph()$settings$npcs, graph()$k + 1L, u$dims, s$init, s$n_epochs, s$min_dist, s$spread, s$seed, u$versions[["uwot"]])))
+      tags$pre(sprintf("uwot::umap(pcs[, 1:%d], nn_method = list(idx = cbind(self, neighbors), dist = cbind(0, distances)),\n  n_neighbors = %d, n_components = %d, init = \"%s\", pca_method = \"%s\", n_epochs = %d, min_dist = %s, spread = %s,\n  seed = %d, n_threads = 1, n_sgd_threads = 1)  # uwot %s",
+        graph()$settings$npcs, graph()$k + 1L, u$dims, s$init, s$pca_method, s$n_epochs, s$min_dist, s$spread, s$seed, u$versions[["uwot"]])))
   })
   output$um_check <- renderUI({
     u <- current_map(); g <- graph()

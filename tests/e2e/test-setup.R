@@ -11,6 +11,9 @@ run <- function() {
   packages <- file.path(root, "library")
   stopifnot(dir.create(appdir, recursive = TRUE), dir.create(demos), dir.create(cache), dir.create(packages))
   stopifnot(all(file.copy(c("app.R", "run.R", "renv.lock", "R", "www", "data", "tools"), appdir, recursive = TRUE)))
+  # Set up the same core library as run.R before launching the isolated Shiny worker.
+  source("tests/helpers/setup-home.R", local = TRUE)
+  fixture <- setup_test_library(home)
   Sys.unsetenv(c("PENCIL_CELLTYPIST_PYTHON", "PENCIL_CELLTYPIST_MODELS", "PENCIL_RUNTIME",
                  "GYPSUM_CACHE_DIR", "CELLTYPIST_FOLDER"))
   # Allow reading installed dependencies. Redirect new installations and caches into the disposable root.
@@ -57,7 +60,8 @@ run <- function() {
   marker <- file.path(home, "setup-v1.txt")
   empty <- function() {
     files <- list.files(c(demos, cache, packages, home), recursive = TRUE, all.files = TRUE, full.names = TRUE)
-    !length(setdiff(files, marker))
+    # Only the completion marker may be added. No baseline file may disappear.
+    setequal(setdiff(files, marker), fixture$files)
   }
   optional <- function() grepl("SingleR|CellTypist", text("setup-plan"))
   change(top = "explore")
@@ -127,5 +131,6 @@ run <- function() {
         app$get_js("(() => { const e = document.getElementById('explore-demo_id');
            const choices = Object.keys(e?.selectize?.options || {});
            return !choices.some(x => ['baron', 'pdc101', 'pdc101_0', 'pdc101_1', 'protein'].includes(x)); })()"))
+  fixture$verify()  # A file at an unchanged path could still have different contents.
 }
 run()

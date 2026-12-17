@@ -39,29 +39,61 @@ check("paired factors align by cell ID and use matching arithmetic means", {
 })
 
 check("real overlapping windows match scuttle's sparse equation rows and right-hand sides", {
-  x <- pl_pool_trace(e, pool, gene, barcode)
-  # Independently call the installed package's private helpers only in this version-specific audit.
-  cluster <- ids[pool$clusters[ids] == pool$clusters[[barcode]]]
-  y <- e$counts[, cluster, drop = FALSE]                  # Only this precluster informs the reference.
-  lib <- Matrix::colSums(y)
-  scaled <- Matrix::t(Matrix::t(y) / lib)
-  average <- Matrix::rowMeans(scaled) * mean(lib)
-  keep <- average >= 0.1                                  # Global PBMC median depth is below 50,000.
-  stopifnot(median(depth) < 50000, x$eligible == sum(keep))
-  circle <- getFromNamespace(".generateSphere", "scuttle")(lib)
-  sizes <- pool$sizes[pool$sizes <= length(cluster)]
-  system <- getFromNamespace(".create_linear_system", "scuttle")(
-    scaled[keep, , drop = FALSE], average[keep], circle, sizes)
-  stopifnot(length(x$windows) == 2L)
-  for (w in x$windows) {
-    actual <- cluster[as.numeric(system$design[w$row, ]) == 1]
-    stopifnot(setequal(w$ids, actual), barcode %in% actual, length(actual) == 21L,
-              abs(w$rhs - system$output[w$row]) < 1e-12,
-              abs(w$gene_sum - sum(y[gene, actual] / lib[actual])) < 1e-12)
+  # Compare each installed release with its own sparse equations, never a substituted version string.
+  stopifnot(identical(pool$versions[["scuttle"]], as.character(packageVersion("scuttle"))))
+  stopifnot(median(depth) < 50000)                       # The capture-wide depth rule sets a 0.1 cutoff.
+  groups <- split(ids, pool$clusters[ids])                # Keep original column order within every precluster.
+  errors <- numeric()                                     # Track every right-hand side, including wraparound.
+  inspected <- character()
+  for (cluster in groups) {
+    y <- e$counts[, cluster, drop = FALSE]                # Only this precluster informs the reference.
+    lib <- Matrix::colSums(y)
+    scaled <- Matrix::t(Matrix::t(y) / lib)              # Independently divide each column by its depth.
+    average <- Matrix::rowMeans(scaled) * mean(lib)
+    keep <- average >= 0.1
+    # The application never calls these private helpers. They supply the reference for this test.
+    circle <- getFromNamespace(".generateSphere", "scuttle")(lib)
+    sizes <- pool$sizes[pool$sizes <= length(cluster)]
+    system <- getFromNamespace(".create_linear_system", "scuttle")(
+      scaled[keep, , drop = FALSE], average[keep], circle, sizes)
+    # Exercise a wrap across the circular boundary and the largest factor discrepancy in this group.
+    extreme <- which.max(abs(log(pool$factors[cluster] / (lib / mean(depth)))))
+    for (cell in unique(cluster[c(circle[1], extreme)])) {
+      feature <- rownames(y)[which.max(y[, cell])]       # Trace an observed count for each selected barcode.
+      x <- pl_pool_trace(e, pool, feature, cell)
+      stopifnot(length(x$windows) == 2L, x$eligible == sum(keep),
+                length(intersect(x$windows[[1]]$ids, x$windows[[2]]$ids)) == 20L)
+      for (w in x$windows) {
+        actual <- cluster[as.numeric(system$design[w$row, ]) == 1]
+        err <- abs(w$rhs - system$output[w$row])
+        stopifnot(setequal(w$ids, actual), cell %in% actual, length(actual) == 21L,
+                  err < 1e-12, abs(w$gene_sum - sum(y[feature, actual] / lib[actual])) < 1e-12)
+        errors <- c(errors, err)
+      }
+      inspected <- c(inspected, cell)
+    }
   }
-  stopifnot(length(intersect(x$windows[[1]]$ids, x$windows[[2]]$ids)) == 20L)
-  cat(sprintf("  max window equation discrepancy %.3g\n",
-    max(vapply(x$windows, function(w) abs(w$rhs - system$output[w$row]), numeric(1)))))
+  stopifnot(barcode %in% inspected)                       # Preserve coverage of the original regression cell.
+  cat(sprintf("  %d windows across %d preclusters, max equation discrepancy %.3g\n",
+              length(errors), length(groups), max(errors)))
+})
+
+check("unverified or missing scuttle metadata preserves fitted logs without inventing windows", {
+  points <- pl_pool_points(e, pool)
+  fitted <- pl_pool_trace(e, pool, gene, barcode)
+  # These synthetic metadata changes exercise absent, ambiguous and unverified records.
+  for (record in list(NULL, c(scran = "1.40.0"), c(scuttle = NA_character_),
+                      c(scuttle = "1.24.1"), c(scuttle = "1.22.0", scuttle = "1.24.0"))) {
+    unknown <- pool
+    unknown$versions <- record
+    x <- pl_pool_trace(e, unknown, gene, barcode)
+    stopifnot(!length(x$windows), grepl("scuttle", x$reason, fixed = TRUE),
+              identical(x$library_log, fitted$library_log), identical(x$scran_log, fitted$scran_log))
+    z <- list(info = list(scran = unknown), barcode = barcode, gene = gene)
+    html <- as.character(pl_pool_calculation(z, points, x)) # Rendering the explanation must also remain safe.
+    stopifnot(grepl("Pooled log", html, fixed = TRUE), grepl(x$reason, html, fixed = TRUE),
+              !grepl("Reconstructed", html, fixed = TRUE))
+  }
 })
 
 check("invalid factors stop the trace and unavailable pool evidence stays unavailable", {

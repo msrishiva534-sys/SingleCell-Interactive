@@ -57,12 +57,32 @@ near(e$union, e$directed + e$reverse - e$directed * e$reverse, 1e-12)
 cat("PASS C04 PBMC: 1,200 links match the recorded runner, one pair rebuilt from 30 gaps\n")
 
 # C05 · 2D and 3D from the same graph, seeds, min_dist, k.
+# Simulate the irlba warning without relying on a particular BLAS or package release.
+bad_solve <- "did not converge--results might be invalid!; try increasing maxit or work"
+attempts <- character()
+solver <- function(method) {
+  attempts <<- c(attempts, method)      # Count attempts and verify their order.
+  if (method == "auto") warning(bad_solve)
+  method                               # Only the second result may be retained.
+}
+recovered <- pl_umap_start(solver, "spectral", 1)
+stopifnot(identical(attempts, c("auto", "svd")), identical(recovered$fit, "svd"),
+          identical(recovered$pca_method, "svd"), identical(recovered$warning, bad_solve))
+# A second warning, an unrelated error or a budget that forbids SVD must stop the fit.
+failed_solve <- function(method) warning(bad_solve)
+rejected <- function(expr) inherits(try(expr, silent = TRUE), "try-error")
+stopifnot(rejected(pl_umap_start(failed_solve, "spectral", 1)),
+          rejected(pl_umap_start(function(method) stop("bad input"), "spectral", 1)),
+          rejected(pl_umap_start(solver, "spectral", Inf)),
+          rejected(pl_umap_start(solver, "random", 1)))
+# The successful default uses the original solver and records no retry.
 u2 <- pl_umap_fit(g, px, 2, seed = 42)
 u2b <- pl_umap_fit(g, px, 2, seed = 42)
 u3 <- pl_umap_fit(g, px, 3, seed = 42)
 u43 <- pl_umap_fit(g, px, 2, seed = 43)
 u5 <- pl_umap_fit(g, px, 2, seed = 42, min_dist = 0.5)
-stopifnot(identical(u2$coords, u2b$coords), ncol(u3$coords) == 3L, all(is.finite(u3$coords)),
+stopifnot(identical(u2$settings$pca_method, "auto"), is.null(u2$settings$initialization_warning),
+          identical(u2$coords, u2b$coords), ncol(u3$coords) == 3L, all(is.finite(u3$coords)),
           identical(rownames(u3$coords), g$ids), !identical(u2$coords, u43$coords),
           !identical(u2$coords, u5$coords), all(u2$shared >= 0 & u2$shared <= 15))
 mn <- pl_map_neighbors(g, u2, "ATGCCAGAACGACT")

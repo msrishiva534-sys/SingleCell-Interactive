@@ -165,6 +165,29 @@ pl_pair <- function(g, scores, a, b) {
        union = w + rev - w * rev, graph = as.numeric(g$G[ia, ib]), metric = g$metric)
 }
 
+# In uwot 0.2.4 and 0.2.5 a disconnected spectral graph can start from scaled PCA.
+# irlba may still return numbers when its iterative approximation fails to converge.
+pl_umap_start <- function(run, init, svd_mib) {
+  # Unwind the failed attempt immediately, before UMAP can optimize unreliable coordinates.
+  attempt <- function(method) withCallingHandlers(run(method), warning = function(w) {
+    reason <- conditionMessage(w)
+    # Leave unrelated package warnings visible to the caller.
+    if (!grepl("did not converge|didn't converge|failed to converge", reason, ignore.case = TRUE)) return()
+    # Only this known irlba failure can justify retrying the PCA start with a different solver.
+    if (method == "auto" && init == "spectral" && startsWith(reason, "did not converge--results might be invalid!"))
+      stop(errorCondition(reason, class = "pl_umap_retry"))
+    # A second failure or a different convergence warning invalidates the layout.
+    stop("UMAP stopped. ", reason, call. = FALSE)
+  })
+  first <- tryCatch(attempt("auto"), pl_umap_retry = identity) # Preserve the usual successful path.
+  if (!inherits(first, "pl_umap_retry")) return(list(fit = first, pca_method = "auto"))
+  # Bound the dense retry using the same matrix-copy and workspace allowance as pl_layer_plan.
+  if (svd_mib > pl_memory_limit())
+    stop("UMAP initialization did not converge. A full SVD exceeds the memory limit. Try Random under Start.")
+  # Preserve the reason for the retry even when a background worker owns the console.
+  list(fit = attempt("svd"), pca_method = "svd", warning = conditionMessage(first))
+}
+
 # Each layout reuses the saved neighbor list, so uwot rebuilds the identical graph.
 # uwot then zeroes graph weights below max / n_epochs before optimization. The
 # saved graph keeps every edge. Report how many are skipped by the layout only.
@@ -183,10 +206,15 @@ pl_umap_fit <- function(g, scores, dims = 2L, seed = 42L, min_dist = 0.1, spread
   n <- nrow(x)
   if (n < 4L) stop("UMAP needs at least four retained cells.")
   nn <- list(idx = cbind(seq_len(n), g$idx), dist = cbind(0, g$dist))
-  fit <- pl_with_seed(seed, uwot::umap(x, nn_method = nn, n_neighbors = g$k + 1L, n_components = dims,
-    init = init, n_epochs = n_epochs, min_dist = min_dist, spread = spread, seed = seed,
+  # Each attempt starts from the same seed and changes only the solver available for PCA initialization.
+  run <- function(method) pl_with_seed(seed, uwot::umap(x, nn_method = nn, n_neighbors = g$k + 1L, n_components = dims,
+    init = init, pca_method = method, n_epochs = n_epochs, min_dist = min_dist, spread = spread, seed = seed,
     n_threads = 1L, n_sgd_threads = 1L, set_op_mix_ratio = 1, local_connectivity = 1,
     ret_extra = c("fgraph"), verbose = FALSE))
+  # Estimate full SVD memory on the selected PCs, never on the much larger expression matrix.
+  svd_mib <- 8 * (10 * as.double(length(x)) + 6 * min(dim(x))^2 + sum(dim(x)) * dims) / 2^20
+  start <- pl_umap_start(run, init, svd_mib)
+  fit <- start$fit                                    # Only a successful fit reaches the graph checks.
   coords <- fit$embedding
   attr(coords, "scaled:center") <- NULL
   dimnames(coords) <- list(g$ids, paste0("UMAP", seq_len(dims)))
@@ -203,15 +231,18 @@ pl_umap_fit <- function(g, scores, dims = 2L, seed = 42L, min_dist = 0.1, spread
   map_nn <- pl_knn(coords, g$k, "euclidean")
   shared <- vapply(seq_len(n), function(i) length(intersect(g$idx[i, ], map_nn$idx[i, ])), integer(1))
   list(coords = coords, dims = dims, ids = g$ids, k = g$k,
+       # after_pca.json exports these settings for each map, including any discarded attempt.
        settings = list(dims = dims, seed = seed, min_dist = min_dist, spread = spread,
-                       n_epochs = n_epochs, init = init),
+                       n_epochs = n_epochs, init = init, pca_method = start$pca_method,
+                       initialization_warning = start$warning, irlba_version = pl_pkg_version("irlba")),
        ab = uwot:::find_ab_params(spread, min_dist), prune_cut = cut,
        pruned = sum(upper@x < cut), edges = length(upper@x),
        map_idx = map_nn$idx, map_dist = map_nn$dist, shared = stats::setNames(shared, g$ids),
        versions = pl_graph_versions())
 }
 
-pl_umap_key <- function(graph_key, settings) pl_hash(graph_key, settings, pl_graph_versions(), "umap-v1")
+# A changed solver version or retry policy invalidates cached maps without invalidating the graph.
+pl_umap_key <- function(graph_key, settings) pl_hash(graph_key, settings, pl_graph_versions(), pl_pkg_version("irlba"), "umap-v2")
 
 # Rank every other point by map distance, then compare to the graph list.
 pl_map_neighbors <- function(g, u, cell) {

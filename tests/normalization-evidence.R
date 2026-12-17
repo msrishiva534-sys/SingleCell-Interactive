@@ -170,7 +170,40 @@ testServer(exploreServer, args = list(classroom_mex_dir = normalizePath("data/cl
   session$setInputs(gr_npcs = 7, gr_build = 2)
   stopifnot(is.null(graph$part()))
   session$setInputs(rp_change = "pearson", rp_run = 2)
-  session$setInputs(rp_name = "Second trial", rp_apply = 2)
+  # With seven PCs and four cosine neighbors, the 80-cell Pearson trial exposed a
+  # nonconverged 3D start. An affected worker must discard that result and disclose the retry.
+  withCallingHandlers(session$setInputs(rp_name = "Second trial", rp_apply = 2),
+    warning = function(w) if (grepl("did not converge", conditionMessage(w))) stop(w))
+  trial <- state()
+  stopifnot(length(trial$g$idx) == 320L, identical(trial$g$settings$npcs, 7L),
+            identical(trial$g$metric, "cosine"), !is.null(trial$groups))
+  pl_export_next(directory, run(), phase, FALSE)             # Check the actual downloadable provenance.
+  manifest <- jsonlite::read_json(file.path(out, "after_pca.json"))
+  for (d in 2:3) {                                        # Each map has its own initializer.
+    u <- if (d == 2) trial$two else trial$three
+    s <- u$settings
+    saved <- manifest[[sprintf("umap_%dd", d)]]
+    stopifnot(identical(u$ids, ids), all(is.finite(u$coords)), identical(s$seed, 17L),
+              s$pca_method %in% c("auto", "svd"), identical(saved$pca_method, s$pca_method))
+    if (identical(s$pca_method, "svd")) {
+      # Confirm that the retry appears in both the on-screen status and the exported settings.
+      stopifnot(grepl("did not converge", s$initialization_warning),
+                identical(saved$initialization_warning, s$initialization_warning),
+                identical(saved$irlba_version, pl_pkg_version("irlba")),
+                grepl(paste0(d, "D"), output$um_status$html, fixed = TRUE),
+                grepl("full SVD", output$um_status$html, fixed = TRUE))
+      # A direct fit with full SVD must reproduce the retained coordinates exactly.
+      g <- trial$g
+      pcs <- trial$a$fit$scores[ids, seq_len(g$settings$npcs), drop = FALSE]
+      nn <- list(idx = cbind(seq_along(ids), g$idx), dist = cbind(0, g$dist))
+      ref <- pl_with_seed(s$seed, uwot::umap(pcs, nn_method = nn, n_neighbors = g$k + 1L,
+        n_components = d, init = s$init, pca_method = "svd", n_epochs = s$n_epochs,
+        min_dist = s$min_dist, spread = s$spread, seed = s$seed, n_threads = 1L,
+        n_sgd_threads = 1L, set_op_mix_ratio = 1, local_connectivity = 1, ret_extra = "fgraph"))
+      stopifnot(max(abs(u$coords - ref$embedding)) == 0)
+    } else stopifnot(is.null(s$initialization_warning))
+    cat("UMAP", d, "D PCA initialization policy", s$pca_method, "\n")
+  }
   stopifnot(is.null(phase$evidence()$p0), is.null(phase$evidence()$repeat_check))
   session$setInputs(ne_repeat = 2)
   stopifnot(phase$evidence()$reconstructed, !is.null(phase$evidence()$groups$pairs))

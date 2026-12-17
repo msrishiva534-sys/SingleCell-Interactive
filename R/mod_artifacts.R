@@ -263,7 +263,9 @@ pl_artifacts_server <- function(input, output, session, ctx) {
         " · package result, not a simulation."),
       p("Counts before → after in the ", fmt(length(cells)), " cells of the group:"), calc_table(tab),
       p("Total counts removed: ", fmt(sum(r$branch) - sum(res$corrected)), " of ", fmt(sum(r$branch)), " (", pl_pct(sum(r$branch) - sum(res$corrected), sum(r$branch)), ")."),
-      tags$details(tags$summary("Settings and call"), tags$pre(paste(names(res$settings), unlist(res$settings), sep = ": ", collapse = "\n"))),
+      # Keep vector settings such as the two soup limits together so the seed is correctly labelled.
+      tags$details(tags$summary("Settings and call"), tags$pre(paste(names(res$settings),
+        vapply(res$settings, paste, collapse = ", ", FUN.VALUE = character(1)), sep = " = ", collapse = "\n"))),
       div(class = "pl-line", textInput(ns("am_name"), NULL, placeholder = "Name this child run", width = "260px"),
           actionButton(ns("am_adopt"), "Adopt as a child run", class = "btn-sm")),
       pl_check_box("Janssen et al. 2023 compared SoupX and DecontX in kidney samples. That is a literature result for another tissue, not evidence about this sample.",
@@ -375,7 +377,11 @@ pl_artifacts_server <- function(input, output, session, ctx) {
     by <- if (!is.null(p_)) table(p_$membership[flagged])
     tagList(
       p(strong("scDblFinder "), res$versions[[1]], " · ", fmt(length(flagged)), " of ", fmt(length(res$class)), " cells called doublet (",
-        pl_pct(length(flagged), length(res$class)), ") at score threshold ", pl_sig(res$threshold, 4), ". Package result."),
+        pl_pct(length(flagged), length(res$class)), ") at score threshold ", pl_sig(res$threshold, 4),
+        " with seed ", res$settings$seed, "."),
+      # A stable total can conceal different excluded cells between software versions.
+      p("Package updates can change which cells are flagged. Review the barcodes before excluding them. ",
+        "The child export records each call and score in doublet_calls.csv."),
       p(if (is.na(ex$rate)) tagList(span(class = "pl-block", "Expected rate: "), ex$note)
         else tagList(span(class = "prov literature", "literature"), sprintf(" 10x expects about %s for %s recovered cells (%s multiplets). ",
              pl_pct(ex$rate, 1, 1), fmt(length(res$class)), pl_sig(ex$expected, 3)), ex$note,
@@ -395,12 +401,8 @@ pl_artifacts_server <- function(input, output, session, ctx) {
   observeEvent(input$db_adopt, {
     # A missing or obsolete detector result cannot produce an exclusion.
     res <- reg$get(db_key()); req(res)
-    # Associate the named exclusion with the parent that was just checked.
-    adopt(pl_child_run(base()$id, input$db_name, "scDblFinder removal",
-      # Select barcodes by categorical call. The score alone is not the final call.
-      remove = names(res$class)[res$class == "doublet"],
-      # Preserve the detector settings, version information and preview identity.
-      detail = list(settings = res$settings, versions = as.list(res$versions), preview = db_key())))
+    # Adopt only the checked preview and retain its decision evidence for export.
+    adopt(pl_doublet_child(base(), input$db_name, res, db_key()))
   })
   # Keep the documented in-memory diagnostic on the same validated path.
   # Expose a small interface for server diagnostics without duplicating state.

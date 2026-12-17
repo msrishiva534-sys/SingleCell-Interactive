@@ -79,11 +79,31 @@ testServer(exploreServer, args = list(classroom_mex_dir = normalizePath("data/cl
     # Ensure exported data identify the real method even prior to a child refit.
     metadata <- manifest()
     stopifnot(startsWith(metadata$artifact$method, method))
+    # The export must preserve the seed used by each real worker.
+    parameters <- metadata$artifact$parameters
+    stopifnot(isTRUE(parameters$settings$seed == 42L))
+    if (method == "scDblFinder") {
+      # Record the exact decision boundary and dependency context for the accepted exclusions.
+      stopifnot(isTRUE(all.equal(as.numeric(parameters$threshold), as.numeric(result$threshold), tolerance = 1e-12)),
+                identical(parameters$versions$scDblFinder, unname(result$versions[[1L]])),
+                identical(parameters$dependencies$Matrix, as.character(getNamespaceVersion("Matrix"))))
+      # Use the ordinary download with private exports disabled, including the excluded cells.
+      folder <- tempfile()
+      dir.create(folder)
+      zip::unzip(output$export, files = "doublet_calls.csv", exdir = folder)
+      calls <- read.csv(file.path(folder, "doublet_calls.csv"))
+      # The same aliases used by QC let us compare each row without publishing real barcodes.
+      ids <- paste0("bag", match(original$retained, union(original$candidates, colnames(original$raw))))
+      stopifnot(identical(calls$barcode, ids), identical(calls$call, unname(result$class)),
+                isTRUE(all.equal(calls$score, unname(result$score), tolerance = 1e-12)))
+    }
     cat("Child cells", ncol(expected), "UMI difference", sum(expected) - sum(original$branch), "\n")
     # Use the normal restore action, then re-read the actual parent download.
     session$setInputs(ar_restore = match(method, c("scDblFinder", "DecontX", "SoupX")))
     stopifnot(is.null(returning()), identical(run(), original), identical(pl_hash(run()), checksum),
               is.null(manifest()$artifact), is.null(phase$active()), !length(registry$store()))
+    # Returning to the parent must also discard the child's per-cell exclusions.
+    stopifnot(!"doublet_calls.csv" %in% zip::zip_list(output$export)$filename)
     cat("PASS", method, "exact parent and clean export restored\n")
   }
 })
