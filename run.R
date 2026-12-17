@@ -1,4 +1,4 @@
-# RStudio: open this file and click Source. No setwd() needed.
+# RStudio: click Source. On Apple silicon R 4.6 choose Open App or Manage Storage.
 # Terminal: Rscript run.R   or   Rscript run.R 3838  (no browser with a port)
 local({
   # source() records its path in a call frame. Only Rscript passes --file.
@@ -25,6 +25,19 @@ local({
   # Bootstrap must also record the packages installed before the wizard opens.
   source(file.path(app_dir, "R", "setup_demos.R"), local = TRUE)
   source(file.path(app_dir, "R", "setup_storage.R"), local = TRUE)
+  # Offer cleanup before any package is loaded or installed. Shiny and batch jobs
+  # cannot initiate removal. A cancelled dialog must not reinstall Basic.
+  desktop <- sourced && interactive() && pl_mac_supported() &&
+    !any(nzchar(Sys.getenv(c("PENCIL_RUNTIME", "PENCIL_SETUP_HOME"))))
+  if (desktop) {
+    source(file.path(app_dir, "R", "setup_storage_rstudio.R"), local = TRUE)
+    proceed <- tryCatch(pl_source_launch(app_dir), error = function(e) {
+      message(conditionMessage(e))
+      try(pl_source_dialog("info", conditionMessage(e)), silent = TRUE)
+      FALSE
+    })
+    if (!isTRUE(proceed)) return(invisible(NULL))
+  }
   root <- pl_setup_environment(create = TRUE)
   needed <- pl_setup_core()
   # Select the Mac library before looking for jsonlite or contacting current CRAN.
@@ -64,7 +77,20 @@ local({
   }
   message("Starting SingleCell Interactive in ", app_dir, ". Stop it with Esc in RStudio or Ctrl+C in Terminal.")
   # Keep this preference local to the launcher, including when sourced in RStudio.
-  prior <- options(pencil.first.launch = pl_setup_first(), singlecell.startup = startup)
+  prior <- options(pencil.first.launch = pl_setup_first(), singlecell.startup = startup,
+                   pencil.project = app_dir,
+                   singlecell.source.storage = desktop)
   on.exit(options(prior), add = TRUE)
-  shiny::runApp(appDir = app_dir, host = "127.0.0.1", port = port, launch.browser = !length(args))
+  request <- shiny::runApp(appDir = app_dir, host = "127.0.0.1", port = port, launch.browser = !length(args))
+  # Shiny has stopped, including its browser tabs. Require a second, local
+  # confirmation and recheck ownership under the existing installer lock.
+  if (desktop && is.list(request) && isTRUE(request$singlecell_storage) &&
+      is.list(request$preview) && identical(request$preview$mode, "uninstall")) {
+    outcome <- tryCatch(pl_storage_source_finish(root, request),
+      error = function(e) paste("Storage removal did not complete.", conditionMessage(e)))
+    if (is.character(outcome)) {
+      message(outcome)
+      pl_storage_native_dialog(outcome, confirm = FALSE)
+    }
+  }
 })

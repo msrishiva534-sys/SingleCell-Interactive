@@ -54,7 +54,10 @@ pl_setup_ui <- function(id) {
           p("Review installed items before removing anything. Older, changed and untracked files stay protected."),
           actionButton(ns("storage_scan"), "Review storage"),
           div(role = "status", uiOutput(ns("storage_report"))),
-          p(class = "setup-hint", "Export results first. Use the Mac launcher menu → Manage Storage to remove verified items, then Uninstall to move only the app to Trash."),
+          if (isTRUE(getOption("singlecell.source.storage"))) tagList(
+            p(class = "setup-hint", "To uninstall packages in use, export your results, stop the app and choose Session → Restart R in RStudio. Source run.R and choose Manage Storage before opening the app."),
+            uiOutput(ns("storage_controls"))
+          ) else p(class = "setup-hint", "For RStudio, stop the app, restart R and source run.R → Manage Storage. In the Mac launcher use the Manage Storage menu."),
           tags$details(tags$summary("Storage locations"), uiOutput(ns("paths")))))))
 }
 
@@ -94,17 +97,23 @@ pl_setup_server <- function(id, refreshed, explore) {
       if (changed()) "Selection changed. Review and run the new plan." else status()
     })
     output$inventory <- renderUI({ refreshed(); pl_setup_inventory(root) })
-    # A local browser can review counts. Only the desktop launcher or terminal
-    # can stop the session and authorize removal. Never accept paths from Shiny.
-    storage <- eventReactive(input$storage_scan, {
+    # Only a direct local session can review or request maintenance.
+    storage_local <- function() {
       request <- session$request
-      local <- isTRUE(request$REMOTE_ADDR %in% c("127.0.0.1", "::1", "::ffff:127.0.0.1")) &&
+      isTRUE(request$REMOTE_ADDR %in% c("127.0.0.1", "::1", "::ffff:127.0.0.1")) &&
         is.null(request$HTTP_X_FORWARDED_FOR) && is.null(request$HTTP_FORWARDED)
-      if (!local || !pl_storage_root_allowed(root))
+    }
+    storage_available <- function() storage_local() && pl_storage_root_allowed(root)
+    storage_items <- eventReactive(input$storage_scan, {
+      req(storage_available(), is.null(job()))
+      withProgress(message = "Checking local installation records", pl_storage_inventory(root))
+    })
+    storage <- reactive({
+      req(input$storage_scan)
+      if (!storage_available())
         return(p("Storage is protected. Review is available only for a default local Apple silicon R 4.6 installation."))
       if (!is.null(job())) return(p("Wait for Setup to finish, then review storage again."))
-      rows <- withProgress(message = "Checking local installation records",
-                           pl_storage_summary(pl_storage_inventory(root)))
+      rows <- pl_storage_summary(storage_items())
       tagList(
         if (!length(rows)) p("No recognized items in the private Mac installation."),
         lapply(rows, function(row) div(class = "setup-item",
@@ -113,6 +122,65 @@ pl_setup_server <- function(id, refreshed, explore) {
         p(class = "setup-hint", "Sizes include protected items. Shared APFS blocks can reduce the space freed. External R libraries and personal files are excluded. Review again after installing tools."))
     })
     output$storage_report <- renderUI(storage())
+    output$storage_controls <- renderUI({
+      req(isTRUE(getOption("singlecell.source.storage")), storage_available(), is.null(job()))
+      items <- storage_items()
+      packages <- items[items$removable & startsWith(items$id,"pkg:"), , drop=FALSE]
+      if (!nrow(packages)) return(p("No verified private R packages to uninstall."))
+      eligible <- unique(packages$group)
+      labels <- c(basic="Basic R packages", extra="Optional R packages")
+      tagList(
+        if (length(eligible)) tagList(
+          checkboxGroupInput(session$ns("storage_groups"), "Manage Storage · select categories",
+            choices = setNames(eligible, labels[eligible]), selected = character()),
+          actionButton(session$ns("storage_manage"), "Preview Removal")),
+        if (any(items$removable & startsWith(items$id, "pkg:"))) tagList(
+          actionButton(session$ns("storage_uninstall"), "Uninstall App-Installed R Packages…"),
+          p(class = "setup-hint", "The preview includes only removable packages. It excludes the setup record, protected items and original libraries. Opening the app again may reinstall Basic.")))
+    })
+    preview_storage <- function(uninstall) {
+      req(isTRUE(getOption("singlecell.source.storage")), storage_available(), is.null(job()))
+      pending_storage(NULL)
+      groups <- if (uninstall) c("basic","extra") else input$storage_groups
+      if (!is.character(groups) || !length(groups) || !all(groups %in% c("basic","extra")))
+        return(showNotification("Select Basic or Optional R packages.", type="warning"))
+      items <- storage_items()
+      plan <- tryCatch(pl_storage_source_preview(root,groups,items=items),
+                       error=identity)
+      if (inherits(plan, "error")) {
+        showNotification(conditionMessage(plan), type = "error")
+        return(invisible(NULL))
+      }
+      paths <- vapply(plan$ids, function(id) pl_storage_path(root,id), character(1))
+      if (pl_source_in_use(paths)) {
+        showModal(modalDialog(title="Packages are in use", tags$pre(plan$summary),
+          p("Export results and stop the app. In RStudio, choose Session → Restart R, source run.R and choose Manage Storage. No packages have been removed."),
+          footer=modalButton("Close")))
+        return(invisible(NULL))
+      }
+      showModal(modalDialog(
+        title = if (uninstall) "Preview R package uninstall" else "Preview storage removal",
+        tags$pre(plan$summary),
+        p("Export results from all tabs first. This stops every tab using this app session. Files stay in place until you confirm in the Mac dialog."),
+        footer = tagList(actionButton(session$ns("storage_cancel"),"Cancel"),
+          actionButton(session$ns("storage_stop"), "Stop and Confirm on Mac"))))
+      pending_storage(plan)
+    }
+    pending_storage <- reactiveVal(NULL)
+    observeEvent(input$storage_groups, pending_storage(NULL), ignoreInit = TRUE, ignoreNULL = FALSE)
+    observeEvent(input$storage_scan, pending_storage(NULL))
+    observeEvent(input$storage_cancel, {
+      pending_storage(NULL)
+      removeModal()
+    })
+    observeEvent(input$storage_manage, preview_storage(FALSE))
+    observeEvent(input$storage_uninstall, preview_storage(TRUE))
+    observeEvent(input$storage_stop, {
+      req(isTRUE(getOption("singlecell.source.storage")), storage_available(), is.null(job()))
+      plan <- req(pending_storage())
+      pending_storage(NULL)
+      stopApp(list(singlecell_storage = TRUE, preview = plan))
+    })
     output$paths <- renderUI(tags$dl(
       tags$dt("R packages"), tags$dd(if (pl_mac_active()) pl_mac_library() else file.path(root, "rlib")),
       tags$dt("SingleR references"), tags$dd(pl_cache_dir()),
@@ -154,6 +222,7 @@ pl_setup_server <- function(id, refreshed, explore) {
         status("Run SingleCell Interactive locally through run.R to manage this installation.")
         return(invisible())
       }
+      pending_storage(NULL)
       p1 <- plan()
       result(NULL)
       progress <- tempfile("setup-progress-")

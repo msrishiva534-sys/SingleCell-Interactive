@@ -153,6 +153,11 @@ pl_storage_read <- function(root, id, path, receipt) {
 }
 
 
+# Use the same proof for a preview from the desktop, RStudio or command line.
+pl_storage_token <- function(root, ids, digests) {
+  pl_storage_hash(c(normalizePath(root), ids, digests))
+}
+
 # Bind a preview to this root, exact selection and current bytes. No modifications here.
 pl_storage_proof <- function(root, ids) {
   if (!pl_storage_root_allowed(root) || !is.character(ids) || !length(ids) ||
@@ -165,8 +170,8 @@ pl_storage_proof <- function(root, ids) {
     if (is.null(item)) stop("Untracked or changed item. Nothing removed. Review storage again.")
     list(id = id, path = path, receipt = receipt, digest = item$digest)
   })
-  list(entries = entries, token = pl_storage_hash(c(normalizePath(root), ids,
-                                                    vapply(entries, "[[", character(1), "digest"))))
+  list(entries = entries, token = pl_storage_token(root, ids,
+                                            vapply(entries, "[[", character(1), "digest")))
 }
 
 pl_storage_preview <- function(root, ids) pl_storage_proof(root, ids)$token
@@ -288,7 +293,7 @@ pl_storage_command <- function(args) {
   chosen <- items[items$removable, ]
   if (!all(groups %in% chosen$group)) stop("No eligible items in one or more categories. Review again.")
   # One token describes the inner transaction. The outer token also binds the UI categories.
-  proof <- pl_storage_hash(c(normalizePath(root), chosen$id, chosen$digest))
+  proof <- pl_storage_token(root, chosen$id, chosen$digest)
   confirmation <- pl_storage_hash(c(args[2], proof, items$id, as.character(items$bytes)))
   if (args[1] == "--preview") {
     cat(confirmation, "\n", sep = "")
@@ -304,4 +309,62 @@ pl_storage_command <- function(args) {
   cat(sprintf("Removed %d items. Kept %d protected items in these categories.\n",
               count, sum(!items$removable)))
   invisible(NULL)
+}
+
+# A previous run can leave private packages loaded even after Esc stops Shiny.
+pl_source_in_use <- function(paths) {
+  loaded <- vapply(setdiff(loadedNamespaces(),"base"), function(pkg)
+    getNamespaceInfo(pkg,"path"), character(1))
+  any(normalizePath(loaded, mustWork=FALSE) %in% normalizePath(paths, mustWork=FALSE))
+}
+
+# Only app-owned R packages enter a source uninstall. Exclude the setup marker
+# even though the CLI and the Mac app count it in the Basic storage category.
+pl_storage_source_preview <- function(root, groups=NULL, uninstall=FALSE, items=NULL) {
+  if (!pl_storage_root_allowed(root)) stop("This installation is protected.")
+  if (isTRUE(uninstall)) groups <- c("basic", "extra")
+  if (!is.character(groups) || !length(groups) || anyNA(groups) ||
+      anyDuplicated(groups) || !all(groups %in% c("basic","extra")))
+    stop("Select Basic or Optional R packages.")
+  # Keep the original inventory digests when previewing a selection in the UI.
+  if (is.null(items)) items <- pl_storage_inventory(root,groups)
+  keep <- items$removable & items$group %in% groups & startsWith(items$id,"pkg:")
+  chosen <- items[keep, , drop=FALSE]
+  if (!nrow(chosen)) stop("No verified app-installed R packages to remove.")
+  labels <- c(basic="Basic", extra="Optional")
+  summary <- c(sprintf("Uninstall %d private R package copies (%.1f MB of files)?",
+                       nrow(chosen), sum(chosen$bytes)/1e6),
+               paste(labels[unique(chosen$group)],collapse=" and "),
+               if ("basic" %in% chosen$group) "Open App will install missing Basic packages again.",
+               "Shared disk blocks can reduce the space freed. Removal cannot be undone.")
+  list(mode="uninstall", ids=chosen$id, summary=paste(summary,collapse="\n"),
+       token=pl_storage_token(root,chosen$id,chosen$digest))
+}
+
+pl_storage_native_dialog <- function(lines, confirm = TRUE) {
+  action <- if (confirm) "confirm" else "info"
+  answer <- pl_source_dialog(action, paste(lines,collapse="\n"))
+  identical(answer, if (confirm) "Remove Permanently" else "OK")
+}
+
+pl_storage_source_finish <- function(root, request, dialog = pl_storage_native_dialog) {
+  if (!is.list(request) || !isTRUE(request$singlecell_storage) ||
+      !is.list(request$preview)) return(invisible(NULL))
+  plan <- request$preview
+  if (!pl_storage_root_allowed(root)) stop("This installation is protected.")
+  # Reject any non-package mode before a confirmation prompt can appear.
+  if (!identical(plan$mode,"uninstall") || !is.character(plan$ids) ||
+      !length(plan$ids) || anyNA(plan$ids) || !all(startsWith(plan$ids,"pkg:")))
+    stop("Only verified private packages can be uninstalled.")
+  paths <- vapply(plan$ids, function(id) pl_storage_path(root,id), character(1))
+  if (pl_source_in_use(paths)) return(paste(
+    "Private packages are still loaded. Save your work and choose Session → Restart R.",
+    "Then source run.R and choose Manage Storage."))
+  if (!isTRUE(dialog(c(plan$summary, "",
+      "Your original R libraries, personal files and source project are excluded.",
+      "Close any other sessions using this installation before confirming."))))
+    return(invisible(FALSE))
+  # The shared remover takes the installer lock, checks every receipt again and stages the exact files.
+  count <- pl_storage_remove(root, plan$ids, plan$token)
+  sprintf("Removed %d verified private R packages. Your original libraries and research files were kept.", count)
 }

@@ -36,7 +36,7 @@ On APFS the app requests independent copies that can share disk space until a fi
 
 1. Install [R for macOS](https://cran.r-project.org/bin/macosx/) for your processor. The launcher requires R 4.3 or later. We tested R 4.6.1 on Apple silicon. [RStudio Desktop](https://posit.co/download/rstudio-desktop/) is optional.
 2. On GitHub choose **Code → Download ZIP** and extract the entire folder, or clone the repository. Keep `R/`, `www/`, `tools/` and `data/` beside `run.R`.
-3. Open **SingleCell-Interactive.Rproj** in RStudio, open **run.R** and click **Source**. Keep R running. The launcher installs the core packages in private storage, then opens **Setup** in a browser. The first launch needs internet access if packages are missing.
+3. Open **SingleCell-Interactive.Rproj** in RStudio, open **run.R** and click **Source**. If the Mac launcher asks, choose **Open App**. Keep R running. The launcher installs the core packages in private storage, then opens **Setup** in a browser. The first launch needs internet access if packages are missing.
 4. Choose **Basic** for a first lesson. Leave the dataset boxes empty and click **Install selected**. Once setup completes, click **Continue to Explore → Load PBMC example → Run through PCA**. [Trace a real IL7R count](#try-the-pbmc-example-offline) or open **Learn** for the pencil classroom.
 5. Use **Setup** again whenever you want more tools. After installing optional methods, stop the app, restart R and source **run.R** again. Subsequent launches open Learn after a successful setup. You can also use **Run App** in `app.R` once the core is installed.
 
@@ -153,7 +153,18 @@ Do not delete the entire Application Support folder. If an existing file blocks 
 
 #### Manage storage from source
 
-On Apple silicon with the standard R 4.6 runtime, close all sessions and run the helper from the source project directory. The list columns are category, label, logical bytes, removable count and protected count. Use one or more of `basic`, `extra`, `references`, `python`, `models` and `demos`, separated by commas. The helper disables removal for custom runtimes. It does not need Shiny or an internet connection.
+On Apple silicon with standard R 4.6, you can uninstall private R packages entirely from RStudio.
+
+1. Export any results, stop Shiny with **Esc** and close other sessions using this installation, including the desktop app. Choose **Session → Restart R** to release loaded packages.
+2. Open **run.R**, click **Source** and choose **Manage Storage**. This runs before installation. **Open App** checks Basic and can reinstall missing packages.
+3. Select **Basic**, **Optional** or **All private R packages** and click **Preview Removal**. Only groups with verified packages are available. The size is the logical size of eligible files. APFS sharing can reduce the space freed.
+4. Review the package count and choose **Remove Permanently** or **Cancel**. Both choices return to RStudio without launching Shiny. If a file changed, a package is in use or installation is running, resolve that condition and review again.
+
+This menu removes only unchanged private R package copies with installation records, including copies reused from other libraries. It leaves the originals, the setup record, source project, Python, models, datasets, references and personal files in place. The source and desktop app can share these private packages. A protected count only covers items in the inventory. Original R libraries are outside that inventory.
+
+From an open source session, **Setup → On this computer → Review storage** also lets you preview package removal. Loaded packages require the restart steps above. Otherwise **Stop and Confirm on Mac** ends the session and requires separate confirmation before removal. Opening **app.R** directly bypasses the source launcher.
+
+For scripted maintenance, close all sessions and run the helper from the source project directory. The list columns are category, label, logical bytes, removable count and protected count. Use one or more of `basic`, `extra`, `references`, `python`, `models` and `demos`, separated by commas. The helper disables removal for custom runtimes. It does not need Shiny or an internet connection.
 
 ```sh
 Rscript --vanilla tools/storage.R --list
