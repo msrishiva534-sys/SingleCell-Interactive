@@ -21,16 +21,28 @@ local({
   # The core makes the wizard usable even before optional analysis packages are installed.
   source(file.path(app_dir, "R", "setup_plan.R"), local = TRUE)
   source(file.path(app_dir, "R", "setup_versions.R"), local = TRUE)
+  source(file.path(app_dir, "R", "setup_macos.R"), local = TRUE)
   root <- pl_setup_environment(create = TRUE)
   needed <- pl_setup_core()
-  # Avoid loading an outdated dependency until version mismatches have been repaired.
-  missing <- needed[!vapply(needed, function(p) nzchar(system.file(package = p)), logical(1))]
-  if (length(missing)) {
-    lib <- file.path(root, "rlib")
-    message("Installing missing packages: ", paste(missing, collapse = ", "))
-    utils::install.packages(missing, lib = lib, repos = "https://cloud.r-project.org")
+  # Select the Mac library before looking for jsonlite or contacting current CRAN.
+  pl_mac_start(app_dir)
+  if (pl_mac_active()) {
+    # Serialize launches that could otherwise replace the same package directory.
+    if (length(pl_mac_plan(needed, app_dir)$drift)) {
+      release <- pl_setup_acquire(root)
+      tryCatch(pl_mac_install(needed, app_dir), finally = release())
+    }
+    pl_match_versions(needed, project = app_dir, check_only = TRUE)
+  } else {
+    # Avoid loading an outdated dependency until version mismatches have been repaired.
+    missing <- needed[!vapply(needed, function(p) nzchar(system.file(package = p)), logical(1))]
+    if (length(missing)) {
+      lib <- file.path(root, "rlib")
+      message("Installing missing packages: ", paste(missing, collapse = ", "))
+      utils::install.packages(missing, lib = lib, repos = "https://cloud.r-project.org")
+    }
+    pl_match_versions(needed, project = app_dir)
   }
-  pl_match_versions(needed, project = app_dir)
   missing <- needed[!vapply(needed, requireNamespace, logical(1), quietly = TRUE)]
   if (length(missing)) stop("R could not load ", paste(missing, collapse = ", "),
                             ". Check the installation messages above and restart R.", call. = FALSE)

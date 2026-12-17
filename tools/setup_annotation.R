@@ -16,10 +16,11 @@ group <- if (length(selected)) sub("^--group=", "", selected) else "all"
 if (file.exists("R/setup_plan.R")) {
   source("R/setup_plan.R")
   source("R/setup_versions.R")
+  source("R/setup_macos.R")
   pl_setup_environment(create = !check_only)
 }
 for (file in c("import", "phase_math", "phase_run", "graph_math", "norm_math",
-               "annotate_math", "annotate_backends", "setup_backends"))
+               "annotate_math", "annotate_backends", "setup_backends", "setup_python"))
   source(file.path("R", paste0(file, ".R")))
 inventory <- check_only && !length(selected)
 run_group <- function() {
@@ -27,6 +28,7 @@ run_group <- function() {
   if (!check_only && exists("pl_setup_acquire", mode = "function")) {
     release <- pl_setup_acquire(pl_setup_root())
     on.exit(release())
+    pl_mac_start(".")
   }
   pl_setup_backends(group, check_only, probe = !inventory)
 }

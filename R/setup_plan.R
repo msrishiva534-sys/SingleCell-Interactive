@@ -24,6 +24,10 @@ pl_setup_root <- function() {
   if (!dir.exists(current) && dir.exists(previous)) previous else current
 }
 
+# Only a clean installation on a matching Mac selects the dedicated binary library.
+pl_mac_library <- function(root = pl_setup_root()) file.path(root, "macos-arm64-r46")
+pl_mac_active <- function() dir.exists(pl_mac_library())
+
 pl_setup_environment <- function(create = FALSE) {
   root <- pl_setup_root()
   # Respect deliberately configured locations. Ordinary installs use permanent user storage.
@@ -39,7 +43,7 @@ pl_setup_environment <- function(create = FALSE) {
   # Existing installations may have two additional, version-matched library directories.
   # Append only those already present. New package installations always target rlib.
   # Only repaired packages live in this override. The original library stays intact.
-  candidates <- c(file.path(root, "resolved"), lib, file.path(root, c("test-rlib", "user-rlib")))
+  candidates <- c(pl_mac_library(root), file.path(root, "resolved"), lib, file.path(root, c("test-rlib", "user-rlib")))
   .libPaths(c(candidates[dir.exists(candidates)], .libPaths()))
   # Reuse the original configured runtime without activating a shell script.
   py <- file.path(root, "venv", "bin", "python")
@@ -76,9 +80,15 @@ pl_setup_acquire <- function(root) {
     # A killed installer may leave its owner record behind. Never evict a live worker.
     owner <- file.path(lock, "pid")
     pid <- tryCatch(as.integer(readLines(owner, n = 1L, warn = FALSE)), error = function(e) NA_integer_)
-    stale <- length(pid) == 1L && !is.na(pid) && requireNamespace("ps", quietly = TRUE) &&
-      !pid %in% ps::ps_pids()
-    if (stale && file.rename(lock, tempfile("stopped-", root))) return(pl_setup_acquire(root))
+    # First launch can stop before ps exists. On Unix signal zero only tests liveness.
+    stale <- length(pid) == 1L && !is.na(pid) && pid > 0L &&
+      (if (.Platform$OS.type == "unix") isFALSE(tools::pskill(pid, signal = 0L))
+       else requireNamespace("ps", quietly = TRUE) && !pid %in% ps::ps_pids())
+    retired <- tempfile("stopped-", root)
+    if (stale && file.rename(lock, retired)) {
+      unlink(retired, recursive = TRUE)
+      return(pl_setup_acquire(root))
+    }
     stop("Setup is already running or the setup folder is unavailable. Check ", lock)
   }
   writeLines(as.character(Sys.getpid()), file.path(lock, "pid"))

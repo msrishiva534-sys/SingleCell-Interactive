@@ -1,5 +1,6 @@
 # Run from the checkout with the tested R libraries active. No package is installed or updated.
 source("R/setup_plan.R")
+source("R/setup_macos.R")
 source("R/setup_backends.R")
 pl_setup_environment(create = FALSE)
 # Record every installed package, even shadowed copies, so a check cannot silently change versions.
@@ -37,8 +38,14 @@ check_real <- function(roots, count) {
             !anyDuplicated(names(plan$expected)), setequal(names(plan$expected), ids),
             identical(plan$expected[ids], versions[ids]), is.character(plan$drift), !length(plan$drift))
 }
-check("Core matches all 87 non-base R dependencies, including Matrix", check_real(core, 87L))
-check("Full matches all 277 non-base R dependencies with optional methods", check_real(full, 277L))
+# Derive the actual closure above, then compare against the exact size of the active release.
+if (pl_mac_active()) {
+  check("Mac Basic matches all 94 pinned dependencies", check_real(core, 94L))
+  check("Mac Full matches all 243 pinned dependencies", check_real(full, 243L))
+} else {
+  check("Core matches all 87 non-base R dependencies, including Matrix", check_real(core, 87L))
+  check("Full matches all 277 non-base R dependencies with optional methods", check_real(full, 277L))
+}
 check("Older and missing transitive dependencies affect only the groups that use them", {
   # Change a copy of the observed versions, never the active package libraries.
   stopifnot("htmltools" %in% setdiff(closure(core), core), "DelayedArray" %in% setdiff(closure(full), closure(core)))

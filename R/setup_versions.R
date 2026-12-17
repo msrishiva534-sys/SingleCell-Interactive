@@ -1,5 +1,6 @@
 # Read the tested release without activating renv or changing a user's RStudio project.
 pl_version_plan <- function(packages, project = ".", installed = NULL) {
+  if (pl_mac_active()) return(pl_mac_plan(packages, project, installed))
   lock <- jsonlite::read_json(file.path(project, "renv.lock"), simplifyVector = FALSE)
   records <- lock$Packages
   unknown <- setdiff(packages, names(records))
@@ -29,6 +30,14 @@ pl_version_plan <- function(packages, project = ".", installed = NULL) {
 # Keep existing installations intact. Only mismatched packages need a private override.
 pl_match_versions <- function(packages, project = ".", check_only = FALSE) {
   plan <- pl_version_plan(packages, project)
+  if (pl_mac_active()) {
+    # RStudio can retain an old namespace even after we change the library path.
+    loaded <- intersect(names(plan$expected), loadedNamespaces())
+    active <- vapply(loaded, function(p) as.character(getNamespaceVersion(p)), character(1))
+    wrong <- loaded[active != plan$expected[loaded]]
+    if (length(wrong)) stop("Restart R before opening SingleCell Interactive. Already loaded versions differ for ",
+                            paste(wrong, collapse = ", "), ".")
+  }
   if (!length(plan$drift)) return(invisible(FALSE))
   # A different R series can require a different Bioconductor series or compiled binary.
   series <- function(v) paste(head(strsplit(as.character(v), ".", fixed = TRUE)[[1L]], 2L), collapse = ".")
@@ -38,6 +47,7 @@ pl_match_versions <- function(packages, project = ".", check_only = FALSE) {
   }
   change <- paste(plan$drift, plan$expected[plan$drift], collapse = ", ")
   if (check_only) stop("Version differences. Run Install selected to restore ", change)
+  if (pl_mac_active()) return(pl_mac_install(packages, project))
   message("Restoring tested versions in private storage: ", change)
   # The child starts clean so an already-loaded package cannot dictate the resolver's choice.
   command <- file.path(R.home("bin"), "Rscript")

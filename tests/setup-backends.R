@@ -39,6 +39,7 @@ if (length(failures)) stop(length(failures), " setup checks failed", call. = FAL
 
 # Verify staging without contacting a download server or deserializing a model.
 source("R/setup_backends.R")
+source("R/setup_python.R")
 source("R/annotate_math.R")
 target <- file.path(root, "models", "test.bytes")
 verify <- function(file) {
@@ -82,6 +83,7 @@ cat("PASS independent package groups and full installation union\n")
 # returns an import only after a successful pip call. No Python package is installed.
 local({
   source("R/setup_backends.R", local = TRUE)
+  source("R/setup_python.R", local = TRUE)
   private <- if (.Platform$OS.type == "windows") "Scripts/python.exe" else "bin/python"
   exe <- file.path(cache, "celltypist-venv", private)
   dir.create(dirname(exe), recursive = TRUE)
@@ -106,6 +108,7 @@ local({
   # Never apply a Python 3.9 arm64 lock to a different interpreter.
   local({
     source("R/setup_backends.R", local = TRUE)
+    source("R/setup_python.R", local = TRUE)
     pl_setup_command <- function(...) "portable"
     stopifnot(!length(pl_setup_constraints("other-python")))
   })

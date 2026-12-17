@@ -24,7 +24,7 @@ pl_setup_ui <- function(id) {
               choices = c("Analysis methods · scran, SCTransform, SoupX, DecontX and scDblFinder" = "analysis",
                 "SingleR · Monaco immune cells and Human Primary Cell Atlas" = "singler",
                 "CellTypist · broad and fine immune models" = "celltypist"))),
-          p(class = "setup-hint", "Setup checks dependencies against tested versions and repairs conflicts in private storage on R 4.6. CellTypist requires Python 3.")),
+          p(class = "setup-hint", if (pl_mac_active()) "Setup verifies a private R 4.6 library for Apple silicon. CellTypist can install its own Python." else "Setup checks dependencies against tested versions and repairs conflicts in private storage on R 4.6.")),
         div(class = "pl-card",
           h3("2 · Add public datasets"),
           p("Optional for every plan. The classroom and two PBMC examples already work offline."),
@@ -84,7 +84,7 @@ pl_setup_server <- function(id, refreshed, explore) {
     })
     output$inventory <- renderUI({ refreshed(); pl_setup_inventory(root) })
     output$paths <- renderUI(tags$dl(
-      tags$dt("R packages"), tags$dd(file.path(root, "rlib")),
+      tags$dt("R packages"), tags$dd(if (pl_mac_active()) pl_mac_library() else file.path(root, "rlib")),
       tags$dt("SingleR references"), tags$dd(pl_cache_dir()),
       tags$dt("CellTypist models"), tags$dd(pl_celltypist_model_dir()),
       tags$dt("Public datasets"), tags$dd(pl_demo_dir(root))))
@@ -97,13 +97,13 @@ pl_setup_server <- function(id, refreshed, explore) {
       tagList(
         p(strong(paste(steps, collapse = " + "))),
         if ("analysis" %in% p1$groups) p("scran, SCTransform, SoupX, DecontX and scDblFinder"),
-        if ("singler" %in% p1$groups) p("Monaco and Human Primary Cell Atlas · about 69 MB of saved references. A source build on Apple silicon may need an extra 3.9 MB for OpenSSL."),
-        if ("celltypist" %in% p1$groups) p("Two immune models · 3.9 MB plus the Python environment."),
+        if ("singler" %in% p1$groups) p("Monaco and Human Primary Cell Atlas · about 69 MB of saved references.", if (!pl_mac_active()) " A source build on Apple silicon may need an extra 3.9 MB for OpenSSL."),
+        if ("celltypist" %in% p1$groups) p("Two immune models · 3.9 MB plus the Python environment.", if (pl_setup_python_arm64() && !nzchar(pl_celltypist_python())) " Setup downloads about 159 MB for private Python and its packages."),
         p(strong(sprintf("%.1f MB", p1$bytes / 1e6)), " of new dataset downloads. Verified archives are reused."),
         if (length(p1$demos)) p("Selected · ", paste(vapply(pl_demo_catalog()[p1$demos], function(x) x$label, character(1)), collapse = ", ")),
-        if ("celltypist" %in% p1$groups && !nzchar(pl_celltypist_python()) && !any(nzchar(Sys.which(c("python3","python")))))
+        if ("celltypist" %in% p1$groups && !pl_setup_python_arm64() && !nzchar(pl_celltypist_python()) && !any(nzchar(Sys.which(c("python3","python")))))
           p(class = "caution lesson", "Python was not found. Install Python 3 with venv before adding CellTypist."),
-        if (length(p1$groups)) p("Allow several GB for new packages and working space. The full local setup used about 1.6 GB. Package downloads vary by machine."),
+        if (length(p1$groups)) p("Allow several GB for new packages and working space. Allow about 2 GB for installed tools. Package downloads vary by machine."),
         if (length(free) && is.finite(free)) p(sprintf("Available on the setup volume · %.1f GB", free / 1e9)))
     })
     output$details <- renderUI({

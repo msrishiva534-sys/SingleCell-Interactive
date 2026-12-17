@@ -48,10 +48,14 @@ pl_setup_mac_build <- function(build, download = utils::download.file) {
 
 pl_setup_r_packages <- function(group, check_only) {
   packages <- pl_setup_package_set(group)
+  # Resolve the full dependency closure before loading any namespaces. A working
+  # system package must never mask a missing or mismatched private dependency.
+  if (pl_mac_active() && !check_only)
+    pl_mac_install(unlist(packages, use.names = FALSE))
   # Discover broken dependencies as well as absent files. No attachment or version lookup online.
   missing <- function(x) x[!vapply(x, requireNamespace, logical(1), quietly = TRUE)]
   needed <- missing(c(packages$cran, packages$bioc))
-  if (!check_only && length(needed)) {
+  if (!check_only && length(needed) && !pl_mac_active()) {
     lib <- file.path(pl_setup_root(), "rlib")            # Keep ordinary installs separate from version overrides.
     if (file.access(lib, 2L)) stop("Cannot write to ", lib)
     old <- options(repos = c(CRAN = "https://cloud.r-project.org"),
@@ -147,51 +151,6 @@ pl_setup_command <- function(exe, args, label, timeout = 180L) {
   output <- suppressWarnings(system2(exe, args, stdout = TRUE, stderr = TRUE, timeout = timeout))
   if (!is.null(attr(output, "status"))) stop(label, " failed. ", paste(tail(output, 3), collapse = " "))
   output
-}
-
-# These 52 versions were resolved together on CPython 3.9 and Apple silicon.
-# Other interpreters need their own compatible wheels, including a compatible NumPy.
-pl_setup_constraints <- function(py) {
-  code <- paste("import sys, platform",
-                "match = (sys.implementation.name == 'cpython' and sys.version_info[:2] == (3, 9)",
-                "         and sys.platform == 'darwin' and platform.machine() == 'arm64'",
-                "         and int(platform.mac_ver()[0].split('.')[0]) >= 14)",
-                "print('pinned' if match else 'portable')", sep = "\n")
-  platform <- pl_setup_command(py, c("-I", "-B", "-c", shQuote(code)), "Python platform")
-  if (!identical(tail(platform, 1L), "pinned")) return(character())
-  path <- normalizePath("tools/requirements-macos-arm64-py39.txt", mustWork = TRUE)
-  c("--constraint", shQuote(path))
-}
-
-pl_setup_python <- function(check_only) {
-  supplied <- Sys.getenv("PENCIL_CELLTYPIST_PYTHON")
-  venv <- file.path(pl_cache_dir(), "celltypist-venv")
-  private <- if (.Platform$OS.type == "windows") file.path(venv, "Scripts", "python.exe") else file.path(venv, "bin", "python")
-  py <- if (nzchar(supplied)) supplied else private
-  if (!file.exists(py)) {
-    if (check_only || py != private) stop("Python not found at ", py)
-    base <- Sys.which(c("python3", "python"))
-    base <- unname(base[nzchar(base)][1L])
-    if (is.na(base)) stop("Install Python 3.9+ with venv and rerun CellTypist setup.")
-    pl_setup_command(base, c("-I", "-m", "venv", shQuote(venv)), "Creating a private environment")
-  }
-  # Check exactly the dependencies imported by the isolated classifier worker.
-  probe <- function() {
-    code <- paste("import numpy, scipy.io, scipy.sparse, anndata, scanpy, celltypist",
-                  "from celltypist import models", "print('CellTypist', celltypist.__version__)", sep = "; ")
-    lines <- pl_setup_command(py, c("-I", "-B", "-c", shQuote(code)), "CellTypist import")
-    version <- grep("^CellTypist [0-9]", lines, value = TRUE)
-    if (!length(version)) stop("CellTypist import returned no version")
-    paste(py, tail(version, 1L))
-  }
-  initial <- tryCatch(probe(), error = identity)
-  if (!inherits(initial, "error")) return(initial)
-  # Only repair our managed venv. An explicit external Python is never a pip target.
-  if (check_only || py != private) stop("Cannot import CellTypist from ", py, ". ", conditionMessage(initial))
-  pl_setup_command(py, c("-I", "-m", "pip", "--disable-pip-version-check", "--no-input",
-                         "--require-virtualenv", "install", "--quiet", pl_setup_constraints(py), "celltypist==1.7.1"),
-                   "Installing CellTypist", timeout = 1800L)
-  probe()                                               # A successful pip exit does not prove the module imports.
 }
 
 # Exercise the same R and Python workers as Explore. This 230-gene teaching subset
