@@ -3,9 +3,11 @@ macOS 14 or later
 
 1. Drag SingleCell Interactive to Applications and eject this disk image.
 2. Open the app from Applications. Keep the small launcher open while you work.
-3. The first launch downloads R packages. Setup opens in your default browser.
+3. On first launch the app reuses verified local R packages and downloads
+   any remaining Basic packages before Setup opens in your browser.
    Choose Basic for the classroom and bundled examples, or Full for all tools.
-   Public datasets are optional. Choose Install selected and then Verify only.
+   Public datasets are optional. Install selected completes setup.
+   Verify only checks your selection without installing or downloading.
 4. Export your results before quitting. Restart after adding optional tools.
 
 The app includes R. Full can set up its own private Python. Allow several GB

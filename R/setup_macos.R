@@ -185,9 +185,100 @@ pl_mac_publish <- function(packages, stage, lib, backup) {
   complete <- TRUE
 }
 
+# Inspect only known R 4.6 libraries. Never put another installation on the search path.
+pl_mac_reuse_roots <- function() {
+  # An isolated clean-install test must not borrow packages from the host framework.
+  if (identical(Sys.getenv("SCI_REUSE_R_PACKAGES"), "0")) return(character())
+  root <- pl_setup_root()
+  candidates <- c(file.path(root, c("resolved", "rlib", "test-rlib", "user-rlib")),
+                  path.expand("~/Library/R/arm64/4.6/library"),
+                  "/Library/Frameworks/R.framework/Versions/4.6/Resources/library",
+                  .Library)
+  unique(normalizePath(candidates[dir.exists(candidates)], mustWork = FALSE))
+}
+
+# An installed tree differs from its compressed archive. Reproduce the build-time
+# digest of every relative filename and every byte, without loading the package.
+pl_mac_tree_hash <- function(path) {
+  # Never follow links, read devices or hash named pipes in an outside package.
+  other <- system2("/usr/bin/find", c(shQuote(path), "!", "-type", "d", "!", "-type", "f",
+                                     "-print"), stdout = TRUE, stderr = TRUE)
+  if (length(other) || !is.null(attr(other, "status"))) return(NA_character_)
+  # Byte order makes the result independent of Finder and the user's locale.
+  files <- list.files(path, all.files = TRUE, recursive = TRUE, no.. = TRUE)
+  if (!length(files) || any(grepl("[\r\n]", files))) return(NA_character_)
+  files <- sort(enc2utf8(files), method = "radix")
+  hashes <- unname(tools::sha256sum(file.path(path, files)))
+  if (anyNA(hashes)) return(NA_character_)
+  # Two spaces separate a fixed-width SHA-256 from each UTF-8 path.
+  manifest <- paste0(hashes, "  ", files, "\n", collapse = "")
+  tools::sha256sum(bytes = charToRaw(enc2utf8(manifest)))
+}
+
+# macOS cp -c requests copy-on-write on APFS. Never hard-link a mutable package.
+# On a volume without cloning, cp can make an independent ordinary copy instead.
+pl_mac_clone <- function(src, dest) {
+  # Preserve links as links so the staged check can reject them.
+  isTRUE(system2("/bin/cp", c("-cRP", shQuote(src), shQuote(dest)),
+                 stdout = FALSE, stderr = FALSE) == 0L)
+}
+
+# Try one candidate in the private staging area. Any miss leaves a clean destination.
+pl_mac_try_local <- function(src, dest, row, allowed) {
+  if (!dir.exists(src) || nzchar(Sys.readlink(src))) return(FALSE)
+  # Check inexpensive metadata first. A matching version alone never authorizes reuse.
+  desc <- file.path(src, "DESCRIPTION")
+  if (nzchar(Sys.readlink(desc)) || !isTRUE(file.size(desc) > 0L)) return(FALSE)
+  info <- read.dcf(desc, fields = c("Package", "Version"))
+  if (nrow(info) != 1L || info[1, 1] != row$package || info[1, 2] != row$version) return(FALSE)
+  # Check the isolated copy, so a concurrent RStudio update cannot change verified bytes.
+  # Keep rejected files outside the staged library, including when cleanup fails.
+  candidate <- tempfile("candidate-", tmpdir = dirname(dirname(dest)))
+  on.exit(unlink(candidate, recursive = TRUE, expand = FALSE))
+  if (!pl_mac_clone(src, candidate)) return(FALSE)
+  if (!pl_mac_tree_hash(candidate) %in% allowed) return(FALSE)
+  file.rename(candidate, dest)
+}
+
+# Only builds tied to this release's pinned archives may replace downloads.
+pl_mac_reuse <- function(rows, stage, project) {
+  roots <- pl_mac_reuse_roots()
+  if (!length(roots)) return(character())
+  file <- file.path(project, "tools", "macos-arm64-r46-reuse.tsv")
+  # Older source bundles without the optional manifest keep the normal download path.
+  if (!file.exists(file)) return(character())
+  pins <- tryCatch(read.delim(file, colClasses = "character", quote = "", na.strings = NULL),
+                   error = function(e) NULL)
+  if (!identical(names(pins), c("package", "version", "archive", "tree"))) return(character())
+  valid <- grepl("^[a-f0-9]{64}$", pins$archive) & grepl("^[a-f0-9]{64}$", pins$tree)
+  pins <- pins[valid, , drop = FALSE]
+  hits <- character()
+  for (i in seq_len(nrow(rows))) {
+    row <- rows[i, ]
+    # celldex is built locally from source, so it has no pinned binary tree.
+    if (row$source == "data") next
+    ids <- pins$package == row$package & pins$version == row$version &
+      pins$archive %in% c(row$sha256, row$snapshot)
+    allowed <- pins$tree[ids]
+    if (!length(allowed)) next
+    dest <- file.path(stage, row$package)
+    for (root in roots) {
+      # A broken candidate in one library must not hide a good copy in the next.
+      src <- file.path(root, row$package)
+      ok <- tryCatch(suppressWarnings(pl_mac_try_local(src, dest, row, allowed)),
+                     error = function(e) FALSE)
+      if (isTRUE(ok)) {
+        hits <- c(hits, row$package)
+        break
+      }
+    }
+  }
+  hits
+}
+
 # Caller holds the setup lock. No global library, shell profile or developer tools
 # are modified. Stage on the destination volume for atomic directory renames.
-pl_mac_install <- function(packages, project = ".") {
+pl_mac_install <- function(packages, project = ".", report = NULL) {
   plan <- pl_mac_plan(packages, project)
   if (!length(plan$drift)) return(invisible(FALSE))
   lib <- pl_mac_library()
@@ -199,10 +290,13 @@ pl_mac_install <- function(packages, project = ".") {
   on.exit(if (!length(list.files(backup, all.files = TRUE, no.. = TRUE))) unlink(tmp, recursive = TRUE))
   stopifnot(dir.create(stage), dir.create(backup))
   rows <- plan$records[match(plan$drift, plan$records$package), , drop = FALSE]
-  message("Installing ", nrow(rows), " verified packages into the private R 4.6 Mac library.")
-  files <- pl_mac_fetch(rows, tmp, project = project, archive_dir = tempdir())
-  # Local archives prevent install.packages from selecting newer dependencies.
-  binary <- rows$source != "data"
+  # Keep local and remote packages in a single transaction with the original rollback list.
+  reused <- pl_mac_reuse(rows, stage, project)
+  remote <- rows[!rows$package %in% reused, , drop = FALSE]
+  message("Verified ", length(reused), " local R packages for reuse. Downloading ", nrow(remote), ".")
+  # Even archive fallback must receive only the missing or incompatible names.
+  files <- if (nrow(remote)) pl_mac_fetch(remote, tmp, project = project, archive_dir = tempdir())
+  binary <- remote$source != "data"
   if (any(binary)) utils::install.packages(files[binary], lib = stage, repos = NULL,
                                            type = .Platform$pkgType, quiet = TRUE)
   # celldex has only R code. It must see the staged dependencies during installation.
@@ -219,5 +313,7 @@ pl_mac_install <- function(packages, project = ".") {
   if (length(bad)) stop("Could not install the tested Mac packages ", paste(bad, collapse = ", "))
   pl_mac_publish(rows$package, stage, lib, backup)
   unlink(backup, recursive = TRUE)
+  # The launcher can explain which work already finished before the wizard appeared.
+  if (is.function(report)) report(c(reused = length(reused), retrieved = nrow(remote)))
   invisible(TRUE)
 }

@@ -24,7 +24,13 @@ pl_setup_ui <- function(id) {
               choices = c("Analysis methods · scran, SCTransform, SoupX, DecontX and scDblFinder" = "analysis",
                 "SingleR · Monaco immune cells and Human Primary Cell Atlas" = "singler",
                 "CellTypist · broad and fine immune models" = "celltypist"))),
-          p(class = "setup-hint", if (pl_mac_active()) "Setup verifies a private R 4.6 library for Apple silicon. CellTypist can install its own Python." else "Setup checks dependencies against tested versions and repairs conflicts in private storage on R 4.6.")),
+          # Explain why Basic may already be ready when the first Setup screen opens.
+          p(class = "setup-hint", if (pl_mac_active()) {
+            counts <- getOption("singlecell.startup")
+            if (is.null(counts)) "The launcher checked the Basic R packages before opening Setup." else
+              sprintf("Before Setup opened, the launcher reused %d local R packages and retrieved %d more for Basic.",
+                      counts[["reused"]], counts[["retrieved"]])
+          } else "Setup checks dependencies against tested versions and repairs conflicts in private storage on R 4.6.")),
         div(class = "pl-card",
           h3("2 · Add public datasets"),
           p("Optional for every plan. The classroom and two PBMC examples already work offline."),
@@ -37,7 +43,7 @@ pl_setup_ui <- function(id) {
           div(class = "setup-actions",
             actionButton(ns("start"), "Install selected", class = "btn-primary"),
             actionButton(ns("verify"), "Verify only")),
-          p(class = "setup-hint", "Verify only runs local checks and example predictions without downloading anything."),
+          p(class = "setup-hint", "Install selected finishes setup or adds tools. Verify only checks your selection without downloading or installing anything."),
           div(role = "status", `aria-live` = "polite", textOutput(ns("status"))),
           uiOutput(ns("details")),
           actionButton(ns("continue"), "Continue to Explore", class = "btn-default")),

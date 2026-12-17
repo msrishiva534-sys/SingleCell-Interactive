@@ -26,11 +26,15 @@ local({
   needed <- pl_setup_core()
   # Select the Mac library before looking for jsonlite or contacting current CRAN.
   pl_mac_start(app_dir)
+  # Pass counts to Setup for this launch only, without saving paths or changing user files.
+  startup <- NULL
   if (pl_mac_active()) {
     # Serialize launches that could otherwise replace the same package directory.
     if (length(pl_mac_plan(needed, app_dir)$drift)) {
       release <- pl_setup_acquire(root)
-      tryCatch(pl_mac_install(needed, app_dir), finally = release())
+      # Report only successful installs. Always release the lock on a failed download.
+      record <- function(counts) startup <<- counts
+      tryCatch(pl_mac_install(needed, app_dir, report = record), finally = release())
     }
     pl_match_versions(needed, project = app_dir, check_only = TRUE)
   } else {
@@ -57,7 +61,7 @@ local({
   }
   message("Starting SingleCell Interactive in ", app_dir, ". Stop it with Esc in RStudio or Ctrl+C in Terminal.")
   # Keep this preference local to the launcher, including when sourced in RStudio.
-  prior <- options(pencil.first.launch = pl_setup_first())
+  prior <- options(pencil.first.launch = pl_setup_first(), singlecell.startup = startup)
   on.exit(options(prior), add = TRUE)
   shiny::runApp(appDir = app_dir, host = "127.0.0.1", port = port, launch.browser = !length(args))
 })

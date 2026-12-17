@@ -4,16 +4,31 @@ Follow a single RNA count from the original matrix through quality control, norm
 
 ## Install the Mac app
 
-For **Apple silicon (M1 or newer), macOS 14 or later**, the disk image includes R 4.6.1. The first launch needs internet access to install the selected packages in your own Library folder. You can use the desktop app without installing R, RStudio, Python or Xcode separately.
+**Apple silicon (M1 or newer) · macOS 14 or later.** The [v0.2.2 release](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.2) includes R 4.6.1. You can run the app without separately installing R, RStudio, Python or Xcode. Intel Macs need the [source installation](#first-launch-from-source-on-a-mac).
 
-1. Download the Mac disk image and its SHA-256 checksum from the [v0.2.1 release](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1). Check the filename and compare the digest with `shasum -a 256` before installing.
-2. Open the disk image, drag **SingleCell Interactive** to **Applications**, then eject the disk image.
-3. Open the app in Applications. Keep its small launcher window open while using the analysis in your browser. The server listens only on this Mac. Quitting the launcher stops it. Export results before quitting.
-4. Choose **Basic** or **Full** in Setup, click **Install selected**, then **Verify only**. Restart the app after installing optional tools.
+1. Download the [Mac disk image](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.2/SingleCell-Interactive-macOS-arm64.dmg) and [SHA-256 checksum](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.2/SingleCell-Interactive-macOS-arm64.dmg.sha256) to the same folder. If you saved both in Downloads, run the following in Terminal and check for **OK** before opening the image.
+
+   ```sh
+   cd "$HOME/Downloads" &&
+   shasum -a 256 -c SingleCell-Interactive-macOS-arm64.dmg.sha256
+   ```
+
+2. If upgrading, export any open work and quit the old launcher. Open the DMG, drag **SingleCell Interactive** into **Applications**, then eject the disk image. Copying the app downloads no packages.
+3. Open the app from Applications and stay online for first launch. The launcher prepares **Basic** before opening the browser. Keep the launcher open while you work. The analysis runs locally and stops when you quit.
+4. In **Setup**, choose **Basic** for the smallest installation and leave the optional datasets unchecked, or choose **Full** for all tools. **Install selected** completes setup and adds your selections. **Verify only** checks the installation without downloading, installing or repairing anything. Restart after adding optional tools.
+5. Select **Continue to Explore → Load PBMC example → Run through PCA** to [try the bundled example](#try-the-pbmc-example-offline).
 
 The prototype is locally signed and has no Apple notarization. If macOS says it cannot verify the developer, first verify the download and its source. If you trust this copy, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** for this app and confirm. Keep Gatekeeper enabled. If macOS reports damage, tampering or malware, stop and discard the download. See [Apple’s safe opening guide](https://support.apple.com/en-us/102445). Managed Macs may require administrator approval.
 
-For source builds, see the [Mac packaging instructions](packaging/macos/README.md). Intel Macs need the source installation below and have separate dependency requirements.
+### First launch on a Mac
+
+**New in v0.2.2** — The launcher checks for verified local R packages before it downloads anything. The Mac package list contains **94 R packages for Basic** and **243 in total for Full**. These counts describe what the app needs. The number it downloads depends on your Mac.
+
+- The launcher keeps matching versions already in the app's private library. For missing or mismatched packages it checks earlier app libraries, the standard user and system R 4.6 libraries, and bundled R.
+- Before reusing an outside binary, the installer compares its version, filenames and file checksums with an [approved build](tools/macos-arm64-r46-reuse.tsv). It retrieves a verified replacement if no copy matches. The source-only celldex package follows the normal installation route.
+- Setup reports how many Basic packages the launcher reused from other libraries and how many it retrieved. In one test on a Mac with existing R libraries, Basic reused 71 and retrieved 23. On a new Mac it may need all 94.
+
+On APFS the app requests independent copies that can share disk space until a file changes. Other volumes may use regular copies. Updating a package in RStudio leaves the app's copy intact. Upgrading does not delete old libraries or reclaim space from copies already installed.
 
 ## First launch from source on a Mac
 
@@ -67,7 +82,7 @@ Open one batch and look at **Import report**. The default quality control (QC) r
 
 Start with **run.R** or the desktop launcher. Setup selects one of two package lists. Use the same profile and save the package versions when comparing analyses.
 
-- **New Apple silicon installations with the Sonoma build of R 4.6** use the [Mac package lock](tools/macos-arm64-r46.tsv) in a dedicated `macos-arm64-r46/` library. Basic installs 94 packages. Full has 243 in total. Setup checks SHA-256 before installation, checks versions after extraction and keeps previous installations until the new packages validate. The lock uses a [dated Posit CRAN snapshot](https://packagemanager.posit.co/cran/2026-12-16), CRAN fallback binaries, Bioconductor 3.24, two [Bioconductor release binaries](https://bioc-release.r-universe.dev) and the pure-R celldex source. All compiled dependencies arrive as binaries.
+- **New Apple silicon installations with the Sonoma build of R 4.6** use the [Mac package lock](tools/macos-arm64-r46.tsv) in a dedicated `macos-arm64-r46/` library. Setup checks SHA-256 before installation, checks versions after extraction and keeps previous installations until the new packages validate. The lock uses a [dated Posit CRAN snapshot](https://packagemanager.posit.co/cran/2026-12-16), CRAN fallback binaries, Bioconductor 3.24, two [Bioconductor release binaries](https://bioc-release.r-universe.dev) and the pure-R celldex source. All compiled dependencies arrive as binaries.
 - **Earlier working installations** retain the original [renv lockfile](renv.lock) with 87 Basic and 277 Full packages on R 4.6.1 and Bioconductor 3.23. The lists differ because releases and their dependencies changed. Matching the new list does not establish that every analysis will reproduce an older release exactly.
 
 - For the original R 4.6 profile, the launcher checks the core and Setup checks the groups you select. Missing packages are installed first. If versions differ, a separate R process uses [renv's transactional restore](https://rstudio.github.io/renv/reference/restore.html) in a private `resolved/` directory. It requests only the differing versions. Installed system packages stay in place. No edits to your R startup profile are needed.
@@ -77,11 +92,11 @@ Start with **run.R** or the desktop launcher. Setup selects one of two package l
 
 ## If a package disappears
 
-On new Apple silicon installations using the R 4.6 Sonoma build, **v0.2.1 automatically tries a verified GitHub Release archive** when the usual package servers cannot supply an exact dependency. The managed Python 3.12 interpreter and CellTypist wheels also have backups. Download the DMG as usual. Setup chooses the required archives automatically. Existing v0.2.0 app copies need the new DMG to use this feature.
+If the usual repositories cannot supply a verified package, **v0.2.2 automatically tries the [v0.2.1 dependency archives](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1)**. Both releases use the same pinned dependencies. The archives also cover the managed Python 3.12 interpreter and CellTypist wheels. Setup retrieves the required archive automatically. Even a single missing package can require the whole archive.
 
 The backup downloads are about 122 MB for Basic, 247 MB for the remaining R packages, 23 MB for Python and 136 MB for the Python packages. Setup checks both the archive and the contained package hashes. If no verified copy is available it reports the failed step. An already installed, matching package does not require a download. The older renv profile, other platforms, reference data, classifier models and public demos remain separate.
 
-Labs can also keep the four installer archives from the same release in a local folder. When starting from source, set `Sys.setenv(SCI_RELEASE_DIR = "/path/to/release-files")` before sourcing `run.R`. This replaces the GitHub fallback location only. Keep the original filenames and leave the files compressed. See the [archive list, tests and maintainer instructions](packaging/release/README.md).
+Labs can also keep the four installer archives from v0.2.1 in a local folder. When starting from source, set `Sys.setenv(SCI_RELEASE_DIR = "/path/to/release-files")` before sourcing `run.R`. This replaces the GitHub fallback location only. Keep the original filenames and leave the files compressed. See the [archive list, tests and maintainer instructions](packaging/release/README.md).
 
 ## Storage and troubleshooting
 
@@ -197,6 +212,9 @@ export R_LIBS="$(Rscript --vanilla -e 'source("R/setup_plan.R"); pl_setup_enviro
 runtime="$(Rscript --vanilla -e 'source("R/setup_plan.R"); cat(pl_setup_root())')"
 Rscript --vanilla tests/setup-versions.R
 Rscript --vanilla tests/setup-macos.R
+Rscript --vanilla tests/setup-reuse.R
+Rscript --vanilla tests/setup-archives.R
+Rscript --vanilla tests/setup-python-archive.R
 Rscript --vanilla tests/setup-python.R
 Rscript --vanilla tests/setup-brand.R
 Rscript --vanilla tests/setup-plan.R

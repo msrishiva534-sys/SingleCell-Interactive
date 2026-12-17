@@ -39,7 +39,8 @@ env=(/usr/bin/env -i "HOME=$root/home" "R_USER=$root/home" "TMPDIR=$root/tmp"
   "USER=$(id -un)" "LOGNAME=$(id -un)" "LANG=en_US.UTF-8" "LC_ALL=en_US.UTF-8"
   "XDG_CACHE_HOME=$root/home/.cache" "PIP_NO_CACHE_DIR=1" "PIP_CONFIG_FILE=/dev/null"
   "MPLCONFIGDIR=$root/home/mpl" "NUMBA_CACHE_DIR=$root/home/numba"
-  "NO_PROXY=127.0.0.1,localhost" "PATH=$PATH")
+  # Ignore the build Mac's framework by default so a clean install cannot borrow its packages.
+  "SCI_REUSE_R_PACKAGES=${SCI_TEST_REUSE:-0}" "NO_PROXY=127.0.0.1,localhost" "PATH=$PATH")
 # The dead proxy applies only to this isolated test home. Permit model, reference and
 # demonstration hosts independently of the R repositories. PyPI stays blocked as well.
 if [ "${SCI_TEST_OUTAGE:-0}" = 1 ]; then

@@ -166,7 +166,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 470, height: 228),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     let heading = NSTextField(labelWithString: "Starting the local server…")
-    let message = NSTextField(wrappingLabelWithString: "First launch downloads the R packages and may take a few minutes. The app opens in your browser. Keep this window open while you work.")
+    let message = NSTextField(wrappingLabelWithString: "First launch checks local R packages and downloads what is still needed. This can take a few minutes. The app opens in your browser. Keep this window open while you work.")
     let spinner = NSProgressIndicator()
     let openButton = NSButton()
     let quitButton = NSButton()

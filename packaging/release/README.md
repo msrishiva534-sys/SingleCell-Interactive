@@ -1,6 +1,6 @@
 # Publishing the dependency archives
 
-The Apple silicon installer in v0.2.1 tries its normal repositories first. The pinned GitHub release provides recovery if a download is missing or does not match its hash. Existing installations using the earlier renv profile keep that profile. An already downloaded v0.2.0 application must be replaced with v0.2.1 to gain this behavior.
+The [v0.2.2 Mac installer](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.2) checks for verified local binaries, then tries the usual repositories. For recovery it requests the unchanged [v0.2.1 archives](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1) by their pinned URLs and hashes. Keep those assets available. The v0.2.2 release only needs its DMG and checksum. Existing installations using the earlier renv profile keep that profile.
 
 ## Assets for the installer
 
@@ -38,7 +38,7 @@ SCI_TEST_OUTAGE=1 SCI_RELEASE_DIR="$PWD/dist" bash packaging/macos/test-dmg.sh "
 
 The outage test uses an empty home and a proxy on an unused loopback port for the R repositories. It checks that those hosts cannot be reached and disables the pip index. The staged test uses local copies of the four release assets after the primary routes fail. Its allowlist permits the separate reference, model and example downloads. It verifies all 243 R package versions, six functional probes on 80 PBMCs, three public example archives and a restart with external proxies blocked. The tests leave system proxy settings unchanged.
 
-Use the same source snapshot for all checks. After the regression suite passes, publish the DMG, its individual checksum, the four installer assets, both corresponding source archives and `SHA256SUMS.txt` as release assets on the tested commit. To exercise the actual public fallback, run the following with no local override after publication.
+Use the same source snapshot for all checks. When publishing a new set of dependency pins, include the DMG, its checksum, the four installer assets, both corresponding source archives and `SHA256SUMS.txt` on the tested release. For an installer-only update that reuses the same pins, publish the DMG and checksum and link back to the original dependency release. To exercise the actual public fallback, run the following with no local override after publication.
 
 ```sh
 unset SCI_RELEASE_DIR

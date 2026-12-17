@@ -45,7 +45,7 @@ cp "$here/bundle-r.sh" "$resources/runtime/COPYING" "$resources/R-source/"
 # Include application resources by name. No cache, user matrices or developer settings.
 cp "$src/run.R" "$src/app.R" "$src/renv.lock" "$project/"
 cp -R "$src/R" "$src/data" "$src/www" "$project/"
-cp "$src/tools/"{restore_versions.R,celltypist_run.py,phase_worker.R,macos-arm64-r46.tsv,requirements-macos-arm64-py39.txt,requirements-macos-arm64-py312.txt} "$project/tools/"
+cp "$src/tools/"{restore_versions.R,celltypist_run.py,phase_worker.R,macos-arm64-r46.tsv,macos-arm64-r46-reuse.tsv,requirements-macos-arm64-py39.txt,requirements-macos-arm64-py312.txt} "$project/tools/"
 cp "$here/launch" "$resources/launch"
 chmod 755 "$resources/launch"
 cp "$here/Info.plist" "$app/Contents/Info.plist"
