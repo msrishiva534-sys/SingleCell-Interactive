@@ -2,11 +2,24 @@
 
 Follow a single RNA count from the original matrix through quality control, normalization, PCA, neighbors, UMAP and clustering. Compare two runs on the same cells to see which conclusions depend on your choices. This R and Shiny prototype runs on your computer.
 
-## First launch on a Mac
+## Install the Mac app
+
+For **Apple silicon (M1 or newer), macOS 14 or later**, the disk image includes R 4.6.1. The first launch needs internet access to install the selected packages in your own Library folder. You can use the desktop app without installing R, RStudio, Python or Xcode separately.
+
+1. Download the Mac disk image and its SHA-256 checksum from the [project releases](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases) when available. Check the filename and compare the digest with `shasum -a 256` before installing.
+2. Open the disk image, drag **SingleCell Interactive** to **Applications**, then eject the disk image.
+3. Open the app in Applications. Keep its small launcher window open while using the analysis in your browser. The server listens only on this Mac. Quitting the launcher stops it. Export results before quitting.
+4. Choose **Basic** or **Full** in Setup, click **Install selected**, then **Verify only**. Restart the app after installing optional tools.
+
+The prototype is locally signed and has no Apple notarization. If macOS says it cannot verify the developer, first verify the download and its source. If you trust this copy, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** for this app and confirm. Keep Gatekeeper enabled. If macOS reports damage, tampering or malware, stop and discard the download. See [Apple’s safe opening guide](https://support.apple.com/en-us/102445). Managed Macs may require administrator approval.
+
+For source builds, see the [Mac packaging instructions](packaging/macos/README.md). Intel Macs need the source installation below and have separate dependency requirements.
+
+## First launch from source on a Mac
 
 1. Install [R for macOS](https://cran.r-project.org/bin/macosx/) for your processor. The launcher requires R 4.3 or later. We tested R 4.6.1 on Apple silicon. [RStudio Desktop](https://posit.co/download/rstudio-desktop/) is optional.
 2. On GitHub choose **Code → Download ZIP** and extract the entire folder, or clone the repository. Keep `R/`, `www/`, `tools/` and `data/` beside `run.R`.
-3. Open **SingleCell-Interactive.Rproj** in RStudio, open **run.R** and click **Source**. Keep R running. The launcher installs missing core packages from CRAN, then opens **Setup** in a browser. The first launch needs internet access if packages are missing.
+3. Open **SingleCell-Interactive.Rproj** in RStudio, open **run.R** and click **Source**. Keep R running. The launcher installs the core packages in private storage, then opens **Setup** in a browser. The first launch needs internet access if packages are missing.
 4. Choose **Basic** for a first lesson. Leave the dataset boxes empty and click **Install selected**. Once setup completes, click **Continue to Explore → Load PBMC example → Run through PCA**. [Trace a real IL7R count](#try-the-pbmc-example-offline) or open **Learn** for the pencil classroom.
 5. Use **Setup** again whenever you want more tools. After installing optional methods, stop the app, restart R and source **run.R** again. Subsequent launches open Learn after a successful setup. You can also use **Run App** in `app.R` once the core is installed.
 
@@ -24,9 +37,9 @@ Follow a single RNA count from the original matrix through quality control, norm
 
 - **Analysis methods** adds scran, SCTransform, SoupX, DecontX and scDblFinder with their dependencies.
 - **SingleR** installs the R tools and caches two celldex references. Monaco supports broad and fine immune labels. The Human Primary Cell Atlas provides a broader tissue reference.
-- **CellTypist** creates a private Python environment and downloads two immune models. For this option and Full, install a [working Python 3](https://docs.python.org/3/using/mac.html) with `venv` and `pip` visible to R. We tested Python 3.9.6 with CellTypist 1.7.1. Model files must pass SHA-256 checks before loading.
+- **CellTypist** creates a private Python environment and downloads two immune models. On Apple silicon with macOS 14 or later, new installations fetch a private CPython 3.12.16 and 47 verified packages (about 159 MB combined download). An existing managed environment or an explicit working interpreter is reused. Other machines need [Python 3](https://docs.python.org/3/using/mac.html) with `venv` and `pip`.
 
-When a compatible binary is unavailable, an Apple silicon source build for SingleR may also fetch a 3.9 MB [R for macOS OpenSSL archive](https://mac.r-project.org/bin/darwin23/arm64/). The installer verifies its SHA-256 and uses two static libraries temporarily, without changing the system.
+On the older R dependency profile, when a compatible binary is unavailable, an Apple silicon source build for SingleR may also fetch a 3.9 MB [R for macOS OpenSSL archive](https://mac.r-project.org/bin/darwin23/arm64/). The installer verifies its SHA-256 and uses two static libraries temporarily, without changing the system.
 
 Allow several GB for a new Full installation, including temporary files. Package sizes depend on what is already installed. The review panel shows available space and the additional dataset transfer separately. **Full leaves all datasets optional.** You can use Basic even if an optional tool is unavailable.
 
@@ -52,11 +65,14 @@ Open one batch and look at **Import report**. The default quality control (QC) r
 
 ## How dependency repair works
 
-There is no separate environment to activate. Start with **run.R**. For the closest match use **R 4.6.1** and the tested **Bioconductor 3.23** release. The [renv lockfile](renv.lock) records 277 R packages across all groups, including the 87 used by Basic. It includes dependencies brought in by other packages. The launcher and Setup use the first copy R finds in its library search order.
+Start with **run.R** or the desktop launcher. Setup selects one of two package lists. Use the same profile and save the package versions when comparing analyses.
 
-- On R 4.6, the launcher checks the core and Setup checks the groups you select. Missing packages are installed first. If versions differ, a separate R process uses [renv's transactional restore](https://rstudio.github.io/renv/reference/restore.html) in a private `resolved/` directory. It requests only the differing versions. Installed system packages stay in place. No edits to your R startup profile are needed.
+- **New Apple silicon installations with the Sonoma build of R 4.6** use the [Mac package lock](tools/macos-arm64-r46.tsv) in a dedicated `macos-arm64-r46/` library. Basic installs 94 packages. Full has 243 in total. Setup checks SHA-256 before installation, checks versions after extraction and keeps previous installations until the new packages validate. The lock uses a [dated Posit CRAN snapshot](https://packagemanager.posit.co/cran/2026-12-16), CRAN fallback binaries, Bioconductor 3.24, two [Bioconductor release binaries](https://bioc-release.r-universe.dev) and the pure-R celldex source. All compiled dependencies arrive as binaries.
+- **Earlier working installations** retain the original [renv lockfile](renv.lock) with 87 Basic and 277 Full packages on R 4.6.1 and Bioconductor 3.23. The lists differ because releases and their dependencies changed. Matching the new list does not establish that every analysis will reproduce an older release exactly.
+
+- For the original R 4.6 profile, the launcher checks the core and Setup checks the groups you select. Missing packages are installed first. If versions differ, a separate R process uses [renv's transactional restore](https://rstudio.github.io/renv/reference/restore.html) in a private `resolved/` directory. It requests only the differing versions. Installed system packages stay in place. No edits to your R startup profile are needed.
 - On a different R series, the installer uses packages compatible with that series and reports version differences to the R process. It does not force an incompatible Bioconductor release. Matching version numbers cannot guarantee identical results across systems. A missing historical build or system library can still prevent a repair. Read the failed step before interpreting a result.
-- When installing CellTypist into a managed CPython 3.9 environment on Apple silicon with macOS 14 or later, the installer applies [52 tested Python constraints](tools/requirements-macos-arm64-py39.txt). Other Python versions use the package resolver for CellTypist 1.7.1. Existing working interpreters are left in place. You can point `PENCIL_CELLTYPIST_PYTHON` to a working Conda interpreter if you already use one.
+- The new [Python 3.12 lock](tools/requirements-macos-arm64-py312.txt) pins the versions and wheel hashes used with the [private interpreter](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215). When installing CellTypist into a managed CPython 3.9 environment on Apple silicon with macOS 14 or later, the installer applies [52 tested Python constraints](tools/requirements-macos-arm64-py39.txt). Other Python versions use the package resolver for CellTypist 1.7.1. Existing working interpreters are left in place. You can point `PENCIL_CELLTYPIST_PYTHON` to a working Conda interpreter if you already use one.
 - **Verify only** performs local checks. For a strict comparison of all R dependencies on a fully configured machine, run `Rscript --vanilla tests/setup-versions.R` in the project directory. That script also checks the structure of the Python constraints. Model and dataset checksums are checked separately during setup.
 
 ## Storage and troubleshooting
@@ -64,7 +80,7 @@ There is no separate environment to activate. Start with **run.R**. For the clos
 - **Where are the files?** Expand **Setup → Storage locations**. New Mac installs use `~/Library/Application Support/SingleCellInteractive/runtime-r<major.minor>-<arch>/`. A matching earlier installation is reused in place. Packages, references, models and public archives persist across sessions. A new R series or processor architecture gets a separate runtime.
 - **An install stopped.** Read the failed step, check the connection and disk space, and repeat just that selection. Verified downloads are reused. If a public archive fails its checksum, move it out of the dataset folder before retrying. Keep the original until the replacement verifies.
 - **R cannot load a package.** Restart R, then source `run.R`. Check [Bioconductor compatibility](https://bioconductor.org/install/) with your R release. If R has to compile packages, consult the [Mac build tools guide](https://mac.r-project.org/tools/).
-- **Python cannot be found.** In the R console check `Sys.which("python3")`. If necessary install Python, reopen RStudio, and retry **Custom → CellTypist**. A Terminal check is `python3 -c 'import venv, ensurepip'`.
+- **Python cannot be found.** On Apple silicon, open Setup and retry **Custom → CellTypist**. On other systems, in the R console check `Sys.which("python3")`. If necessary install Python, reopen RStudio, and retry **Custom → CellTypist**. A Terminal check is `python3 -c 'import venv, ensurepip'`.
 - **Advanced configuration.** Before starting R, set `PENCIL_SETUP_HOME` to choose a runtime or `PENCIL_DEMO_DIR` for public archives. Existing `PENCIL_RUNTIME`, `PENCIL_CACHE`, `PENCIL_CELLTYPIST_MODELS` and `PENCIL_CELLTYPIST_PYTHON` settings remain supported. An explicit Python executable must already import CellTypist. The installer manages its own private environment only.
 
 For scripted use, run these commands from the project root after launching once. The inventory can report missing components with a successful exit. The group checks fail if a requested backend is unavailable.
@@ -172,6 +188,8 @@ Before running standalone tests on macOS, open Terminal in the project folder. E
 export R_LIBS="$(Rscript --vanilla -e 'source("R/setup_plan.R"); pl_setup_environment(); cat(paste(.libPaths(), collapse=.Platform$path.sep))')"
 runtime="$(Rscript --vanilla -e 'source("R/setup_plan.R"); cat(pl_setup_root())')"
 Rscript --vanilla tests/setup-versions.R
+Rscript --vanilla tests/setup-macos.R
+Rscript --vanilla tests/setup-python.R
 Rscript --vanilla tests/setup-brand.R
 Rscript --vanilla tests/setup-plan.R
 Rscript --vanilla tests/setup-backends.R

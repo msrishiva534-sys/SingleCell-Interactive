@@ -1,0 +1,14 @@
+#!/bin/sh
+# Finder passes no shell profile. Locate the runtime relative to the installed app.
+set -eu
+resources=$(CDPATH= cd -P "$(dirname "$0")" && pwd -P)
+export RHOME="$resources/runtime"
+# Keep the desktop app independent of Homebrew, system R and developer tools.
+export PATH="$RHOME/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export R_LIBS=/dev/null R_LIBS_USER=/dev/null R_LIBS_SITE=/dev/null
+export R_QPDF="$RHOME/bin/qpdf"
+export LANG=en_US.UTF-8 LC_CTYPE=en_US.UTF-8
+export PIP_NO_CACHE_DIR=1
+# The same launcher and package locks are used by the desktop and source installs.
+cd "$resources/project"
+exec "$RHOME/bin/Rscript" --vanilla run.R "$1"
