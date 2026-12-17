@@ -73,27 +73,49 @@ pl_setup_plan <- function(mode = "basic", groups = NULL, demos = NULL, root = pl
 }
 
 # A directory creation is atomic across the independent Shiny sessions on this machine.
-pl_setup_acquire <- function(root) {
-  lock <- file.path(root, "setup.lock")
+pl_setup_acquire <- function(root, recover = TRUE) {
   if (!dir.exists(root)) dir.create(root, recursive = TRUE, showWarnings = FALSE, mode = "0700")
+  root <- normalizePath(root, mustWork = TRUE)
+  lock <- file.path(root, "setup.lock")
+  owner <- file.path(lock, "pid")
+  # Recover only an ordinary lock containing exactly one decimal PID and nothing else.
+  read_pid <- function() {
+    if (!dir.exists(lock) || any(utils::file_test("-L", c(lock, owner))) ||
+        !identical(list.files(lock, all.files = TRUE, no.. = TRUE), "pid") ||
+        !isTRUE(file.size(owner) %in% 2:12)) return(NA_integer_)
+    tryCatch({
+      bytes <- readBin(owner, "raw", n = 13L)
+      pid <- suppressWarnings(as.integer(rawToChar(bytes)))
+      if (!is.na(pid) && pid > 0L && (identical(bytes, charToRaw(paste0(pid, "\n"))) ||
+          identical(bytes, charToRaw(paste0(pid, "\r\n"))))) pid else NA_integer_
+    }, error = function(e) NA_integer_)
+  }
+  clear <- function(expected) {
+    if (!identical(read_pid(), expected) || !file.remove(owner)) return(FALSE)
+    # file.remove is literal and refuses nonempty directories on Unix. Windows
+    # needs unlink for even an empty directory, so check the contents again.
+    if (.Platform$OS.type == "unix") return(file.remove(lock))
+    if (utils::file_test("-L", lock) || length(list.files(lock, all.files = TRUE, no.. = TRUE))) return(FALSE)
+    unlink(lock, recursive = TRUE, expand = FALSE) == 0L
+  }
   if (!dir.create(lock, showWarnings = FALSE, mode = "0700")) {
-    # A killed installer may leave its owner record behind. Never evict a live worker.
-    owner <- file.path(lock, "pid")
-    pid <- tryCatch(as.integer(readLines(owner, n = 1L, warn = FALSE)), error = function(e) NA_integer_)
+    if (!recover) stop("Setup or storage management is busy. Close other sessions first.")
+    pid <- read_pid()
     # First launch can stop before ps exists. On Unix signal zero only tests liveness.
-    stale <- length(pid) == 1L && !is.na(pid) && pid > 0L &&
-      (if (.Platform$OS.type == "unix") isFALSE(tools::pskill(pid, signal = 0L))
-       else requireNamespace("ps", quietly = TRUE) && !pid %in% ps::ps_pids())
-    retired <- tempfile("stopped-", root)
-    if (stale && file.rename(lock, retired)) {
-      unlink(retired, recursive = TRUE)
-      return(pl_setup_acquire(root))
-    }
+    stale <- !is.na(pid) && (if (.Platform$OS.type == "unix") isFALSE(tools::pskill(pid, signal = 0L))
+                             else requireNamespace("ps", quietly = TRUE) && !pid %in% ps::ps_pids())
+    if (stale && clear(pid)) return(pl_setup_acquire(root))
     stop("Setup is already running or the setup folder is unavailable. Check ", lock)
   }
-  writeLines(as.character(Sys.getpid()), file.path(lock, "pid"))
-  # Only remove this worker's lock, never the package library or user data.
-  function() unlink(lock, recursive = TRUE)
+  self <- Sys.getpid()
+  writeLines(as.character(self), owner)
+  # A repeated release must not remove a later lock taken by the same R process.
+  function() {
+    if (is.na(self)) return(invisible(FALSE))
+    expected <- self
+    self <<- NA_integer_
+    invisible(clear(expected))
+  }
 }
 
 pl_setup_step <- function(step, verify, root) {
@@ -139,7 +161,12 @@ pl_setup_execute <- function(plan, verify = FALSE, handler = pl_setup_step, prog
   if (!verify && !length(errors) && pl_setup_first(root)) {
     marker <- tempfile("finished-", root)
     writeLines(c("Setup v1", plan$steps), marker)
-    if (!file.rename(marker, pl_setup_marker(root))) stop("Could not record successful setup in ", root)
+    path <- pl_setup_marker(root)
+    before <- if (exists("pl_storage_before", mode = "function")) pl_storage_before(root, "setup:marker")
+    if (!is.null(before)) sealed <- pl_storage_seal(marker, "setup:marker")
+    if (!file.link(marker, path)) stop("Could not record successful setup in ", root)
+    file.remove(marker)
+    if (!is.null(before)) pl_storage_record(root, "setup:marker", before, sealed)
   }
   list(ok = !length(errors), results = results, errors = errors)
 }

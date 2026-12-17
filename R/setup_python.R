@@ -6,9 +6,11 @@ pl_setup_python_arm64 <- function() {
 
 # On a new Mac /usr/bin/python3 may launch an Xcode installer. Use a private
 # interpreter for the managed venv, without touching PATH or other projects.
+pl_setup_python_folder <- function() file.path(pl_cache_dir(), "cpython-3.12.16-arm64")
+
 pl_setup_python_runtime <- function(download = utils::download.file) {
-  root <- pl_cache_dir()
-  folder <- file.path(root, "cpython-3.12.16-arm64")
+  folder <- pl_setup_python_folder()
+  root <- dirname(folder)
   exe <- file.path(folder, "bin", "python3")
   if (file.access(exe, 1L) == 0L) return(exe)
   if (file.exists(folder)) stop("Incomplete Python installation at ", folder)
@@ -16,7 +18,7 @@ pl_setup_python_runtime <- function(download = utils::download.file) {
   # Stage beside the final directory so the last rename stays on the same volume.
   stage <- tempfile(".python-", tmpdir = root)
   if (!dir.create(stage, mode = "0700")) stop("Cannot create the Python download folder.")
-  on.exit(unlink(stage, recursive = TRUE))
+  on.exit(unlink(stage, recursive = TRUE, expand = FALSE))
   archive <- file.path(stage, "cpython.tar.gz")
   # Astral's python-build-standalone release asset. Check before extraction or execution.
   url <- "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only.tar.gz"
@@ -35,7 +37,7 @@ pl_setup_python_runtime <- function(download = utils::download.file) {
   }
   utils::untar(archive, exdir = stage, tar = "/usr/bin/tar")
   extracted <- file.path(stage, "python")
-  if (file.access(file.path(extracted, "bin", "python3"), 1L) != 0L ||
+  if (file.access(file.path(extracted, "bin", "python3"), 1L) != 0L || file.exists(folder) ||
       !file.rename(extracted, folder)) stop("Could not install private Python at ", folder)
   exe
 }
@@ -61,16 +63,32 @@ pl_setup_python <- function(check_only) {
   venv <- file.path(pl_cache_dir(), "celltypist-venv")
   private <- if (.Platform$OS.type == "windows") file.path(venv, "Scripts", "python.exe") else file.path(venv, "bin", "python")
   py <- if (nzchar(supplied)) supplied else private
+  # Capture only new private directories. Creating a venv may update Python's own
+  # bytecode, so fingerprint both trees after installation and a successful import.
+  created <- list()
+  before <- function(id, path) {
+    if (exists("pl_storage_before", mode = "function")) pl_storage_before(pl_setup_root(), id, path)
+  }
+  finish <- function(version) {
+    force(version)
+    for (item in created) pl_storage_record(item$root, item$id, item)
+    version
+  }
   # Only an explicit installation may download Python. Never write to a supplied environment.
   if (!file.exists(py)) {
     if (check_only || nzchar(supplied)) stop("Python not found at ", py)
+    if (file.exists(venv)) stop("Incomplete Python environment. Move it aside before retrying: ", venv)
     if (pl_setup_python_arm64()) {
+      created$runtime <- before("python:runtime", pl_setup_python_folder())
       base <- pl_setup_python_runtime()
     } else {
       base <- Sys.which(c("python3", "python"))
       base <- unname(base[nzchar(base)][1L])
       if (is.na(base)) stop("Install Python 3.9+ with venv and rerun CellTypist setup.")
     }
+    created$venv <- before("python:venv", venv)
+    if (!is.null(created$venv) && !dir.create(venv, mode = "0700", showWarnings = FALSE))
+      stop("Cannot create a new private Python environment at ", venv)
     pl_setup_command(base, c("-I", "-B", "-m", "venv", shQuote(venv)), "Creating a private environment")
   }
   # Check every managed 3.12 package, even when CellTypist itself still imports.
@@ -92,18 +110,18 @@ pl_setup_python <- function(check_only) {
     paste(py, tail(version, 1L))
   }
   initial <- tryCatch(probe(), error = identity)
-  if (!inherits(initial, "error")) return(initial)
+  if (!inherits(initial, "error")) return(finish(initial))
   if (check_only || nzchar(supplied)) stop("Cannot import CellTypist from ", py, ". ", conditionMessage(initial))
   # An interrupted venv creation can leave python in place without pip. Repair
   # only this app's managed environment using Python's bundled installer.
   if (locked && !isTRUE(tryCatch({
-    pl_setup_command(py, c("-I", "-m", "pip", "--version"), "Checking private pip")
+    pl_setup_command(py, c("-I", "-B", "-m", "pip", "--version"), "Checking private pip")
     TRUE
   }, error = function(e) FALSE)))
-    pl_setup_command(py, c("-I", "-m", "ensurepip", "--upgrade"), "Restoring private pip")
+    pl_setup_command(py, c("-I", "-B", "-m", "ensurepip", "--upgrade"), "Restoring private pip")
   # The 3.12 requirements already include CellTypist. Other platforms use a single root request.
   install <- function(extra = character()) {
-    pl_setup_command(py, c("-I", "-m", "pip", "--disable-pip-version-check", "--no-input", "--no-cache-dir",
+    pl_setup_command(py, c("-I", "-B", "-m", "pip", "--disable-pip-version-check", "--no-input", "--no-cache-dir",
                            "--require-virtualenv", "install", "--quiet", extra, pins,
                            if (!locked) "celltypist==1.7.1"), "Installing CellTypist", timeout = 1800L)
   }
@@ -124,5 +142,5 @@ pl_setup_python <- function(check_only) {
     # Reuse --require-hashes and the original lock. No PyPI queries on this pass.
     install(c("--no-index", "--find-links", shQuote(stage)))
   })
-  probe()
+  finish(probe())
 }

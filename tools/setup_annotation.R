@@ -17,6 +17,8 @@ if (file.exists("R/setup_plan.R")) {
   source("R/setup_plan.R")
   source("R/setup_versions.R")
   source("R/setup_macos.R")
+  source("R/setup_demos.R")
+  source("R/setup_storage.R")
   pl_setup_environment(create = !check_only)
 }
 for (file in c("import", "phase_math", "phase_run", "graph_math", "norm_math",

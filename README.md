@@ -100,6 +100,28 @@ Labs can also keep the four installer archives from v0.2.1 in a local folder. Wh
 
 ## Storage and troubleshooting
 
+### Review storage and uninstall on a Mac
+
+These controls are in the **v0.2.3 source and desktop build**. The v0.2.2 disk image predates installation records. Upgrading does not grant the app permission to remove old files.
+
+1. In **Setup → On this computer → Review storage**, check the categories, file sizes and protected counts. This is a read-only snapshot. Basic includes 94 packages and, after setup, one completion record. The size shown includes protected items. Shared APFS blocks may mean you recover less disk space than the file sizes suggest.
+2. Export any results you want to keep. Close other app and R sessions using this installation. Bring the small Mac launcher to the front and choose **SingleCell Interactive → Manage Storage…**. Stopping the session disconnects its browser tabs. No category is selected initially.
+3. Select the categories you want to remove and choose **Preview Removal**. Review the eligible item count and size. Cancel to keep everything. Confirming permanently removes only the selected, unchanged items. To continue using the app, quit and reopen it. Missing Basic packages are prepared again on launch. Optional tools and datasets can be added back through Setup.
+4. To remove the desktop application as well, choose **SingleCell Interactive → Uninstall SingleCell Interactive…** from the launcher in Applications. The launcher checks its installed path, signature and file inventory before moving only that copy to Trash. Moving the app to Trash alone leaves packages and downloads in place. The downloaded disk image is a separate file.
+
+Setup records new private Mac package copies (including copies made from your other R libraries), verified demo archives, references, gene lists, models, private Python and the setup record. It checks file identity and SHA-256 again before removal. A changed or untracked item stays protected, including a package containing an added file. The original R libraries, external environments, legacy package folders, user matrices, exports, shared Gypsum cache and custom destinations are outside cleanup. Empty folders may remain. Do not delete the entire Application Support folder. If a private package or reference conflicts with an existing file, review the file and move it aside before retrying.
+
+**Source installation** on Apple silicon with the standard R 4.6 runtime can use the local helper from the project directory with all sessions closed. The list columns are category, label, logical bytes, removable count and protected count. Use one or more of `basic`, `extra`, `references`, `python`, `models` and `demos`, separated by commas. The helper disables removal for custom runtimes. It does not need Shiny or an internet connection.
+
+```sh
+Rscript --vanilla tools/storage.R --list
+Rscript --vanilla tools/storage.R --preview demos
+```
+
+To confirm, replace `TOKEN` with the first line of that preview and run `Rscript --vanilla tools/storage.R --remove demos TOKEN`. Use exactly the same categories. A changed selection requires another preview. The source checkout itself is never an uninstall target.
+
+### Installation troubleshooting
+
 - **Where are the files?** Expand **Setup → Storage locations**. New Mac installs use `~/Library/Application Support/SingleCellInteractive/runtime-r<major.minor>-<arch>/`. A matching earlier installation is reused in place. Packages, references, models and public archives persist across sessions. A new R series or processor architecture gets a separate runtime.
 - **An install stopped.** Read the failed step, check the connection and disk space, and repeat just that selection. Verified downloads are reused. If a public archive fails its checksum, move it out of the dataset folder before retrying. Keep the original until the replacement verifies.
 - **R cannot load a package.** Restart R, then source `run.R`. Check [Bioconductor compatibility](https://bioconductor.org/install/) with your R release. If R has to compile packages, consult the [Mac build tools guide](https://mac.r-project.org/tools/).
@@ -213,6 +235,10 @@ runtime="$(Rscript --vanilla -e 'source("R/setup_plan.R"); cat(pl_setup_root())'
 Rscript --vanilla tests/setup-versions.R
 Rscript --vanilla tests/setup-macos.R
 Rscript --vanilla tests/setup-reuse.R
+# On an Apple silicon development Mac with R 4.6 and Full installed
+Rscript --vanilla tests/setup-lock.R
+for case_file in tests/setup-storage*.R; do Rscript --vanilla "$case_file" || break; done
+bash packaging/macos/test-uninstall.sh
 Rscript --vanilla tests/setup-archives.R
 Rscript --vanilla tests/setup-python-archive.R
 Rscript --vanilla tests/setup-python.R

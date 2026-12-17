@@ -22,6 +22,9 @@ local({
   source(file.path(app_dir, "R", "setup_plan.R"), local = TRUE)
   source(file.path(app_dir, "R", "setup_versions.R"), local = TRUE)
   source(file.path(app_dir, "R", "setup_macos.R"), local = TRUE)
+  # Bootstrap must also record the packages installed before the wizard opens.
+  source(file.path(app_dir, "R", "setup_demos.R"), local = TRUE)
+  source(file.path(app_dir, "R", "setup_storage.R"), local = TRUE)
   root <- pl_setup_environment(create = TRUE)
   needed <- pl_setup_core()
   # Select the Mac library before looking for jsonlite or contacting current CRAN.

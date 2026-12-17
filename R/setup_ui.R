@@ -50,6 +50,11 @@ pl_setup_ui <- function(id) {
         div(class = "pl-card",
           h3("On this computer"),
           uiOutput(ns("inventory")),
+          h4("Storage management"),
+          p("Review installed items before removing anything. Older, changed and untracked files stay protected."),
+          actionButton(ns("storage_scan"), "Review storage"),
+          div(role = "status", uiOutput(ns("storage_report"))),
+          p(class = "setup-hint", "Export results first. Use the Mac launcher menu → Manage Storage to remove verified items, then Uninstall to move only the app to Trash."),
           tags$details(tags$summary("Storage locations"), uiOutput(ns("paths")))))))
 }
 
@@ -89,6 +94,25 @@ pl_setup_server <- function(id, refreshed, explore) {
       if (changed()) "Selection changed. Review and run the new plan." else status()
     })
     output$inventory <- renderUI({ refreshed(); pl_setup_inventory(root) })
+    # A local browser can review counts. Only the desktop launcher or terminal
+    # can stop the session and authorize removal. Never accept paths from Shiny.
+    storage <- eventReactive(input$storage_scan, {
+      request <- session$request
+      local <- isTRUE(request$REMOTE_ADDR %in% c("127.0.0.1", "::1", "::ffff:127.0.0.1")) &&
+        is.null(request$HTTP_X_FORWARDED_FOR) && is.null(request$HTTP_FORWARDED)
+      if (!local || !pl_storage_root_allowed(root))
+        return(p("Storage is protected. Review is available only for a default local Apple silicon R 4.6 installation."))
+      if (!is.null(job())) return(p("Wait for Setup to finish, then review storage again."))
+      rows <- withProgress(message = "Checking local installation records",
+                           pl_storage_summary(pl_storage_inventory(root)))
+      tagList(
+        if (!length(rows)) p("No recognized items in the private Mac installation."),
+        lapply(rows, function(row) div(class = "setup-item",
+          strong(row$label), sprintf(" · %.1f MB · %d removable · %d protected",
+                                     row$bytes / 1e6, row$removable, row$protected))),
+        p(class = "setup-hint", "Sizes include protected items. Shared APFS blocks can reduce the space freed. External R libraries and personal files are excluded. Review again after installing tools."))
+    })
+    output$storage_report <- renderUI(storage())
     output$paths <- renderUI(tags$dl(
       tags$dt("R packages"), tags$dd(if (pl_mac_active()) pl_mac_library() else file.path(root, "rlib")),
       tags$dt("SingleR references"), tags$dd(pl_cache_dir()),

@@ -161,7 +161,7 @@ pl_mac_fetch <- function(records, folder, download = utils::download.file,
 
 # Publish only a fully validated batch. Keep the previous directories until all
 # renames succeed so an interrupted transfer or failed install cannot replace them.
-pl_mac_publish <- function(packages, stage, lib, backup) {
+pl_mac_publish <- function(packages, stage, lib, backup, replace = TRUE) {
   saved <- placed <- character()
   complete <- FALSE
   on.exit(suspendInterrupts({
@@ -175,7 +175,10 @@ pl_mac_publish <- function(packages, stage, lib, backup) {
   # Finish recording each move before handling an interrupt.
   suspendInterrupts(for (p in packages) {
     dest <- file.path(lib, p)
+    if (file.exists(dest) && !dir.exists(dest) || utils::file_test("-L", dest))
+      stop("Unexpected file or link at ", dest)
     if (dir.exists(dest)) {
+      if (!replace) stop("Existing directory left unchanged at ", dest)
       if (!file.rename(dest, file.path(backup, p))) stop("Cannot back up ", p)
       saved <- c(saved, p)
     }
@@ -287,7 +290,7 @@ pl_mac_install <- function(packages, project = ".", report = NULL) {
   stage <- file.path(tmp, "packages")
   backup <- file.path(tmp, "previous")
   # In a failed rollback the backup may hold the only usable copy.
-  on.exit(if (!length(list.files(backup, all.files = TRUE, no.. = TRUE))) unlink(tmp, recursive = TRUE))
+  on.exit(if (!length(list.files(backup, all.files = TRUE, no.. = TRUE))) unlink(tmp, recursive = TRUE, expand = FALSE))
   stopifnot(dir.create(stage), dir.create(backup))
   rows <- plan$records[match(plan$drift, plan$records$package), , drop = FALSE]
   # Keep local and remote packages in a single transaction with the original rollback list.
@@ -311,8 +314,26 @@ pl_mac_install <- function(packages, project = ".", report = NULL) {
   versions <- setNames(db[, "Version"], db[, "Package"])[rows$package]
   bad <- rows$package[is.na(versions) | versions != rows$version]
   if (length(bad)) stop("Could not install the tested Mac packages ", paste(bad, collapse = ", "))
-  pl_mac_publish(rows$package, stage, lib, backup)
-  unlink(backup, recursive = TRUE)
+  # Both network installs and verified local copies belong to this private
+  # library. The original R packages used as copy sources are never targets.
+  root <- dirname(lib)
+  track <- exists("pl_storage_before", mode = "function") && pl_storage_root_allowed(root)
+  if (track) {
+    pl_storage_catalog(project)  # run.R may have been sourced outside the project.
+    ids <- paste0("pkg:", rows$package)
+    # Seal the exact verified installation while still in private staging.
+    # An unrelated file added after publication will invalidate this receipt.
+    sealed <- Map(pl_storage_seal, file.path(stage, rows$package), ids)
+    prior <- lapply(ids, function(id) pl_storage_before(root, id))
+    if (any(vapply(prior, is.null, logical(1))))
+      stop("An existing package needs repair. Move it aside in the private library first. ", lib)
+  }
+  pl_mac_publish(rows$package, stage, lib, backup, replace = !track)
+  if (track) for (i in seq_along(ids)) pl_storage_record(root, ids[i], prior[[i]], sealed[[i]])
+  # Custom installations have no receipts. Retain any replaced private copies
+  # for inspection instead of discarding unknown files after a successful repair.
+  if (length(list.files(backup, all.files = TRUE, no.. = TRUE)))
+    message("Previous private packages preserved at ", backup)
   # The launcher can explain which work already finished before the wizard appeared.
   if (is.function(report)) report(c(reused = length(reused), retrieved = nrow(remote)))
   invisible(TRUE)

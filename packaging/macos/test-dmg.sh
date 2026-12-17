@@ -74,3 +74,42 @@ blocked=http://127.0.0.1:1
 "${env[@]}" http_proxy="$blocked" https_proxy="$blocked" NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost SCI_RELEASE_DIR="" SCI_LAUNCHER_TEST=1 "$app/Contents/MacOS/SingleCellInteractive"
 codesign --verify --deep --strict "$app"
 echo "PASS $name fresh installation and offline restart"
+# Only the disposable home created above can be a test removal target.
+case "$root" in */singlecell-dmg.????????) ;; *) exit 1 ;; esac
+private="$root/home/Library/Application Support/SingleCellInteractive/runtime-r4.6-arm64"
+[ -d "$private/macos-arm64-r46" ] && [ "$(cd "$private" && pwd -P)" = "$private" ] || exit 1
+mkdir -p "$private/data" "$private/user-rlib/shiny"
+echo "study" > "$private/data/experiment.rds"
+echo "original" > "$private/user-rlib/shiny/DESCRIPTION"
+# Read through the actual signed launcher. No browser or simulated Trash is required.
+list=$("${env[@]}" SCI_LAUNCHER_TEST=1 SCI_STORAGE_CHECK=1 "$app/Contents/MacOS/SingleCellInteractive")
+echo "$list"
+# 94 packages plus the Setup completion record. No unrecognized resources are counted.
+grep -qx 'basic 95 0' <<<"$list"
+groups=basic
+if [ "${2:---basic}" = --full ]; then
+  grep -qx 'extra 149 0' <<<"$list"
+  grep -qx 'models 2 0' <<<"$list"
+  grep -qx 'python 2 0' <<<"$list"
+  grep -qx 'demos 3 0' <<<"$list"
+  grep -Eq '^references 4 [01]$' <<<"$list"  # The third-party gypsum cache stays protected.
+  groups=basic,extra,models,python,references,demos
+fi
+storage() {
+  "${env[@]}" RHOME="$resources/runtime" R_LIBS_USER=/dev/null R_LIBS_SITE=/dev/null \
+    http_proxy="$blocked" https_proxy="$blocked" "$resources/runtime/bin/Rscript" --vanilla tools/storage.R "$@"
+}
+preview=$(storage --preview "$groups")
+echo "$preview"
+token=$(head -1 <<<"$preview")
+storage --remove "$groups" "$token"
+remaining=$(storage --list)
+if [ -n "$remaining" ]; then
+  [ "$(echo "$remaining" | wc -l)" -eq 1 ]
+  echo "$remaining" | awk -F '\t' '$1 != "references" || $4 != 0 || $5 != 1 {exit 1}'
+fi
+[ -z "$(ls -A "$private/macos-arm64-r46")" ]
+[ ! -e "$private/setup-v1.txt" ] && [ ! -e "$private/setup.lock" ] || exit 1
+[ "$(cat "$private/data/experiment.rds")" = study ]
+[ "$(cat "$private/user-rlib/shiny/DESCRIPTION")" = original ]
+echo "PASS removal in disposable home preserved adjacent data and existing user packages"

@@ -88,19 +88,32 @@ pl_setup_r_packages <- function(group, check_only) {
 
 # Validate a cached file before deciding to fetch anything. Keep failed transfers out
 # of the final location, even on interruption or when the official digest changes.
-pl_setup_asset <- function(path, check_only, prepare, validate) {
+pl_setup_asset <- function(path, check_only, prepare, validate, storage_id = NULL) {
   existing <- tryCatch({
     if (!file.exists(path)) stop("not cached")
     validate(path)
   }, error = identity)
   if (!inherits(existing, "error")) return(existing)   # Never replace a usable model or reference.
   if (check_only) stop(conditionMessage(existing))
+  # A filename alone cannot identify a damaged download or distinguish it from a user's file.
+  if (!is.null(storage_id) && file.exists(path))
+    stop(conditionMessage(existing), ". Existing file preserved. Move it aside before retrying: ", path)
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE, mode = "0700")
-  tmp <- tempfile(".pending-", tmpdir = dirname(path)) # Same filesystem for the final rename.
-  on.exit(unlink(tmp))
+  tmp <- tempfile(".pending-", tmpdir = dirname(path))
+  on.exit(unlink(tmp, expand = FALSE))
   prepare(tmp)
   result <- validate(tmp)                              # Verify the actual bytes that will be used.
-  if (!file.rename(tmp, path)) stop("Could not place the verified file at ", path)
+  if (is.null(storage_id)) {
+    if (!file.rename(tmp, path)) stop("Could not place the verified file at ", path)
+  } else {
+    before <- if (exists("pl_storage_before", mode = "function"))
+      pl_storage_before(pl_setup_root(), storage_id, path)
+    if (!is.null(before)) sealed <- pl_storage_seal(tmp, storage_id)
+    # Atomic creation also preserves files that appeared while the download was in progress.
+    if (!file.link(tmp, path)) stop("Could not install without overwriting a file at ", path)
+    unlink(tmp, expand = FALSE)                         # The receipt requires a single link.
+    if (!is.null(before)) pl_storage_record(before$root, storage_id, before, sealed)
+  }
   result
 }
 
@@ -125,12 +138,12 @@ pl_setup_reference <- function(loader, check_only) {
   genes <- pl_setup_asset(path, check_only, function(file) {
     loader_fn <- getExportedValue("celldex", loader)    # Use the installed package's release-specific loader.
     saveRDS(loader_fn(), file)
-  }, validate)
+  }, validate, storage_id = paste0("ref:", loader))
   # The pre-run overlap card reads this exact ordered list without loading the matrix.
   pl_setup_asset(paste0(path, ".genes.txt"), check_only, function(file) writeLines(genes, file), function(file) {
     if (!identical(readLines(file, warn = FALSE), genes)) stop("Cached gene list differs from the reference")
     TRUE
-  })
+  }, storage_id = paste0("genes:", loader))
   sprintf("cached (%s)", substr(pl_sha256(path), 1, 12))
 }
 
@@ -143,7 +156,7 @@ pl_setup_model <- function(id, check_only) {
   }, function(file) {
     if (!identical(pl_sha256(file), ref$sha256)) stop("CHECKSUM MISMATCH for ", ref$file)
     "verified SHA-256"                                 # Never deserialize unverified pickle data.
-  })
+  }, storage_id = paste0("model:", sub("[.]pkl$", "", ref$file)))
 }
 
 # A working venv executable can still be missing a library or compiled dependency.

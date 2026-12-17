@@ -63,14 +63,20 @@ pl_demo_install <- function(id, root, download = pl_demo_download) {
   if (!dir.exists(folder) && !dir.create(folder, recursive = TRUE)) stop("Cannot create ", folder)
   # Use a private name on the destination filesystem. Clean it on failure, interrupt or success.
   stage <- tempfile(".demo-", tmpdir = folder)
-  on.exit(unlink(stage))
+  on.exit(unlink(stage, expand = FALSE))
   entry <- pl_demo_catalog()[[id]]
   result <- download(entry$url, stage)
   if (identical(result, FALSE) || (is.numeric(result) && !isTRUE(result == 0L))) stop("Download failed for ", entry$label)
   verified <- pl_demo_check(entry, stage)
   if (!verified$ok) stop(verified$reason, " Download discarded.")
   # Publish the verified bytes atomically. A hard link cannot overwrite a concurrent install.
+  item <- paste0("demo:", id)
+  before <- if (exists("pl_storage_before", mode = "function")) pl_storage_before(root, item, path)
+  if (!is.null(before)) sealed <- pl_storage_seal(stage, item)
   if (!file.link(stage, path)) stop("Could not install without overwriting a file at ", path)
+  # Release the staging link before checking that the archive has only one owner.
+  file.remove(stage)
+  if (!is.null(before)) pl_storage_record(root, item, before, sealed)
   pl_demo_status(id, root)
 }
 

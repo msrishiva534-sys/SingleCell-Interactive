@@ -18,6 +18,12 @@ The original R executables and their signatures remain intact. [bundle-r.sh](bun
 
 The native launcher chooses a local port, waits for the Shiny page, opens it in the default browser and stops the local process group on quit. In the desktop build the launcher sets the R library path independently of an existing RStudio session. The app and source checkout can reuse the same private package library on disk.
 
+## Storage management checks
+
+The launcher verifies a signed inventory, including hidden entries and empty directories, before running the bundled storage helper or moving the installed app to Trash. The helper is independent of Shiny and reads only a fixed catalog in the standard runtime. It records ownership on new installation, previews eligible items and requires the same selection and files at confirmation. See [storage and uninstall instructions](../../README.md#review-storage-and-uninstall-on-a-mac).
+
+Run `bash packaging/macos/test-uninstall.sh` for signed fixtures, changed bundles, unexpected paths and the simulated Trash callback. The disk image checks below also exercise the real launcher inventory and remove packages only from their temporary home, with planted user files that must survive. A manual release check should confirm the menu, Cancel buttons, warning about closing browser sessions and Finder Trash behavior on a disposable test Mac.
+
 ## Release checks
 
 From the checkout, run the following in separate test sessions. The Basic check downloads the core packages. Full also installs optional tools, tests six methods on bundled cells and verifies all three public archives. Allow several GB of temporary space. Both checks copy the app from the disk image to a folder with spaces and use isolated homes. Cleanup runs on exit.

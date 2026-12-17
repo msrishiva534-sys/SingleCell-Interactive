@@ -70,6 +70,9 @@ run <- function() {
   before <- text("explore-context")
   change(top = "setup")
   wait("setup-status", "Choose")
+  click("setup-storage_scan")
+  wait("setup-storage_report", "Storage is protected")
+  check("Storage review preserves external libraries and custom data locations", empty())
   report <- text("setup-inventory")
   check("Core packages are present while references and models are missing",
         grepl("Core R packages · Installed", report, fixed = TRUE) &&

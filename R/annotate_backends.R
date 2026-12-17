@@ -88,7 +88,7 @@ pl_run_celltypist <- function(counts, cells, ref_id, python, model_path, project
                             over_clustering = if (majority_voting) unname(over_clustering[cells]), min_prop = 0),
                        file.path(dir, "job.json"), auto_unbox = TRUE, digits = NA)
   started <- Sys.time()
-  out <- suppressWarnings(system2(python, c("-I", shQuote(file.path(project, "tools", "celltypist_run.py")), shQuote(dir)),
+  out <- suppressWarnings(system2(python, c("-I", "-B", shQuote(file.path(project, "tools", "celltypist_run.py")), shQuote(dir)),
                                   stdout = TRUE, stderr = TRUE))
   status <- attr(out, "status")
   if (!is.null(status) && status != 0) stop("CellTypist stopped: ", paste(utils::tail(out, 4), collapse = " "))

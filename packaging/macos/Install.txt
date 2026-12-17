@@ -10,6 +10,12 @@ macOS 14 or later
    Verify only checks your selection without installing or downloading.
 4. Export your results before quitting. Restart after adding optional tools.
 
+To remove installed tools, export results and close other sessions first.
+From the launcher menu, choose Manage Storage, select categories and review
+the permanent removal. Earlier or edited items stay protected. Uninstall
+SingleCell Interactive moves only this installed app to Trash. Removing
+the app alone keeps packages and downloads. Reopening reinstalls Basic.
+
 The app includes R. Full can set up its own private Python. Allow several GB
 of free space during installation. Analysis runs locally on your Mac.
 

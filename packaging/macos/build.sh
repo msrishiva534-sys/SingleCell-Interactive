@@ -44,8 +44,8 @@ cp "$sourcefile" "$resources/R-source/R-4.6.1.tar.gz"
 cp "$here/bundle-r.sh" "$resources/runtime/COPYING" "$resources/R-source/"
 # Include application resources by name. No cache, user matrices or developer settings.
 cp "$src/run.R" "$src/app.R" "$src/renv.lock" "$project/"
-cp -R "$src/R" "$src/data" "$src/www" "$project/"
-cp "$src/tools/"{restore_versions.R,celltypist_run.py,phase_worker.R,macos-arm64-r46.tsv,macos-arm64-r46-reuse.tsv,requirements-macos-arm64-py39.txt,requirements-macos-arm64-py312.txt} "$project/tools/"
+rsync -a --exclude=.DS_Store "$src/R" "$src/data" "$src/www" "$project/"
+cp "$src/tools/"{storage.R,restore_versions.R,celltypist_run.py,phase_worker.R,macos-arm64-r46.tsv,macos-arm64-r46-reuse.tsv,requirements-macos-arm64-py39.txt,requirements-macos-arm64-py312.txt} "$project/tools/"
 cp "$here/launch" "$resources/launch"
 chmod 755 "$resources/launch"
 cp "$here/Info.plist" "$app/Contents/Info.plist"
@@ -53,6 +53,8 @@ plutil -lint "$app/Contents/Info.plist"
 swiftc -O -target arm64-apple-macosx14.0 -framework AppKit "$here/Launcher.swift" -o "$app/Contents/MacOS/SingleCellInteractive"
 swift "$here/Icon.swift" "$temp/AppIcon.iconset"
 iconutil -c icns "$temp/AppIcon.iconset" -o "$resources/AppIcon.icns"
+# Seal a full inventory too. The signature alone can omit hidden or empty entries.
+(cd "$app" && find Contents -print0 > Contents/Resources/BundlePaths)
 # Preserve CRAN's Mach-O signatures and seal the outer prototype locally.
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
