@@ -4,11 +4,11 @@ Follow a single RNA count from the original matrix through quality control, norm
 
 ## Install the Mac app
 
-**Apple silicon (M1 or newer) · macOS 14 or later.** The [v0.2.4 release](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.4) includes R 4.6.1. You can run the app without separately installing R, RStudio, Python or Xcode. Intel Macs need the [source installation](#first-launch-from-source-on-a-mac).
+**Apple silicon (M1 or newer) · macOS 14 or later.** The [v0.2.5 release](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.5) includes R 4.6.1. You can run the app without separately installing R, RStudio, Python or Xcode. Intel Macs need the [source installation](#first-launch-from-source-on-a-mac).
 
-**New in v0.2.4** · The scran pooling lesson supports both tested scuttle versions. SoupX records a reproducible rounding seed. Doublet exclusions now include a per-cell audit table. UMAP retries a failed PCA initialization with full singular value decomposition when memory allows. [How to compare runs](#comparing-runs-across-machines) · [Storage and uninstall](#review-storage-and-uninstall-on-a-mac)
+**New in v0.2.5** · When a gene has zero counts across retained cells, Counts & models keeps the count histogram and explains why the residual is undefined. Clusters identifies untested genes, and Ambient RNA explains empty selections. The RStudio launcher now offers [Manage Storage](#manage-storage-from-source) before startup.
 
-1. Download the [Mac disk image](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.4/SingleCell-Interactive-macOS-arm64.dmg) and [SHA-256 checksum](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.4/SingleCell-Interactive-macOS-arm64.dmg.sha256) together. Use an empty folder so older files with the same names won’t get mixed in. If you saved both in Downloads, run the following in Terminal and check for **OK** before opening the image.
+1. Download the [Mac disk image](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.5/SingleCell-Interactive-macOS-arm64.dmg) and [SHA-256 checksum](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.5/SingleCell-Interactive-macOS-arm64.dmg.sha256) together. Use an empty folder so older files with the same names won’t get mixed in. If you saved both in Downloads, run the following in Terminal and check for **OK** before opening the image.
 
    ```sh
    cd "$HOME/Downloads" &&
@@ -35,7 +35,7 @@ On APFS the app requests independent copies that can share disk space until a fi
 ## First launch from source on a Mac
 
 1. Install [R for macOS](https://cran.r-project.org/bin/macosx/) for your processor. The launcher requires R 4.3 or later. We tested R 4.6.1 on Apple silicon. [RStudio Desktop](https://posit.co/download/rstudio-desktop/) is optional.
-2. On GitHub choose **Code → Download ZIP** and extract the entire folder, or clone the repository. Keep `R/`, `www/`, `tools/` and `data/` beside `run.R`.
+2. Download the [tested v0.2.5 R source ZIP](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.5/SingleCell-Interactive-v0.2.5.zip) and extract the entire folder, or clone the repository. Keep `R/`, `www/`, `tools/` and `data/` beside `run.R`.
 3. Open **SingleCell-Interactive.Rproj** in RStudio, open **run.R** and click **Source**. If the Mac launcher asks, choose **Open App**. Keep R running. The launcher installs the core packages in private storage, then opens **Setup** in a browser. The first launch needs internet access if packages are missing.
 4. Choose **Basic** for a first lesson. Leave the dataset boxes empty and click **Install selected**. Once setup completes, click **Continue to Explore → Load PBMC example → Run through PCA**. [Trace a real IL7R count](#try-the-pbmc-example-offline) or open **Learn** for the pencil classroom.
 5. Use **Setup** again whenever you want more tools. After installing optional methods, stop the app, restart R and source **run.R** again. Subsequent launches open Learn after a successful setup. You can also use **Run App** in `app.R` once the core is installed.
@@ -114,7 +114,7 @@ Start with **run.R** or the desktop launcher. Setup selects one of two package l
 
 ## If a package disappears
 
-If the usual repositories cannot supply a verified package, **v0.2.4 automatically tries the [v0.2.1 dependency archives](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1)**. Both releases use the same pinned dependencies. The archives also cover the managed Python 3.12 interpreter and CellTypist wheels. Setup retrieves the required archive automatically. Even a single missing package can require the whole archive.
+If the usual repositories cannot supply a verified package, **v0.2.5 automatically tries the [v0.2.1 dependency archives](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.2.1)**. Both releases use the same pinned dependencies. The archives also cover the managed Python 3.12 interpreter and CellTypist wheels. Setup retrieves the required archive automatically. Even a single missing package can require the whole archive.
 
 The backup downloads are about 122 MB for Basic, 247 MB for the remaining R packages, 23 MB for Python and 136 MB for the Python packages. Setup checks both the archive and the contained package hashes. If no verified copy is available it reports the failed step. An already installed, matching package does not require a download. The older renv profile, other platforms, reference data, classifier models and public demos remain separate.
 
@@ -331,6 +331,7 @@ Tests for the tabs after PCA (results in [docs/TEST-REPORT.md](docs/TEST-REPORT.
 Rscript --vanilla tests/acceptance/check-inputs.R   # supplied acceptance fixtures
 Rscript --vanilla tests/graph-math.R      # C02–C06: kNN, uwot weights, UMAP, Leiden, markers
 Rscript --vanilla tests/models.R          # B01–B05: count models, scran, Pearson, SCT, HVG
+Rscript --vanilla tests/count-graphs.R    # zero, rare and constant genes, empty selections and marker ranks
 Rscript --vanilla tests/annotate.R        # D01–D03, D06: joins, compatibility, review/undo
 Rscript --vanilla tests/evaluate.R        # D05, D07 arithmetic
 Rscript --vanilla tests/artifacts.R       # E01, E03, E04 + SoupX, DecontX, scDblFinder runs

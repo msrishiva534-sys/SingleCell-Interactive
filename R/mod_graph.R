@@ -818,8 +818,11 @@ pl_graph_server <- function(input, output, session, ctx) {
   })
   output$cl_marker_calc <- renderUI({
     m <- markers(); g <- ctx$gene()
+    # An untested gene has no rank. Never replace it with the first marker.
+    req(isTRUE(g %in% rownames(ctx$active()$expr$log)))
+    if (!g %in% m$gene)
+      return(p(strong(labels_of(g)), " (", g, ") was not tested. It has no positive counts in either group on this layer. Select a gene from the marker table."))
     row <- m[match(g, m$gene), ]
-    if (is.na(row$gene)) row <- m[1, ]
     n <- attr(m, "groups")
     tagList(
       p(strong(row$name), " (", row$gene, ") · group ", marker_group(), "."),
@@ -832,7 +835,11 @@ pl_graph_server <- function(input, output, session, ctx) {
         pl_full(row$U), ". AUC = U / (n₁ n₂) = ", pl_full(row$U), " / (", n[["group"]], " × ", n[["rest"]], ") = ", pl_full(row$auc), "."),
       p("z with tie and continuity corrections = ", pl_full(row$z), ". Two-sided p = ", pl_full(row$p), ". Benjamini–Hochberg across ",
         fmt(nrow(m)), " tested genes = ", pl_full(row$p_bh), ". ", fmt(n[["untested"]]), " genes with no counts in either group were not tested."),
-      p(class = "small-muted", "Matches stats::wilcox.test(exact = FALSE, correct = TRUE). The same cells defined the clusters, so treat this as a ranking."))
+      p(class = "small-muted",
+        if (row$z == 0 && length(unique(as.numeric(ctx$active()$expr$log[g, ]))) == 1L)
+          "All values are identical. The rank variance is zero, so z = 0 and p = 1 are a neutral convention."
+        else "The calculation uses the tie and continuity corrections in stats::wilcox.test(exact = FALSE, correct = TRUE).",
+        " The same cells defined the clusters, so treat this as a ranking."))
   })
   output$cl_check <- renderUI({
     p <- part(); cp <- current_parts()

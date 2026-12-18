@@ -72,16 +72,38 @@ pl_models_server <- function(input, output, session, ctx) {
   model <- reactive({
     a <- ctx$active(); g <- gene()
     y <- as.numeric(a$expr$counts[g, ]); n <- as.numeric(a$expr$totals)
-    th <- if (isTRUE(input$md_fit_theta)) pl_fit_theta(y, n)$theta else as.numeric(pl_or(input$md_theta, 100))
-    if (is.na(th)) th <- Inf
-    clip <- as.numeric(pl_or(input$md_clip, NA)); if (!is.finite(clip)) clip <- sqrt(length(y))
-    list(y = y, n = n, ids = colnames(a$expr$counts), m = pl_gene_model(y, n, th, clip), fit = pl_fit_theta(y, n), theta = th)
+    # An unavailable fit (no counts) differs from a fitted Poisson limit (infinite θ).
+    fit <- pl_fit_theta(y, n)
+    th <- if (isTRUE(input$md_fit_theta)) fit$theta else pl_or(input$md_theta, 100)
+    # Typed values can bypass the minimum in the browser. Check once for both plots.
+    if (!is.na(fit$theta) && !isTRUE(input$md_fit_theta))
+      validate(need(is.numeric(th) && length(th) == 1L && is.finite(th) && th > 0,
+                    "Enter a positive dispersion (θ) or use the fitted value."))
+    clip <- pl_or(input$md_clip, NA_real_)
+    if (is.na(clip)) clip <- sqrt(length(y))
+    validate(need(is.finite(clip) && clip > 0, "Enter a positive clipping limit or leave it blank."))
+    list(y = y, n = n, ids = colnames(a$expr$counts), m = pl_gene_model(y, n, th, clip), fit = fit)
   })
   output$md_body <- renderUI({
     req(ctx$active())
     x <- model(); m <- x$m; b <- ctx$barcode(); i <- match(b, x$ids)
     # Both the gene count and cell total inherit the same layer provenance.
     origin <- if (identical(ctx$run()$settings$artifact$layer, "corrected")) "estimated" else "observed"
+    # With zero variance only the counts have a plot. Keep the selected barcode and layer visible.
+    if (!m$defined) return(div(class = "pl-card",
+      p(strong(name_of(gene())), " · 0 of ", fmt(length(x$y)), " retained cells have a positive count ",
+        if (origin == "estimated") "after correction." else "in the observed data."),
+      div(class = "pl-split", plotOutput(ns("md_freq"), height = 260),
+        div(class = "pl-note", role = "status",
+          strong("Why is there no residual plot?"),
+          p("Every count is zero. The model predicts zero with no variation, so the Pearson residual is undefined."),
+          p(if (origin == "estimated") "Check the original counts before interpreting these corrected zeros."
+            else "Zero detected counts do not rule out expression."),
+          p("Select a gene with at least one count to see its residuals."))),
+      if (!is.na(i)) p(strong(b), " · count ", pl_value(x$y[i], "Input count", ns("md_math"), origin),
+        " of ", pl_value(x$n[i], "All RNA counts in this cell", ns("md_math"), origin),
+        " · expected 0 · P(0) under the model = 1"),
+      pl_math(ns("md_math"), "Show why the residual is undefined", uiOutput(ns("md_calc")))))
     tagList(
       div(class = "pl-card",
         p(strong(name_of(gene())), " · ", fmt(sum(x$y > 0)), " of ", fmt(length(x$y)), " cells have a count. Common share p = ",
@@ -110,19 +132,23 @@ pl_models_server <- function(input, output, session, ctx) {
   output$md_freq <- renderPlot({
     x <- model()
     fp <- pl_count_frequencies(x$y, x$n, Inf)
-    fn <- pl_count_frequencies(x$y, x$n, x$theta, max_x = max(fp$x))
+    # Draw only the count histogram when fitting dispersion would convey no information.
+    fn <- if (x$m$defined) pl_count_frequencies(x$y, x$n, x$m$theta, max_x = max(fp$x))
     graphics::par(mar = c(4, 4, 2, 1), mgp = c(2.2, .6, 0), las = 1, cex = .85)
     h <- graphics::barplot(fp$observed, names.arg = fp$label, col = "#cde2fb", border = "white", ylim = c(0, max(fp$observed, fp$expected, fn$expected) * 1.1),
                            main = "Cells at each count", xlab = paste(name_of(gene()), "UMI count"), ylab = "Cells")
+    if (!x$m$defined) return(invisible(NULL))
     graphics::lines(h, fp$expected, type = "b", pch = 16, col = PL_SERIES[1], lwd = 2)
     graphics::lines(h, fn$expected, type = "b", pch = 17, col = PL_SERIES[2], lwd = 2)
     # Use the same description in the plot legend and the numerical explanation.
     label <- if (identical(ctx$run()$settings$artifact$layer, "corrected")) "Corrected estimates" else "Observed"
-    graphics::legend("topright", c(label, "Poisson at each depth", sprintf("NB θ = %s", pl_sig(x$theta, 3))),
+    graphics::legend("topright", c(label, "Poisson at each depth", sprintf("NB θ = %s", pl_sig(x$m$theta, 3))),
                      fill = c("#cde2fb", NA, NA), border = c("white", NA, NA), col = c(NA, PL_SERIES[1:2]), lwd = c(NA, 2, 2), pch = c(NA, 16, 17), bty = "n")
   }, res = 96)
   output$md_resid <- renderPlot({
     x <- model(); m <- x$m
+    # A pending render can run before Shiny removes the previous gene's plot.
+    req(m$defined)
     graphics::par(mar = c(4, 4, 2, 1), mgp = c(2.2, .6, 0), las = 1, cex = .85)
     graphics::plot(x$n, m$resid_nb, log = "x", pch = 16, cex = .6, col = "#2a78d680", xlab = "Cell RNA total (log axis)",
                    ylab = "Pearson residual", main = "Signed residual by depth")
@@ -132,7 +158,10 @@ pl_models_server <- function(input, output, session, ctx) {
   }, res = 96)
   output$md_calc <- renderUI({
     x <- model(); m <- x$m; b <- ctx$barcode(); i <- match(b, x$ids)
-    a <- ctx$active()
+    if (!m$defined) return(tagList(
+      p("Common share p = 0 / ", fmt(sum(x$n)), " = 0. At any cell depth n, the expected count μ = n × 0 = 0."),
+      p("At μ = 0 both models give P(0) = 1 for every cell. Dispersion θ cannot be estimated from these counts."),
+      p("Variance = 0. The Pearson residual is (0 − 0) / √0 = 0 / 0, which is undefined.")))
     tagList(
       p(prov(if (identical(ctx$run()$settings$artifact$layer, "corrected")) "estimated" else "observed"), " counts and totals · ", prov("chosen"), " θ and clip · ", prov("estimated"), " fitted θ · ", prov("calculated"), " the rest."),
       p("Common share p = Σ counts / Σ totals = ", pl_full(sum(x$y)), " / ", pl_full(sum(x$n)), " = ", pl_full(m$share), "."),

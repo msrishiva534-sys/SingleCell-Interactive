@@ -826,8 +826,12 @@ learnServer <- function(id, base_data) {
       names(df)[2] <- sprintf("%s input", fname(gene()))
       same <- t$barcode[t$input == t$input[t$barcode == bag()]]
       shiny::tagList(calc_table(df, highlight = which(t$barcode == bag())),
-        if (bag() %in% t$barcode) shiny::p(sprintf("Same raw count, different answer: every bag with %s %s count(s) (%s) is divided by its own total.",
-                                                  fmt(t$input[t$barcode == bag()]), tolower(fname(gene())), paste(same, collapse = ", "))))
+        if (bag() %in% t$barcode) {
+          selected <- t$input[t$barcode == bag()]
+          if (selected == 0) shiny::p("A zero count stays zero when divided by any positive bag total.")
+          else shiny::p(sprintf("Each bag with %s %s count(s) (%s) uses its own total for scaling.",
+                                fmt(selected), tolower(fname(gene())), paste(same, collapse = ", ")))
+        })
     })
     output$h_input_totals <- shiny::renderPlot({
       r <- expression_run(); tot <- r$totals
@@ -953,7 +957,7 @@ learnServer <- function(id, base_data) {
       o <- to[to$barcode == b, ]; a <- ta[ta$barcode == b, ]
       mx <- max(o$scaled, a$scaled, 1e-9)
       bar <- function(lab, v, col) shiny::div(class = "row1", shiny::div(class = "lab", lab),
-        shiny::div(class = "bar", style = sprintf("width:%s%%;background:%s", max(1, 70 * v / mx), col)), shiny::div(class = "val", fmt(v, 3)))
+        shiny::div(class = "bar", style = sprintf("width:%s%%;background:%s", 70 * v / mx, col)), shiny::div(class = "val", fmt(v, 3)))
       edited <- o$input != a$input
       shiny::div(class = "well",
         shiny::div(class = "cards",
@@ -963,7 +967,9 @@ learnServer <- function(id, base_data) {
           card_num("Logged", fmt(a$logged, 3), sprintf("ln(1 + %s)", fmt(a$scaled, 2)))),
         shiny::div(class = "bar-compare", bar("Original", o$scaled, "#2f6f9f"), bar("Amy example", a$scaled, "#0f6e64"),
                    shiny::p(class = "small-muted", sprintf("Scaled %s. Original target %s, Amy example target %s. Both bars use the same axis.", tolower(fname(g)), fmt(ob$target), fmt(am$target)))),
-        shiny::p(shiny::strong(if (o$total == a$total && am$target != ob$target)
+        shiny::p(shiny::strong(if (o$input == 0 && a$input == 0)
+                                 "This count is zero in both runs. Its scaled value stays zero even if the total or target changes."
+                               else if (o$total == a$total && am$target != ob$target)
                                  sprintf("%s's counts stayed the same. The median target changed from %s to %s, so the scaled value goes from %s to %s.",
                                          b, fmt(ob$target), fmt(am$target), fmt(o$scaled, 3), fmt(a$scaled, 3))
                                else if (o$total == a$total) sprintf("%s's bag was not edited, so nothing changes.", b)

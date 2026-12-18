@@ -108,7 +108,11 @@ pl_artifacts_server <- function(input, output, session, ctx) {
   })
   group_cells <- reactive({
     r <- base()
-    if (identical(input$am_group, "focus") && length(ctx$focus()$ids)) intersect(ctx$focus()$ids, r$retained) else r$retained
+    if (!identical(input$am_group, "focus") || !length(ctx$focus()$ids)) return(r$retained)
+    # A QC edit may remove the entire highlighted group. Never estimate a fraction from 0 / 0.
+    ids <- intersect(ctx$focus()$ids, r$retained)
+    validate(need(length(ids) > 0, "No highlighted cells remain after QC. Highlight cells again or choose All retained cells."))
+    ids
   })
   soup <- reactive({
     r <- base()
@@ -117,7 +121,9 @@ pl_artifacts_server <- function(input, output, session, ctx) {
   markers <- reactive({ g <- pl_parse_genes(input$am_markers); s <- sym(); unname(s[intersect(g, names(s))]) })
   est <- reactive({
     validate(need(length(markers()) > 0, "Type at least one measured marker."))
-    pl_rho_from_markers(base()$branch, group_cells(), markers(), soup())
+    # Validate the selection before sparse matrix indexing can wrap the Shiny message.
+    cells <- group_cells()
+    pl_rho_from_markers(base()$branch, cells, markers(), soup())
   })
   output$am_est <- renderUI({
     e <- est(); s <- soup()
@@ -132,8 +138,11 @@ pl_artifacts_server <- function(input, output, session, ctx) {
   })
   preview_counts <- reactive(pl_ambient_preview(base()$branch, soup(), as.numeric(input$am_rho)))
   output$am_plot <- renderPlot({
-    r <- base(); after <- preview_counts(); cells <- group_cells(); s <- sym()
+    r <- base(); cells <- group_cells(); s <- sym()
     show <- intersect(c(pl_parse_genes(input$am_markers), "LYZ", "CD3E", "MS4A1", "NKG7", "PPBP"), names(s))
+    # A missing marker has no row to plot. A measured, all-zero row is still valid.
+    validate(need(length(show) > 0, "No matching markers. Enter a gene name as it appears in this dataset."))
+    after <- preview_counts()
     show <- utils::head(show, 8)
     bef <- vapply(show, function(g) sum(r$branch[s[[g]], cells]), numeric(1))
     aft <- vapply(show, function(g) sum(after[s[[g]], cells]), numeric(1))

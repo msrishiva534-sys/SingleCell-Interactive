@@ -152,6 +152,35 @@ run <- function() {
   app$set_inputs("explore-target_fixed" = 5000)
   wait_text("fit_status", "Outdated")
   check("Changing the active target hides the comparison", !has_result(text("rp_body")))
+
+  # FAM138A and GYPC are measured features of the public 10x PBMC 1k example.
+  # Exercise the actual rendered charts while switching to an absent gene and back.
+  app$click("explore-pbmc1k")
+  wait_text("context", "1,064 retained", seconds = 90)
+  app$click("explore-fit", wait_ = FALSE)
+  wait_text("fit_status", "Ready ·", seconds = 120)
+  tab("Counts & models")
+  select_gene <- function(id, symbol) {
+    # Search the server-side selector, including genes outside its first 1,000 choices.
+    selector <- "document.getElementById('explore-gene').selectize"
+    app$run_js(sprintf("%s.onSearchChange('%s')", selector, symbol))
+    app$wait_for_js(sprintf("!!%s.options['%s']", selector, id))
+    app$set_inputs("explore-gene" = id, "explore-md_fit_theta" = TRUE)
+    wait_text("md_body", symbol)
+    app$wait_for_idle()
+  }
+  drawn <- function(id) isTRUE(app$get_js(sprintf(
+    "document.querySelector('#explore-%s img')?.naturalWidth > 0", id)))
+  select_gene("ENSG00000136732", "GYPC")
+  check("GYPC residual graph renders", drawn("md_resid"))
+  select_gene("ENSG00000237613", "FAM138A")
+  zero <- text("md_body")
+  check("FAM138A has no residuals and retains a count plot",
+        drawn("md_freq") && !drawn("md_resid") && grepl("undefined", zero) &&
+          !grepl("Error|ylim|no extra spread", zero), substr(zero, 1, 240))
+  select_gene("ENSG00000136732", "GYPC")
+  check("switching back to GYPC restores both graphs", drawn("md_resid") && drawn("md_freq"))
+
   # Surface every failed browser check in the test process exit code.
   if (length(failures)) stop(sprintf("%d normalization browser checks failed", length(failures)))
 }

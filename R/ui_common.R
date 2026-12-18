@@ -79,9 +79,14 @@ pl_category_colours <- function(values, special = c("Unknown", "Unassigned", "No
 }
 
 pl_seq_colour <- function(v) {
-  r <- range(v[is.finite(v)])
-  t <- if (diff(r) > 0) (v - r[1]) / diff(r) else rep(0, length(v))
-  grDevices::rgb(grDevices::colorRamp(PL_RAMP)(pmin(1, pmax(0, t))), maxColorValue = 255)
+  # Keep missing observations separate from the lowest measured value, including zero.
+  known <- is.finite(v)
+  cols <- rep(PL_MUTED, length(v))
+  if (!any(known)) return(cols)
+  r <- range(v[known])
+  t <- if (diff(r) > 0) (v[known] - r[1]) / diff(r) else rep(0, sum(known))
+  cols[known] <- grDevices::rgb(grDevices::colorRamp(PL_RAMP)(pmin(1, pmax(0, t))), maxColorValue = 255)
+  cols
 }
 
 # One interactive map. Clicks and box or lasso selections return stable IDs.

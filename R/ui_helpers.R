@@ -99,8 +99,9 @@ plot_bins <- function(bins, title = NULL, xlab = NULL, highlight = NULL, vlines 
     ggplot2::labs(title = title, x = xlab, y = ylab) +
     ggplot2::theme_minimal(base_size = 13) +
     ggplot2::theme(panel.grid.minor = ggplot2::element_blank(), plot.title = ggplot2::element_text(face = "bold"))
+  # Without a QC reference there may be no finite lines or legend to draw.
+  if (!is.null(vlines)) vlines <- vlines[is.finite(vlines$x), , drop = FALSE]
   if (!is.null(vlines) && nrow(vlines)) {
-    vlines <- vlines[is.finite(vlines$x), , drop = FALSE]
     styles <- c(median = "solid", limit = "dashed", cutoff = "dotted")
     cols <- c(median = "#172b40", limit = "#b23a2a", cutoff = "#7a5300")
     p <- p + ggplot2::geom_vline(data = vlines, ggplot2::aes(xintercept = x, linetype = type, colour = type),
@@ -113,7 +114,8 @@ plot_bins <- function(bins, title = NULL, xlab = NULL, highlight = NULL, vlines 
 }
 
 bin_at <- function(bins, x) {
-  if (is.null(x)) return(NULL)
+  # Ignore a previous click if the current QC metric has become unavailable.
+  if (!NROW(bins) || length(x) != 1L || !is.finite(x)) return(NULL)
   k <- which(x >= bins$lower & x < bins$upper)
   if (!length(k) && x >= max(bins$upper) - 1e-9 && x <= max(bins$upper) + 1e-9) k <- nrow(bins)
   if (!length(k)) return(NULL)

@@ -344,7 +344,9 @@ pl_markers <- function(logged, group, rest = NULL) {
   if (!length(group) || !length(rest)) stop("Both comparison groups need at least one cell.")
   if (!all(c(group, rest) %in% ids)) stop("Some cells are missing from this layer.")
   cells <- c(group, rest)
-  a <- Matrix::t(logged[, cells, drop = FALSE])
+  # Explicit zeros in Matrix Market files must share ranks with implicit zeros.
+  # Drop only stored zero entries in this comparison, preserving the original matrix.
+  a <- Matrix::drop0(Matrix::t(logged[, cells, drop = FALSE]))
   n1 <- length(group)
   n2 <- length(rest)
   n <- n1 + n2

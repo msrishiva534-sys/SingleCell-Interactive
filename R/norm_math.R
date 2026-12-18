@@ -15,7 +15,8 @@ pl_gene_model <- function(y, n, theta = 100, clip = sqrt(length(y))) {
   r_nb <- ifelse(var_nb > 0, (y - mu) / sqrt(var_nb), NA_real_)
   r_clip <- pmin(pmax(r_nb, -clip), clip)
   list(share = p, mu = mu, var = var_nb, theta = theta, clip = clip,
-       p0_pois = exp(-mu), p0_nb = if (is.finite(theta)) (theta / (theta + mu))^theta else exp(-mu),
+       # Use the histogram's density function even when θ + μ rounds back to θ.
+       p0_pois = exp(-mu), p0_nb = if (is.finite(theta)) stats::dnbinom(0, size = theta, mu = mu) else exp(-mu),
        resid_pois = r_pois, resid_nb = r_nb, resid = r_clip, clipped = sum(abs(r_nb) > clip, na.rm = TRUE),
        defined = sum(y) > 0)
 }
@@ -25,7 +26,8 @@ pl_gene_model <- function(y, n, theta = 100, clip = sqrt(length(y))) {
 pl_count_frequencies <- function(y, n, theta = Inf, max_x = NULL) {
   p <- sum(y) / sum(n)
   mu <- n * p
-  if (is.null(max_x)) max_x <- max(3L, min(60L, as.integer(stats::quantile(y, 0.995)) + 2L))
+  # Cap the upper tail before integer conversion so a large count cannot overflow the bin index.
+  if (is.null(max_x)) max_x <- as.integer(max(3, min(60, stats::quantile(y, 0.995) + 2)))
   xs <- 0:max_x
   dens <- function(x) if (is.finite(theta)) stats::dnbinom(x, size = theta, mu = mu) else stats::dpois(x, mu)
   tail <- function(x) if (is.finite(theta)) stats::pnbinom(x - 1, size = theta, mu = mu, lower.tail = FALSE)
@@ -47,7 +49,11 @@ pl_fit_theta <- function(y, n) {
   o <- stats::optimize(function(lt) -ll(lt), c(log(1e-3), log(1e6)))
   if (-o$objective <= lp + 1e-8 || o$minimum > log(1e6) - 0.01)
     return(list(theta = Inf, loglik = lp, poisson = lp, note = "No extra spread beyond Poisson at these depths."))
-  list(theta = exp(o$minimum), loglik = -o$objective, poisson = lp, note = "Maximum-likelihood fit for this gene with means fixed at n × p.")
+  # A rare gene can put the optimum at the edge of the search interval.
+  note <- if (o$minimum < log(1e-3) + 0.01)
+    "The fit is near the lower bound of the search (θ = 0.001). A smaller θ may fit better." else
+    "Maximum-likelihood fit for this gene with means fixed at n × p."
+  list(theta = exp(o$minimum), loglik = -o$objective, poisson = lp, note = note)
 }
 
 # ---- Analytic Pearson residuals (Lause, Berens & Kobak 2021) ------------------
