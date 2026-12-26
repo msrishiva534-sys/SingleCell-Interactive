@@ -22,9 +22,24 @@ check("Basic resolves on stock R without jsonlite or a compiler", {
             all(c("Matrix", "jsonlite", "RcppEigen", "data.table") %in% basic$drift),
             !dir.exists(root))
 })
+check("Full adds the seven optional analysis packages without changing Basic or SingleR", {
+  analysis <- unlist(pl_setup_package_set("analysis"), use.names = FALSE)
+  stopifnot("DESeq2" %in% analysis)
+  add <- c(DESeq2 = "1.54.2", locfit = "1.5-9.12", MAST = "1.40.0", progress = "1.2.3",
+           hms = "1.1.4", harmony = "2.0.5", RhpcBLASctl = "0.23-42")
+  all <- pl_mac_plan(full, installed = empty)$expected
+  prior <- all[setdiff(names(all), names(add))]
+  stopifnot(length(prior) == 243L, identical(all[names(add)], add),
+            setequal(pl_mac_plan(analysis, installed = prior)$drift, names(add)),
+            !length(pl_mac_plan(core, installed = prior)$drift),
+            !length(pl_mac_plan(unlist(pl_setup_package_set("singler")), installed = prior)$drift),
+            "locfit" %in% names(pl_mac_plan("DESeq2", installed = empty)$expected),
+            all(c("hms","progress") %in% names(pl_mac_plan("MAST",installed=empty)$expected)),
+            "RhpcBLASctl" %in% names(pl_mac_plan("harmony",installed=empty)$expected))
+})
 check("Full uses one release and a complete, pinned dependency graph", {
   all <- pl_mac_plan(full, installed = empty)
-  stopifnot(length(all$expected) == 243L, identical(all$bioc, "3.24"),
+  stopifnot(length(all$expected) == 250L, identical(all$bioc, "3.24"),
             setequal(all$records$package[all$records$source == "univ"], c("alabaster.base", "UCSC.utils")),
             identical(all$records$package[all$records$source == "data"], "celldex"),
             length(pl_mac_plan(core, installed = all$expected)$drift) == 0L)

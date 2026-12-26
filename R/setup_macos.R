@@ -57,12 +57,16 @@ pl_mac_plan <- function(packages, project = ".", installed = NULL) {
 pl_release_pins <- function() c(
   "R-basic-macos-arm64-r46.tar" = "51f7d65773e0dbd2832b0f3b20935f337d69022e882904c7d46e2d35f144fd0a",
   "R-extra-macos-arm64-r46.tar" = "8bf29b6ad5515cf4078d8e4fb274fbf1b093c9df9a76bf181146b5306bd7d6c1",
+  "R-de-macos-arm64-r46.tar" = "5c436993b798ef89809f0627369fb731b013e04ec41ff186b6dc1bfc583c2fba",
   "Python-macos-arm64-py312.tar" = "b076876057994a8e16dce8cff13f8cd5375eb53526e70bb88d06f1d5ba401e11",
   "cpython-macos-arm64-py312.tar.gz" = "8f49cf65aeaf5f9e412ba809c8fd298bdd062e51995dcbe68fc566d70495ead4"
 )
 
 # Pin the release as well as the bytes. Older apps must not follow a newer dependency set.
-pl_release_root <- function() "https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.2.1/"
+pl_release_root <- function(name = "") {
+  tag <- if (identical(name, "R-de-macos-arm64-r46.tar")) "v0.3.0" else "v0.2.1"
+  paste0("https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/", tag, "/")
+}
 
 pl_release_asset <- function(name, folder, download = utils::download.file) {
   pins <- pl_release_pins()
@@ -88,7 +92,7 @@ pl_release_asset <- function(name, folder, download = utils::download.file) {
   on.exit(options(timeout), add = TRUE)
   ok <- tryCatch({
     if (nzchar(local_dir)) file.copy(file.path(local_dir, name), part) else
-      isTRUE(suppressWarnings(download(paste0(pl_release_root(), name), part,
+      isTRUE(suppressWarnings(download(paste0(pl_release_root(name), name), part,
                                         mode = "wb", quiet = TRUE)) == 0L)
   }, error = function(e) FALSE)
   if (!ok || !valid(part)) stop("Release download or SHA-256 verification failed for ", name,
@@ -141,6 +145,8 @@ pl_mac_fetch <- function(records, folder, download = utils::download.file,
     basic <- pl_mac_plan(pl_setup_core(), project, installed = setNames(character(), character()))$expected
     groups <- ifelse(records$package %in% names(basic), "R-basic-macos-arm64-r46.tar",
                      "R-extra-macos-arm64-r46.tar")
+    # The supplement contains the seven packages added since the original archives.
+    groups[records$package %in% c("DESeq2", "locfit", "MAST", "progress", "hms", "harmony", "RhpcBLASctl")] <- "R-de-macos-arm64-r46.tar"
     for (name in unique(groups[failed])) {
       ids <- remaining[groups[remaining] == name]
       archive <- pl_release_asset(name, archive_dir, download)

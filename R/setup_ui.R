@@ -21,7 +21,7 @@ pl_setup_ui <- function(id) {
             choiceValues = c("basic", "full", "custom"), selected = "basic"),
           conditionalPanel("input.mode === 'custom'", ns = ns,
             checkboxGroupInput(ns("groups"), NULL,
-              choices = c("Analysis methods · scran, SCTransform, SoupX, DecontX and scDblFinder" = "analysis",
+              choices = c("Analysis methods · edgeR, DESeq2, MAST, Harmony, scran, SCTransform, SoupX, DecontX and scDblFinder" = "analysis",
                 "SingleR · Monaco immune cells and Human Primary Cell Atlas" = "singler",
                 "CellTypist · broad and fine immune models" = "celltypist"))),
           # Explain why Basic may already be ready when the first Setup screen opens.

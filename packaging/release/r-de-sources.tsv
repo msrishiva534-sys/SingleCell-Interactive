@@ -1,0 +1,8 @@
+archive	sha256	url	license
+DESeq2_1.54.2.tar.gz	9f9766974e2aaccf47397aa2b217b68f66eaffae429ad02622909e0b2c35556e	https://bioconductor.org/packages/3.24/bioc/src/contrib/DESeq2_1.54.2.tar.gz	LGPL (>= 3)
+locfit_1.5-9.12.tar.gz	fa31b9d407f3557a6fcb7105cbd7b16a32a6fb868a7c60bc38a3e33cb7a39343	https://cran.r-project.org/src/contrib/locfit_1.5-9.12.tar.gz	GPL (>= 2)
+harmony_2.0.5.tar.gz	907a3c4808656f6bad5a8e314704f92a0cb159ae298390315d5c73794d9a0c6c	https://cran.r-project.org/src/contrib/harmony_2.0.5.tar.gz	GPL-3
+RhpcBLASctl_0.23-42.tar.gz	5c889d5b69e264060b9f1f0383c447f594855b8afc15b7d76d39e4d62b946615	https://cran.r-project.org/src/contrib/RhpcBLASctl_0.23-42.tar.gz	AGPL-3
+progress_1.2.3.tar.gz	ea2b079b894de85c3ab12088c9c52aec06432245047a961d5b4b8aa6889f9276	https://cran.r-project.org/src/contrib/progress_1.2.3.tar.gz	MIT + file LICENSE
+hms_1.1.4.tar.gz	efc525f797b62b3740d06c6fa8202593ab5aa4fc1edeefb76b6eb9be89e87b94	https://cran.r-project.org/src/contrib/hms_1.1.4.tar.gz	MIT + file LICENSE
+MAST_1.40.0.tar.gz	4cff0ade40cfd9577365d466c8ea6a94800df0960ee117fbfb2963f7f0f494e4	https://bioconductor.org/packages/3.24/bioc/src/contrib/MAST_1.40.0.tar.gz	GPL(>= 2)

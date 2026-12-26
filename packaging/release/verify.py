@@ -34,10 +34,21 @@ def verify_r(folder):
         for row in csv.DictReader(records, delimiter='\t'):
             suffix = '.tar.gz' if row['source'] == 'data' else '.tgz'
             expected[row['package'] + '_' + row['version'] + suffix] = row
-    require(len(expected) == 243, 'R lock')
-    for group, count in [('basic', 94), ('extra', 149)]:
+    require(len(expected) == 250, 'R lock')
+    # Each supplemental package ships with its corresponding source.
+    manifest = Path('packaging/release/r-de-sources.tsv')
+    with manifest.open() as records:
+        extras = {row['archive']: row['sha256'] for row in csv.DictReader(records, delimiter='\t')}
+    for notice in (manifest, manifest.with_name('R-DE-NOTICES.txt')):
+        extras[notice.name] = hashlib.sha256(notice.read_bytes()).hexdigest()
+    extras.update(dict.fromkeys(('GPL-2', 'GPL-3', 'LGPL-3', 'AGPL-3', 'MIT')))
+    for group, count in [('basic', 94), ('extra', 149), ('de', 7)]:
         path = folder / f'R-{group}-macos-arm64-r46.tar'
-        for name, raw in contents(path, count):
+        for name, raw in contents(path, count + (len(extras) if group == 'de' else 0)):
+            if group == 'de' and name in extras:
+                digest = extras.pop(name)
+                require(bool(raw) and (digest is None or hashlib.sha256(raw).hexdigest() == digest), name)
+                continue
             row = expected.pop(name)
             digest = row['snapshot'] if row['source'] == 'cran' else row['sha256']
             require(hashlib.sha256(raw).hexdigest() == digest, name)
@@ -48,7 +59,7 @@ def verify_r(folder):
                     value = re.search(r'^' + field + r':\s+(\S+)', desc, flags=re.M)
                     require(value and value.group(1) == row[field.lower()], name)
         print('PASS', group, count, 'R packages')
-    require(not expected, 'remaining R packages')
+    require(not expected and not extras, 'remaining R packages or source files')
 
 
 def normalized(name):
@@ -76,4 +87,5 @@ def verify_python(folder):
 if __name__ == '__main__':
     output = Path(sys.argv[1])
     verify_r(output)
-    verify_python(output)
+    if sys.argv[2:] != ['--r-only']:
+        verify_python(output)

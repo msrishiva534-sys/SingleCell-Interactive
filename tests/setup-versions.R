@@ -41,10 +41,10 @@ check_real <- function(roots, count) {
 # Derive the actual closure above, then compare against the exact size of the active release.
 if (pl_mac_active()) {
   check("Mac Basic matches all 94 pinned dependencies", check_real(core, 94L))
-  check("Mac Full matches all 243 pinned dependencies", check_real(full, 243L))
+  check("Mac Full matches all 250 pinned dependencies", check_real(full, 250L))
 } else {
   check("Core matches all 87 non-base R dependencies, including Matrix", check_real(core, 87L))
-  check("Full matches all 277 non-base R dependencies with optional methods", check_real(full, 277L))
+  check("Full matches all 284 non-base R dependencies with optional methods", check_real(full, 284L))
 }
 check("Older and missing transitive dependencies affect only the groups that use them", {
   # Change a copy of the observed versions, never the active package libraries.

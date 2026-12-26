@@ -3,7 +3,7 @@
 Run from the project root with Python 3.9 or later, using a new output path:
     python3 packaging/release/build-reuse.py <folder> <output-file>
 
-Place the Basic and Extra release tar files in <folder>. Put the alternate
+Place the Basic, Extra and DE release tar files in <folder>. Put the alternate
 CRAN binaries, named <package>_<version>.tgz, in <folder>/mirror/. No network
 access, R installation or package execution is needed.
 """
@@ -77,11 +77,14 @@ def build(folder, output):
     sources = {f"{r['package']}_{r['version']}.tar.gz" for r in rows if r["source"] == "data"}
     packages = {f"{r['package']}_{r['version']}.tgz": r for r in rows if r["source"] != "data"}
     builds = {}
-    for group in ("basic", "extra"):
+    with Path("packaging/release/r-de-sources.tsv").open() as manifest:
+        notices = {row["archive"] for row in csv.DictReader(manifest, delimiter="\t")}
+    notices.update({"r-de-sources.tsv", "R-DE-NOTICES.txt", "GPL-2", "GPL-3", "LGPL-3"})
+    for group in ("basic", "extra", "de"):
         with tarfile.open(folder / f"R-{group}-macos-arm64-r46.tar", "r:") as release:
             for entry in release:
                 name = entry.name
-                if name in sources and entry.isfile():
+                if (name in sources or (group == "de" and name in notices)) and entry.isfile():
                     continue
                 if name not in packages or name in builds or not entry.isfile():
                     raise ValueError(f"Unexpected release member: {name!r}")

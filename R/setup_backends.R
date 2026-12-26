@@ -6,8 +6,9 @@ pl_setup_package_set <- function(group) {
   cran <- c("Matrix", "digest", "jsonlite")             # Sparse input, file hashes and worker messages.
   bioc <- character()
   if (group %in% c("analysis", "all")) {
-    cran <- c(cran, "callr", "uwot", "igraph", "plotly", "irlba", "sctransform", "SoupX")
-    bioc <- c("scran", "scDblFinder", "decontX", "glmGamPoi")
+    cran <- c(cran, "callr", "uwot", "igraph", "plotly", "irlba", "sctransform", "SoupX", "statmod", "harmony")
+    # Check both sample comparison methods even when another tool installed them.
+    bioc <- c("scran", "scDblFinder", "decontX", "glmGamPoi", "edgeR", "limma", "DESeq2", "MAST")
   }
   if (group %in% c("singler", "all")) bioc <- c(bioc, "SingleR", "celldex")
   if (length(bioc)) {                                  # CellTypist alone needs no Bioconductor installation.

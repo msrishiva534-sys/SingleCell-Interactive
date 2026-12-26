@@ -1,0 +1,12 @@
+SingleCell Interactive v0.3.0 optional R packages for Apple silicon
+
+This archive contains the unmodified Bioconductor binaries for DESeq2
+and MAST and the Posit CRAN snapshot builds for locfit, progress, hms,
+harmony and RhpcBLASctl. It includes the corresponding source archives.
+See r-de-sources.tsv for versions, upstream URLs and SHA-256 digests.
+
+DESeq2 uses LGPL-3 or later. MAST and locfit use GPL-2 or later.
+harmony uses GPL-3. RhpcBLASctl uses AGPL-3. The hms and progress packages
+use the MIT license. See the included license texts and the DESCRIPTION,
+LICENSE and other notices in the individual packages for authorship and
+terms. These packages come without warranty.

@@ -328,6 +328,35 @@
       ],
       "NeedsCompilation": "no"
     },
+    "DESeq2": {
+      "Package": "DESeq2",
+      "Version": "1.52.0",
+      "Source": "Bioconductor",
+      "Repository": "Bioconductor 3.23",
+      "Depends": [
+        "S4Vectors (>= 0.23.18)",
+        "IRanges",
+        "GenomicRanges",
+        "SummarizedExperiment (>= 1.1.6)"
+      ],
+      "Imports": [
+        "BiocGenerics (>= 0.7.5)",
+        "Biobase",
+        "BiocParallel",
+        "matrixStats",
+        "methods",
+        "stats4",
+        "locfit",
+        "ggplot2 (>= 3.4.0)",
+        "Rcpp (>= 0.11.0)",
+        "MatrixGenerics"
+      ],
+      "LinkingTo": [
+        "Rcpp",
+        "RcppArmadillo"
+      ],
+      "NeedsCompilation": "yes"
+    },
     "DT": {
       "Package": "DT",
       "Version": "0.34.0",
@@ -520,6 +549,33 @@
       ],
       "NeedsCompilation": "no"
     },
+    "harmony": {
+      "Package": "harmony",
+      "Version": "2.0.5",
+      "Source": "Repository",
+      "Repository": "CRAN",
+      "Depends": [
+        "R(>= 4.2.0)",
+        "Rcpp"
+      ],
+      "Imports": [
+        "dplyr",
+        "cowplot",
+        "ggplot2",
+        "Matrix",
+        "methods",
+        "tibble",
+        "rlang",
+        "RhpcBLASctl",
+        "cli"
+      ],
+      "LinkingTo": [
+        "Rcpp",
+        "RcppArmadillo",
+        "RcppProgress"
+      ],
+      "NeedsCompilation": "yes"
+    },
     "HDF5Array": {
       "Package": "HDF5Array",
       "Version": "1.40.0",
@@ -544,6 +600,20 @@
         "rhdf5"
       ],
       "NeedsCompilation": "no"
+    },
+    "hms": {
+      "Package": "hms",
+      "Version": "1.1.4",
+      "Source": "Repository",
+      "Repository": "CRAN",
+      "Imports": [
+        "cli",
+        "lifecycle",
+        "methods",
+        "pkgconfig",
+        "rlang (>= 1.0.2)",
+        "vctrs (>= 0.3.8)"
+      ]
     },
     "IRanges": {
       "Package": "IRanges",
@@ -610,6 +680,36 @@
       ],
       "NeedsCompilation": "yes"
     },
+    "MAST": {
+      "Package": "MAST",
+      "Version": "1.38.0",
+      "Source": "Bioconductor",
+      "Repository": "Bioconductor 3.23",
+      "Depends": [
+        "SingleCellExperiment (>= 1.2.0)",
+        "R(>= 3.5)"
+      ],
+      "Imports": [
+        "Biobase",
+        "BiocGenerics",
+        "S4Vectors",
+        "data.table",
+        "ggplot2",
+        "plyr",
+        "stringr",
+        "abind",
+        "methods",
+        "parallel",
+        "reshape2",
+        "stats",
+        "stats4",
+        "graphics",
+        "utils",
+        "SummarizedExperiment(>= 1.5.3)",
+        "progress",
+        "Matrix"
+      ]
+    },
     "MCMCprecision": {
       "Package": "MCMCprecision",
       "Version": "0.4.2",
@@ -666,6 +766,30 @@
       ],
       "NeedsCompilation": "no"
     },
+    "prettyunits": {
+      "Package": "prettyunits",
+      "Version": "1.2.0",
+      "Source": "Repository",
+      "Repository": "CRAN",
+      "Depends": [
+        "R(>= 2.10)"
+      ]
+    },
+    "progress": {
+      "Package": "progress",
+      "Version": "1.2.3",
+      "Source": "Repository",
+      "Repository": "CRAN",
+      "Depends": [
+        "R (>= 3.6)"
+      ],
+      "Imports": [
+        "crayon",
+        "hms",
+        "prettyunits",
+        "R6"
+      ]
+    },
     "QuickJSR": {
       "Package": "QuickJSR",
       "Version": "1.11.0",
@@ -712,6 +836,13 @@
       "Imports": [
         "bitops"
       ],
+      "NeedsCompilation": "yes"
+    },
+    "RhpcBLASctl": {
+      "Package": "RhpcBLASctl",
+      "Version": "0.23-42",
+      "Source": "Repository",
+      "Repository": "CRAN",
       "NeedsCompilation": "yes"
     },
     "ROCR": {

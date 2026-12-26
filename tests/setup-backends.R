@@ -77,9 +77,9 @@ cat("PASS checksum mismatch rejected without executing the model\n")
 analysis <- unlist(pl_setup_package_set("analysis"))
 singler <- unlist(pl_setup_package_set("singler"))
 celltypist <- unlist(pl_setup_package_set("celltypist"))
-stopifnot(all(c("scuttle", "scran", "sctransform", "glmGamPoi", "scDblFinder", "decontX", "SoupX") %in% analysis),
+stopifnot(all(c("scuttle", "scran", "sctransform", "glmGamPoi", "scDblFinder", "decontX", "SoupX", "harmony", "MAST", "edgeR", "DESeq2", "limma", "statmod") %in% analysis),
           !any(c("SingleR", "celldex") %in% analysis), all(c("SingleR", "celldex", "scuttle") %in% singler),
-          !any(c("decontX", "sctransform") %in% singler), !"BiocManager" %in% celltypist,
+          !any(c("decontX", "sctransform", "DESeq2") %in% singler), !"BiocManager" %in% celltypist,
           setequal(unlist(pl_setup_package_set("all")), c(analysis, singler, celltypist)))
 cat("PASS independent package groups and full installation union\n")
 

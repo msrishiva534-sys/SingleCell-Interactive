@@ -48,25 +48,47 @@ def source_file(row, folder):
     return path
 
 
-def build(cache, licenses):
+def build(cache, licenses, de_only=False):
     # R computes the transitive Basic set directly from the application's package plan.
-    core = set((cache / 'basic.txt').read_text().splitlines())
-    groups = {'basic': [], 'extra': []}
-    expected_sources = set()
+    core = set() if de_only else set((cache / 'basic.txt').read_text().splitlines())
+    groups = {'basic': [], 'extra': [], 'de': []}
+    de_names = {'DESeq2', 'locfit', 'MAST', 'progress', 'hms', 'harmony', 'RhpcBLASctl'}
+    expected_sources = {'original': set(), 'de': set()}
     with Path('tools/macos-arm64-r46.tsv').open() as handle:
         for row in csv.DictReader(handle, delimiter='\t'):
-            expected_sources.add(row['package'] + '_' + row['version'] + '.tar.gz')
+            # Preserve the existing release and its source manifest byte for byte.
+            de = row['package'] in de_names
+            if de_only and not de:
+                continue
+            key = 'de' if de else 'original'
+            expected_sources[key].add(row['package'] + '_' + row['version'] + '.tar.gz')
             suffix = '.tar.gz' if row['source'] == 'data' else '.tgz'
             file = cache / 'binary' / (row['package'] + '_' + row['version'] + suffix)
             # Prefer the dated CRAN snapshot for byte-for-byte repeatability.
             expected = row['snapshot'] if row['source'] == 'cran' else row['sha256']
             if digest(file) != expected:
                 raise ValueError(f'Package differs from release input: {file.name}')
-            groups['basic' if row['package'] in core else 'extra'].append(file)
-    if [len(groups[g]) for g in ('basic', 'extra')] != [94, 149]:
+            group = 'de' if de else ('basic' if row['package'] in core else 'extra')
+            groups[group].append(file)
+    if len(groups['de']) != 7 or (not de_only and [len(groups[g]) for g in ('basic', 'extra')] != [94, 149]):
         raise ValueError('Recheck the package sets before changing the release lock')
-    # Include the matching unmodified sources and notices on the same release.
-    manifest = Path('packaging/release/r-sources.tsv')
+    # Keep the new binaries, matching sources and license texts together in one small tar.
+    release = Path('packaging/release')
+    extras = source_pack(cache, release / 'r-de-sources.tsv', expected_sources['de'])
+    extras += [release / 'R-DE-NOTICES.txt', licenses / 'GPL-2', licenses / 'GPL-3', licenses / 'LGPL-3', licenses / 'AGPL-3', licenses / 'MIT']
+    pack(groups.pop('de') + extras, cache / 'R-de-macos-arm64-r46.tar')
+    if de_only:
+        return
+    sources = source_pack(cache, release / 'r-sources.tsv', expected_sources['original'])
+    texts = ['AGPL-3', 'Apache-2.0', 'Artistic-2.0', 'BSD_2_clause', 'BSD_3_clause',
+             'GPL-2', 'GPL-3', 'LGPL-2', 'LGPL-2.1', 'LGPL-3', 'MIT']
+    pack(sources + [release / 'R-NOTICES.txt'] + [licenses / x for x in texts],
+         cache / 'R-sources-macos-arm64-r46.tar')
+    for name, files in groups.items():
+        pack(files, cache / f'R-{name}-macos-arm64-r46.tar')
+
+
+def source_pack(cache, manifest, expected_sources):
     with manifest.open() as handle:
         rows = list(csv.DictReader(handle, delimiter='\t'))
     if len(rows) != len(expected_sources) or {row['archive'] for row in rows} != expected_sources:
@@ -75,13 +97,10 @@ def build(cache, licenses):
     folder.mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=6) as pool:
         sources = list(pool.map(lambda row: source_file(row, folder), rows))
-    texts = ['AGPL-3', 'Apache-2.0', 'Artistic-2.0', 'BSD_2_clause', 'BSD_3_clause',
-             'GPL-2', 'GPL-3', 'LGPL-2', 'LGPL-2.1', 'LGPL-3', 'MIT']
-    notices = [manifest, manifest.with_name('R-NOTICES.txt')] + [licenses / x for x in texts]
-    pack(sources + notices, cache / 'R-sources-macos-arm64-r46.tar')
-    for name, files in groups.items():
-        pack(files, cache / f'R-{name}-macos-arm64-r46.tar')
+    return sources + [manifest]
 
 
 if __name__ == '__main__':
-    build(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) != 3 and not (len(sys.argv) == 4 and sys.argv[3] == '--de-only'):
+        raise SystemExit('Usage: pack-r.py <staging> <licenses> [--de-only]')
+    build(Path(sys.argv[1]), Path(sys.argv[2]), len(sys.argv) == 4)

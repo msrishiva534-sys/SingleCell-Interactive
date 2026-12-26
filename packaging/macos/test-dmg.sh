@@ -88,7 +88,7 @@ echo "$list"
 grep -qx 'basic 95 0' <<<"$list"
 groups=basic
 if [ "${2:---basic}" = --full ]; then
-  grep -qx 'extra 149 0' <<<"$list"
+  grep -qx 'extra 151 0' <<<"$list"
   grep -qx 'models 2 0' <<<"$list"
   grep -qx 'python 2 0' <<<"$list"
   grep -qx 'demos 3 0' <<<"$list"
