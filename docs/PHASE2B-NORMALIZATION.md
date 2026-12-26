@@ -1,6 +1,6 @@
-# Phase 2B · Switch normalization and return to a saved analysis
+# How can I try a different normalization and return to my earlier analysis?
 
-**Question.** Do the same cells remain neighbors if you change the numerical representation? Keep the cohort, count source, feature list, PCA scaling and neighbor settings fixed for a controlled comparison. SCTransform v2 also chooses features, so its comparison answers a broader question. The [Phase 2A guide](PHASE2A-COMPARISONS.md) describes the reference calculations. This chapter supersedes its preview-only instructions.
+To find out whether normalization changed your cell’s neighbors, keep the same cells, input counts, genes, gene scaling and neighbor settings. A preset that also chooses new genes, such as the combined SCTransform v2 option, answers a broader question. For a comparison that fixes the genes, use [Normalization alone](RESEARCH-ROADMAP.md). The [preview guide](PHASE2A-COMPARISONS.md) explains the original calculations.
 
 ## Try it on the bundled PBMC panel
 
@@ -69,7 +69,7 @@ The links use the local Phase 2B source line numbers. Each row explains one stat
 
 | Lines | Statement and purpose |
 |---|---|
-| 3, 7–10 | Allow fixed or median log, Pearson, scran and SCT. Trim and validate one nonempty name. Reject diagnostic-only trials. |
+| 3, 7–10 | Allow fixed or median log, Freeman–Tukey, Pearson, scran and SCT. Trim and validate one nonempty name. Reject diagnostic-only trials. |
 | 11–15 | Read the parent's ordered cell IDs, fitted PCA and trial graph. Require saved numerical values and an attached reference. |
 | 17 | Match the active fit key and exact ordered reference neighbors. |
 | 18 | Match applied settings, graph cell order and ordered preview neighbors. |

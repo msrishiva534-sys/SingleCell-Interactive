@@ -1,8 +1,10 @@
-# Phase 2C · Which number should represent this gene in this cell?
+# Which number should represent a gene in a cell?
 
-**Start with the observation.** In Explore, load the PBMC example, keep the fixed target of 10,000 and run through PCA. On **Normalize**, select gene `IL7R`, barcode `ATGCCAGAACGACT` and **Analytic Pearson residuals**. Click a number or focus it and press Enter. Expand the barcode and gene tables to inspect the sums. Repeat with `CD79A`. The same chooser is available in **Counts & models**.
+The count tells you how many molecules you detected. Its share tells you how much of the cell’s recorded RNA came from that gene. A residual tells you how far the count fell from a particular prediction. The examples below let you check the difference for one cell. [Start with the biological question](RESEARCH-GUIDE.md) or follow the calculation here.
 
-For scran and SCTransform, load PBMC 1k, fit 100 genes and 10 PCs with scaling and seed 42, build a graph using five PCs, five neighbors and cosine distance in **Neighbors**, select a method and press **Preview**. These calculations require real fitted parameters. The app can illustrate the log and analytic formulas from counts alone. An illustrative value may be outside the PCA feature set. An entry described as verified was compared with a saved matrix element.
+In Explore, load the PBMC example, keep the fixed target of 10,000 and run through PCA. On **Normalize**, select gene `IL7R`, barcode `ATGCCAGAACGACT` and **Analytic Pearson residuals**. Click a number or focus it and press Enter. Expand the barcode and gene tables to inspect the sums. Repeat with `CD79A`. The same chooser is available in **Counts & models**.
+
+For scran and SCTransform, load PBMC 1k, fit 100 genes and 10 PCs with scaling and seed 42, build a graph using five PCs, five neighbors and cosine distance in **Neighbors**, select a method and press **Preview**. These calculations require real fitted parameters. The app can illustrate the log, Freeman–Tukey and analytic Pearson formulas from counts alone. An illustrative value may be outside the PCA feature set. An entry described as verified was compared with a saved matrix element.
 
 **Preview** and reading the lesson leave the current fit intact. **Use for analysis** adopts the named trial. **Return to previous run** restores the previous fit and its completed results. See the [Phase 2B guide](PHASE2B-NORMALIZATION.md) for saved history and the difference between a session return and recipe verification.
 
@@ -11,6 +13,7 @@ For scran and SCTransform, load PBMC 1k, fit 100 genes and 10 PCs with scaling a
 | Question | Useful starting point | What would challenge it? |
 |---|---|---|
 | How much of the measured RNA belongs to this gene? | Log normalization for an interpretable relative scale. Fix the target to compare QC runs, or choose median depth to represent the current cohort. | A treatment may change total cellular RNA. Equalizing totals can conceal that change. Check external calibration where available. |
+| Would a different curve change which cells look similar? | Compare log and Freeman–Tukey at the same target depth. | Check whether the cells that change neighbors differ in RNA depth or show consistent patterns across several markers. |
 | Could abundant genes distort the total? | scran when enough comparable cells support pooled estimation. | Compare matched size factors by population. Investigate small, mixed or systematically shifted groups. A disagreement warrants investigation. |
 | How surprising is this UMI count given the depth? | Analytic Pearson residuals to explore deviations from one explicit common-share model. | Inspect rare deviations before clipping and question the chosen dispersion. Residuals can reflect composition or technical artifacts. |
 | How much variation remains under a gene-dependent error model? | SCTransform v2 when fitted dispersions and depth modeling are appropriate for the UMI assay. | Check convergence, detection filters, variance floors and changed feature lists. Compare to a simpler representation. |
@@ -28,6 +31,24 @@ On the public 230-gene example, the selected cell contains 70 panel counts. The 
 Suppose u and v are two cell vectors of gene shares in the same unscaled space. Before logging, ‖Tu − Tv‖ = T‖u − v‖ for T > 0. Every Euclidean distance has the same multiplier, so ranks and ties survive. After logging, the derivative with respect to a share x is T/(1 + Tx). Small and large shares respond differently. Re-estimation of PCA can change distances further. Removing other cells can change the median even when this cell is untouched. At fixed T its individual log values remain unchanged if its counts and denominator stay fixed.
 
 [Seurat documents this log transform](https://satijalab.org/seurat/reference/normalizedata). [Ahlmann-Eltze and Huber](https://pmc.ncbi.nlm.nih.gov/articles/PMC10172138/) found shifted-log methods competitive for several representation tasks. Their benchmark does not identify an optimal target for this capture.
+
+### Try the Freeman-Tukey square root
+
+**Cell 25 has twice as many LYZ counts as cell 24. Does LYZ make up twice as much of its measured RNA?** Load the 80-cell PBMC example and run through PCA with the defaults. Under **Normalize**, select `LYZ` and **Freeman–Tukey square root**. Choose each barcode below. Open **Show the calculation, source rows and code** to see where each number comes from.
+
+| Cell | Barcode | LYZ / total across the 230 genes | Scaled to 10,000 | Log | Freeman–Tukey |
+|---|---|---:|---:|---:|---:|
+| 24 | `ACTCGCACGAAAGT` | 49 / 231 | 2,121.21 | 7.660 | 91.124 |
+| 25 | `ATTACCTGCCTTAT` | 98 / 463 | 2,116.63 | 7.658 | 91.025 |
+| 67 | `ATTGTAGATTCCCG` | 87 / 745 | 1,167.79 | 7.064 | 67.360 |
+
+Cells 24 and 25 both devote about 21% of their measured counts to LYZ. In cell 67 the share is about 12%. Read **down** either of the last two columns. Both put cells 24 and 25 close together for this gene. Comparing 91.124 directly with 7.660 would mix two different scales.
+
+Both calculations start with **x = count ÷ cell total × target**. Log uses **ln(1 + x)**. Freeman–Tukey uses **√x + √(x + 1) − 1**. The square root compresses high values less strongly. The final subtraction shifts every value equally so an observed zero stays zero. [Tjärnberg et al., §4.4](https://doi.org/10.1371/journal.pcbi.1008569) used that shift with a median target. Here you keep your current target so you can change one thing at a time. The [original variance calculation](https://doi.org/10.1214/aoms/1177729756) assumes Poisson counts. Scaling and biological differences mean that equal variance across genes is not guaranteed.
+
+**Now check all the genes together.** Keep all 230 genes and 30 fitted PCs. In **Neighbors** build a graph with 10 PCs, 5 neighbors and cosine distance. In **Normalize** preview the square root from the default log run. In our example, 334 of the 400 directed links remained. Cell 24 kept all five neighbors in a different order. The amount of overlap tells you how sensitive this comparison was to the transform. It cannot tell you which grouping is biologically correct.
+
+Name the preview and choose **Use for analysis** to follow it into full PCA, neighbors, UMAP and clusters. The two-gene lesson and marker summaries keep their log reference. **Return to previous run** restores your earlier fit. If you later withhold a gene and recalculate totals, the median target follows the remaining counts and a fixed target stays fixed.
 
 ## 2 · scran pooled size factors
 
@@ -78,19 +99,19 @@ The new code reads the fit. It never calls a normalization solver from a lesson.
 
 | Lines | Purpose |
 |---|---|
-| [mod_models.R 43](../R/mod_models.R#L43) and [163](../R/mod_models.R#L163) | Insert the lesson beside Preview. Pass it the existing preview and the check for whether that preview still applies. |
-| [normalization_lesson.R 95–99](../R/normalization_lesson.R#L95) and [246–264](../R/normalization_lesson.R#L246) | Create one output and the optional pool plot. Read the shared method, barcode and gene. Use a completed preview only if both method and reference agree. Otherwise use a matching active fit or a labeled example. |
+| [mod_models.R 44](../R/mod_models.R#L44) and [193](../R/mod_models.R#L193) | Insert the lesson beside Preview. Pass it the existing preview and the check for whether that preview still applies. |
+| [normalization_lesson.R 114–118](../R/normalization_lesson.R#L114) and [271–289](../R/normalization_lesson.R#L271) | Create one output and the optional pool plot. Read the shared method, barcode and gene. Use a completed preview only if both method and reference agree. Otherwise use a matching active fit or a labeled example. |
 | [normalization_trace.R 3–19](../R/normalization_trace.R#L3) | Prepare an unavailable result. Require valid IDs in both matrices before indexing. Read the adopted fit only when a preview did not supply parameters or values. |
 | [21–35](../R/normalization_trace.R#L21) | Keep the imported observation and its original depth beside the input actually analyzed. Read one row for the gene total. Check positive depth, retained ID order and whether a transformed row exists. |
-| [37–49](../R/normalization_trace.R#L37) | Select the middle index or pair of indices. Preserve their barcodes. Choose the target, calculate a share, rescale and use `log1p` for numerical accuracy. |
-| [50–59](../R/normalization_trace.R#L50) | Require aligned, positive factors with mean one. Calculate both logs from the same count. |
-| [61–74](../R/normalization_trace.R#L61) | Use recorded analytic settings for a fitted matrix. Calculate the common share and expected count. Stop before dividing by zero. |
-| [75–99](../R/normalization_trace.R#L75) | Check SCT eligibility, solver, settings and coefficients. Reconstruct the mean at the measured depth and read the floor and bounds. |
-| [101–120](../R/normalization_trace.R#L101) | Compute variance, signed deviation and clipped value. Reject nonfinite entries and discrepancies larger than 10⁻⁸. Display the stored value after the check. |
-| [normalization_lesson.R 2–92](../R/normalization_lesson.R#L2) | Give the biological question, assumptions and a way to challenge each method. Substitute the selected values into the equations. Round at display time. |
-| [102–165](../R/normalization_lesson.R#L102) | Show versions and calls. Resolve the paired IL7R/CD79A example only when both symbols uniquely identify rows. Recalculate from this sample. |
-| [168–243](../R/normalization_lesson.R#L168) | Render the active example and its numerical tiles. Keep observed counts distinct from corrected estimates. List each warning and explain any missing result. |
-| [266–298](../R/normalization_lesson.R#L266) | Accumulate the nonzero counts down the chosen column. Keep measured zeros across the chosen row. Check the run and selection before accepting a table click. |
+| [37–53](../R/normalization_trace.R#L37) | Trace the cell total and target, rescale the count and calculate the log and optional [square root](../R/phase_math.R#L35) from that same value. |
+| [54–63](../R/normalization_trace.R#L54) | Require aligned, positive factors with mean one. Calculate both logs from the same count. |
+| [65–78](../R/normalization_trace.R#L65) | Use recorded analytic settings for a fitted matrix. Calculate the common share and expected count. Stop before dividing by zero. |
+| [79–103](../R/normalization_trace.R#L79) | Check SCT eligibility, solver, settings and coefficients. Reconstruct the mean at the measured depth and read the floor and bounds. |
+| [105–124](../R/normalization_trace.R#L105) | Compute variance, signed deviation and clipped value. Reject nonfinite entries and discrepancies larger than 10⁻⁸. Display the stored value after the check. |
+| [normalization_lesson.R 2–111](../R/normalization_lesson.R#L2) | Give the biological question, assumptions and a way to challenge each method. Substitute the selected values into the equations. Round at display time. |
+| [121–184](../R/normalization_lesson.R#L121) | Show versions and calls. Resolve the paired IL7R/CD79A example only when both symbols uniquely identify rows. Recalculate from this sample. |
+| [189–268](../R/normalization_lesson.R#L189) | Render the active example and its numerical tiles. Keep observed counts distinct from corrected estimates. List each warning and explain any missing result. |
+| [291–323](../R/normalization_lesson.R#L291) | Accumulate the nonzero counts down the chosen column. Keep measured zeros across the chosen row. Check the run and selection before accepting a table click. |
 | [normalization_pools.R 2–20](../R/normalization_pools.R#L2) | Align the precluster and both divisors by barcode before plotting. |
 | [25–54](../R/normalization_pools.R#L25) | Guard version, subgroup size and memory before copying the selected subgroup. Keep valid final factors visible when reconstruction is unavailable. |
 | [55–89](../R/normalization_pools.R#L55) | Divide by depth, construct the reference and form a ring of ranked cells. The loop steps through two adjacent starts, wraps the indices, and calculates each median and its member IDs. |
@@ -120,6 +141,7 @@ The new code reads the fit. It never calls a normalization solver from a lesson.
 From the project root with the SingleCell Interactive environment activated, use these commands. The package tests require the named backends. The browser test needs local Chrome.
 
 ```sh
+Rscript --vanilla tests/normalization-freeman-tukey.R
 Rscript --vanilla tests/normalization-lesson.R
 Rscript --vanilla tests/normalization-lesson-models.R
 Rscript --vanilla tests/normalization-pools.R

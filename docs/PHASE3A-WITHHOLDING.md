@@ -1,6 +1,8 @@
-# Phase 3A · Would these nine cells still group together?
+# Would a group still form without its marker?
 
-**Result on the small PBMC panel.** All nine platelet-like barcodes have GP9 counts. The same nine stay together when GP9 leaves the calculation, even after PPBP and PF4 have already gone. Five directed nearest-neighbor choices change across the 80 cells. This is evidence of sensitivity in local geometry alongside stable membership.
+A marker can help form a cluster and then appear to confirm its identity. To check how much the group depends on that marker, leave it out, repeat the analysis and look for the same cells.
+
+In the small blood panel, all nine platelet-like cells have counts for GP9. They stay together after we withhold GP9, even with PPBP and PF4 already removed. Five neighbor choices change across the 80 cells. The group stayed intact even though some cells changed neighbors.
 
 ## Try it in SingleCell Interactive
 

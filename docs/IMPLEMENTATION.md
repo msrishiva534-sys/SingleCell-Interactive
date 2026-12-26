@@ -97,4 +97,4 @@ the matrix.
   unaffected in this version.
 - **CellTypist model terms:** the files are served under Sanger terms, read conservatively
   as CC BY-NC-ND 4.0, so they are not bundled. celldex references are not bundled either.
-  [Setup](../README.md#choose-an-installation) or `tools/setup_annotation.R` retrieves the selected assets and reuses verified copies.
+  [Setup](SETUP.md#choose-an-installation) or `tools/setup_annotation.R` retrieves the selected assets and reuses verified copies.

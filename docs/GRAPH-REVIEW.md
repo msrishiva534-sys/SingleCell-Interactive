@@ -1,4 +1,4 @@
-# Graph and mathematics review
+# Which plots help explain a cell’s path through the analysis?
 
 This review records design recommendations for later phases. The current repair keeps the existing analytical methods. The workflow examples below provide useful research conventions. They do not measure how often researchers use each plot.
 

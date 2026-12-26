@@ -1,4 +1,4 @@
-# Phase 3B · How much does the group depend on a panel of genes?
+# How much does a group depend on a set of genes?
 
 **The nine cells stayed together, but other cells joined them.** In the small PBMC example, removing 42 ranked genes after PPBP and PF4 left 237 of 1,438 counts across the nine cells. At the same settings, the best Leiden group gained ten outsiders and Ward gained eight. These are local calculations on the bundled observations. The underlying panel, group and ranked genes were all selected on the same data.
 

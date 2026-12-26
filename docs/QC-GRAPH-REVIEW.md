@@ -1,6 +1,6 @@
-# Trace a cell from QC to a UMAP pair
+# How did this cell pass quality control and end up here on the map?
 
-The classroom still introduces counts. In Explore, compare the observed measurement, the rule fitted to this capture and the consequence for a particular cell. Clicking a point or inspecting a pair changes the selection only.
+Pick a cell in **Explore my data**. Start with how many counts it had and which quality rules it passed. Then check its closest matches before and after drawing the map. Clicking a dot selects a cell without rerunning the analysis.
 
 ## Start with the observations
 

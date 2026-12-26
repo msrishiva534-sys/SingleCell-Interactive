@@ -1,4 +1,6 @@
-# Local release check
+# What did the earlier Mac installation checks cover?
+
+These checks cover an earlier installation. The package totals below belong to that run. For the current version see [Setup](SETUP.md) and the [comparison between package versions](TESTING.md).
 
 ## Setup and version checks
 
@@ -29,7 +31,7 @@ The [independent validation replay](INDEPENDENT-VALIDATION.md) has a separate re
 
 ## Repeating the checks
 
-The full session record and machine-specific launcher are kept outside this repository. See the [test commands](../README.md#tests) and the [data validation protocol](INDEPENDENT-VALIDATION.md). The 248 fingerprints describe the tested local checkout. That record predates the installer, per-batch reader and package version tests described above.
+The full session record and machine-specific launcher are kept outside this repository. See the [test commands](TESTING.md) and the [data validation protocol](INDEPENDENT-VALIDATION.md). The 248 fingerprints describe the tested local checkout. That record predates the installer, per-batch reader and package version tests described above.
 
 ## Remaining limits
 

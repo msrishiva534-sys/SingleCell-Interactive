@@ -1,6 +1,6 @@
-# Phase 2A · Does the same cell keep its neighbors?
+# Would this cell keep the same neighbors after normalization?
 
-A preview compares the graph already built in Explore with the graph from a trial. It leaves the active counts, QC decisions, PCA, UMAPs, clusters and exports alone. Adopting a preview as the active analysis is a later step.
+A preview compares the neighbors you already found with those from a second calculation. It leaves the current analysis intact. This guide covers the original preview. You can now also [apply a preview and return to the earlier result](PHASE2B-NORMALIZATION.md).
 
 ## Try the 80-cell example
 

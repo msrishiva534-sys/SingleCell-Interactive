@@ -1,6 +1,8 @@
-# Independent measurements and targeted stress tests
+# Do other measurements support the groups we found in RNA?
 
-A numerical pass here means that counts, IDs, denominators and agreement statistics survived independent checks. A group can look consistent after filtering while many members were lost beforehand. Start with **retention among all supplied cells**, then examine **agreement among retained cells**.
+Imagine that a quality filter removes most of a cell type. The remaining cells might form a convincing group. Looking only at that group would hide the loss. Start with **how many of the original cells survived**. Then ask **how often the measurements agree among the survivors**.
+
+These checks use sorting labels, antibody measurements and pancreatic libraries to ask different questions. Reproducing a count or matching a barcode verifies the calculation. Biological interpretation also depends on the quality and independence of the comparison measurement.
 
 ## 1. Can QC selectively remove a sorted population?
 
@@ -56,7 +58,7 @@ In **Setup**, select the PDC101 archive once. In **Explore my data → Installed
 
 ## Reproduce locally
 
-Select **Full** and all three datasets under [Setup](../README.md#optional-public-datasets) and wait for verification. The compressed archives live outside Git in the local runtime. Checksums are pinned in the scripts. Use the application root and a Python environment with NumPy and assertions enabled. The following commands use the CellTypist interpreter and were tested with R 4.6.1. This invokes analysis functions directly. The original full validation script uses a test-only 1,536 MiB estimate limit to work with its combined sparse input. The standalone script is separate from the per-batch loader in Explore. Use the installed example for this special file format. A new temporary directory keeps expanded data separate. Retain the summary tables and terminal output before discarding work files.
+Select **Full** and all three datasets under [Setup](SETUP.md#optional-public-datasets) and wait for verification. The compressed archives live outside Git in the local runtime. Checksums are pinned in the scripts. Use the application root and a Python environment with NumPy and assertions enabled. The following commands use the CellTypist interpreter and were tested with R 4.6.1. This invokes analysis functions directly. The original full validation script uses a test-only 1,536 MiB estimate limit to work with its combined sparse input. The standalone script is separate from the per-batch loader in Explore. Use the installed example for this special file format. A new temporary directory keeps expanded data separate. Retain the summary tables and terminal output before discarding work files.
 
 ```sh
 set -eu

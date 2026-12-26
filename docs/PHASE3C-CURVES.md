@@ -1,4 +1,4 @@
-# Phase 3C · Does the same score mean the same cells?
+# Can a stable score hide a change in group membership?
 
 **Try steps 34, 35 and 36.** All three keep the same nine platelet-like cells in a group of 19 at Leiden seed 42. At step 35 all ten accompanying cells change. At step 36 the first ten return. Looking only at the fraction 9/19 misses both exchanges.
 

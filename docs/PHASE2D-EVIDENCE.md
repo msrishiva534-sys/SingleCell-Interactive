@@ -1,6 +1,6 @@
-# Phase 2D · Did this normalization work for my analysis?
+# Did a different normalization change which cells belong together?
 
-**Start with a cell you can follow.** Until now, the preview reported a number of retained links and Compare & export used a locked QC reference. That reference could predate several method changes. The new panel compares the active named fit to the exact checkpoint immediately before adoption, even when the QC IDs are identical. The locked reference remains available for a separate question about filtering.
+Follow one barcode. Compare the analysis you’re using now with the one you had just before switching methods. The number of cells may be identical even when their neighbors have changed. The saved quality control reference answers a different question about cells gained or lost during filtering.
 
 ## Try it with the small PBMC panel
 

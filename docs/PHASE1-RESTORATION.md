@@ -1,4 +1,4 @@
-# Phase 1 restoration and map checks
+# Can I undo a cell exclusion or a background correction?
 
 Local review on 16 December 2026, starting at `421836b`. The [graph and mathematics review](GRAPH-REVIEW.md) compares the Bioconductor and GenomicsClass references with the code and lists additional empirical benchmarks.
 

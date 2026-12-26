@@ -1,4 +1,4 @@
-# SingleCell Interactive: literature check
+# How closely does the classroom follow the research methods?
 
 Checked 2026-12-14 against primary sources: package source on GitHub, official docs,
 and sc-best-practices.org. The spec is `Bob-and-Joe-single-cell-software-plan.pdf`

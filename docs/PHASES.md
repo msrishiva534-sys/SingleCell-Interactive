@@ -1,6 +1,6 @@
-# SingleCell Interactive phase checklist
+# What can I do in this version?
 
-This checklist counts tested milestones. It does not estimate a percentage of research or engineering effort.
+For the quickest route, [choose a question about your cells](README.md). This checklist records when the app gained each capability. The release checks are in [Testing](TESTING.md).
 
 ## Completed development
 
@@ -18,10 +18,19 @@ This checklist counts tested milestones. It does not estimate a percentage of re
 - [x] **Independent measurements and targeted stress tests.** Follow sorted populations through QC, compare RNA neighborhoods to held-out surface proteins, and change reference sets on the same pancreatic cells. [Methods, limits and replay](INDEPENDENT-VALIDATION.md)
 - [x] **QC and graph explanations through UMAP.** Inspect the depth plot, QC references, scree plot, directed weights, ties, graph pruning and map affinity for a chosen pair. [Worked examples](QC-GRAPH-REVIEW.md)
 - [x] **Local release checks.** Test import, state changes, real optional backends, browser interactions, exports and an extracted application using the configured Mac runtime. [Scope and replay](LOCAL-RELEASE.md)
-- [x] **First launch and optional tools.** Choose an installation plan, verify local tools and retrieve selected public datasets from their sources. [Setup and first example](../README.md#first-launch-on-a-mac)
+- [x] **First launch and optional tools.** Choose an installation plan, verify local tools and retrieve selected public datasets from their sources. [Setup and first example](SETUP.md#first-launch-on-a-mac)
+
+## Research workflows in v0.3.0
+
+[Compare runs](RESEARCH-ROADMAP.md) on the same cells. Keep the starting settings, change one decision and check who changed neighbors. The [normalization guide](RESEARCH-GUIDE.md) introduces four experiments. [Reduced capture](RESEARCH-SENSITIVITY.md) tests stability and independent evidence. [Differential expression](RESEARCH-DE.md) separates exploratory marker ranking from sample-level condition comparisons.
+
+You can [keep a marker in PCA](RESEARCH-ROADMAP.md#keep-a-marker-in-pca) on any eligible matrix. The [two sample-level methods](RESEARCH-DE.md) are edgeR and DESeq2. The Mac installer adds a [small recovery archive](../packaging/release/README.md) for the seven new packages.
+
+[Follow a population](POPULATIONS.md) from a plot, cell-type screen or original gene count into a separate analysis. Compare the same cells before and after Harmony. [Study other genes in those cells](RESEARCH-DE.md) with Wilcoxon ranks or MAST, or compare paired populations within donors. Use Save PNG for figures.
 
 ## Open research and release decisions
 
-- [ ] Replicate the QC and marker-sensitivity findings in independent donors and chemistries, with orthogonal evidence of cell quality, before recommending changes to the defaults.
-- [ ] Evaluate fresh-machine installation and additional browsers before claiming portability. Check whether the optional SoupX rounding path needs a reproducible seed for repeat fits.
-- [ ] Public distribution remains a separate decision. The current prototype is intended for a private repository.
+- [ ] Replicate the QC and marker-sensitivity findings in independent donors and chemistries, using a separate measurement of cell quality, before recommending changes to the defaults.
+- [ ] Check installation on additional computers and browsers. A clean test library on one Mac can’t reproduce every operating system and configuration.
+- [x] Record the seed used for SoupX estimation and count rounding. Keep the same cells, background droplets, groups and package versions when repeating that correction.
+- [x] The source repository is public. Keep private captures, references, local libraries and generated reports outside the repository.
