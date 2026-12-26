@@ -57,6 +57,14 @@ run <- function() {
   app$set_inputs(top = "explore")
   click("pbmc")
   wait_text("context", "80 retained")
+  # The two-cell comparison uses the imported panel and can be explored before fitting PCA.
+  tab("Normalize")
+  # Selectize hides its backing select. Check the visible text box instead.
+  check("Two cells can be compared before PCA", visible("np_other-selectized") && visible("np_mode"))
+  check("The blood example offers the LYZ comparison and a contrasting pair",
+        visible("np_try") && visible("np_contrast"))
+  if (length(failures)) stop("Two-cell controls unavailable. Stopping before PCA.")
+  wait_text("np_chart", "5 of 70")
   click("fit")
   wait_text("fit_status", "Ready ·", seconds = 120)
   original <- text("fit_status")
@@ -85,8 +93,49 @@ run <- function() {
     app$wait_for_idle()
   }
   # Opening an explanation must work before a graph or method preview has been requested.
-  tab("Normalize")
   start <- text("rp_active")
+  # Compute the two shares from the file, independently of the displayed trace.
+  pct <- function(i) sprintf("%.2f%%", 100 * x["LYZ", i] / sum(x[, i]))
+  click("np_try")
+  wait_text("np_chart", "98 of 463")
+  check("LYZ counts use cells 24 and 25 and all 230 genes",
+        grepl("49 of 231", text("np_chart"), fixed = TRUE) && grepl("230 genes", text("np_chart")))
+  app$set_inputs("explore-np_mode" = "share")
+  wait_text("np_chart", pct(25))
+  check("Twice the count can represent almost the same share",
+        grepl(pct(24), text("np_chart"), fixed = TRUE) && grepl("21.2%", text("np_chart"), fixed = TRUE))
+  click("np_contrast")
+  wait_text("np_chart", pct(67))
+  check("A higher count can give a smaller share without changing cell A",
+        grepl("87 of 745", text("np_chart")) && grepl("smaller share", text("np_chart")) &&
+        grepl(colnames(x)[24], text("np_chart"), fixed = TRUE))
+  app$run_js("document.querySelector('#explore-np_math > summary').click()")
+  check("The calculation identifies the source column and the division",
+        grepl(colnames(x)[67], text("np_math"), fixed = TRUE) &&
+        grepl("87 ÷ 745", text("np_math"), fixed = TRUE))
+  tab("Counts & models")
+  check("Counts & models follows the same cell and gene without a second pair panel",
+        !visible("np_mode") && grepl("LYZ", text("context")) && grepl(colnames(x)[24], text("context")))
+  # The next tab changes the reference from a second cell to all retained cells.
+  wait_text("md_body", "LYZ")
+  mu <- sum(x[, 24]) * sum(x["LYZ", ]) / sum(x)
+  point <- (x["LYZ", 24] - mu) / sqrt(mu + mu^2 / 100)
+  check("The selected cell and its expected count come before trial methods",
+        grepl("49 observed", text("md_body"), fixed = TRUE) &&
+        grepl(sprintf("%.2f expected", mu), text("md_body"), fixed = TRUE) &&
+        isTRUE(app$get_js("document.getElementById('explore-md_body').getBoundingClientRect().top < document.getElementById('explore-rp_active').getBoundingClientRect().top")))
+  # A low cap makes the difference between the orange point and the limited value visible.
+  app$run_js("document.getElementById('explore-md_clip').closest('details').querySelector('summary').click()")
+  stopifnot(visible("md_clip"))
+  app$set_inputs("explore-md_clip" = 2)
+  # Wait for this setting to appear before comparing the plotted and clipped values.
+  wait_text("md_body", "After clipping 2")
+  check("The orange dot still reports its plotted value when clipping is active",
+        grepl(sprintf("Orange dot %.2f", point), text("md_body"), fixed = TRUE) &&
+        grepl("After clipping 2", text("md_body"), fixed = TRUE))
+  app$set_inputs("explore-md_clip" = NA_real_, wait_ = FALSE)
+  tab("Normalize")
+  wait_text("np_chart", pct(67))
   select("IL7R", "target_fixed")
   check("Normalize shows the lesson before graph construction", visible("nl_body"))
   summary <- "#explore-nl_work > summary"
@@ -128,6 +177,14 @@ run <- function() {
   target <- median(colSums(x))
   check("Median-depth log uses the retained median of 180",
         target == 180 && contains_number(median_work, log_value(target)) && grepl("180", median_work))
+  # Changing just the transform keeps the active fixed depth even after viewing the median lesson.
+  select("IL7R", "freeman_tukey")
+  root_work <- open_work()
+  scaled <- x["IL7R", cell] * 10000 / depth
+  check("Freeman-Tukey shows both calculations for the same barcode before building a graph",
+        contains_number(root_work, sqrt(scaled) + sqrt(scaled + 1) - 1) &&
+          contains_number(root_work, log_value(10000)) && grepl("Freeman", text("nl_body")) &&
+          identical(text("rp_active"), start))
   # An observed zero can still be below the fitted mean, giving a negative residual.
   select("CD79A", "pearson")
   zero <- open_work()
@@ -230,6 +287,15 @@ run <- function() {
   tab("Neighbors")
   wait_text("gr_status", "No graph yet")
   check("No graph was silently built", grepl("No graph yet", text("gr_status"), fixed = TRUE))
+  # Changing the source must replace both cells and remove all blood-specific guidance.
+  click("demo")
+  wait_text("context", "CLASSROOM MTX")
+  tab("Normalize")
+  app$set_inputs("explore-gene" = "G03", "explore-bc" = "Bob", "explore-np_other" = "Joe")
+  wait_text("np_chart", "Joe")
+  check("Two zeros in the classroom matrix do not imply absence",
+        !visible("np_try") && !grepl("LYZ", text("np_chart")) && grepl("both", text("np_chart")) &&
+        grepl("Bob", text("np_chart")) && !grepl("NaN|Inf", text("np_chart")))
   if (length(failures)) stop(sprintf("%d normalization lesson checks failed", length(failures)))
 }
 

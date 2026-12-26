@@ -197,6 +197,8 @@ run <- function() {
   click("gr_build")
   wait_text("gr_status", "320 directed links", 60)
   tab("Compare & export")
+  # The hidden comparison refreshes on entry. Check the reason and the old numbers together.
+  wait_text("ne_body", "The paired result needs the original applied graph settings")
   check("A graph change retires stale directed agreement and seed evidence",
         !grepl(ratio, body()) && !visible("ne_repeat") &&
           (!visible("ne_seed") || !grepl("Adjusted Rand", text("ne_seed"), fixed = TRUE)))

@@ -25,6 +25,11 @@ reference <- function(a) {
   info <- a$normalization$info
   method <- a$expr$method
   if (method == "target_median") return(log1p(sweep(y, 2L, median(depth) / depth, "*")))
+  if (method == "freeman_tukey") {
+    # Compare a larger public matrix against a direct calculation on all fitted genes.
+    scaled <- sweep(y, 2L, depth, "/") * median(depth)
+    return(sqrt(scaled) + sqrt(scaled + 1) - 1)
+  }
   if (method == "scran") {
     sf <- info$scran$factors                                       # Match actual pooled factors to the retained IDs.
     stopifnot(identical(names(sf), ids), abs(mean(sf) - 1) < 1e-12, all(sf > 0))
@@ -72,7 +77,7 @@ verify_views <- function(a) {
 # Switch the same analysis repeatedly, including an SCT-selected list inherited by later comparisons.
 active <- initial
 g <- pl_graph(active$fit$scores, 5L, 4L, "cosine", fit_key = active$key)
-methods <- c("scran", "sct", "target_median", "pearson", "scran")
+methods <- c("scran", "sct", "target_median", "freeman_tukey", "pearson", "scran")
 for (i in seq_along(methods)) {
   method <- methods[i]
   prior <- active                                                 # Keep the previous fitted state available for comparison.

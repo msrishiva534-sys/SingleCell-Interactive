@@ -96,7 +96,7 @@ testServer(exploreServer, args = list(classroom_mex_dir = normalizePath("data/cl
   # Exercise two ways to retire an in-flight method change before its result becomes visible.
   for (action in c("cancel", "edit")) {
     hold$delay <- TRUE
-    session$setInputs(rp_change = "target_median", rp_run = input$rp_run + 1)
+    session$setInputs(rp_change = if (action=="cancel") "wagner" else "target_median", rp_run = input$rp_run + 1)
     stopifnot(phase$registry$running(hold$key), !output$rp_ready)
     if (action == "cancel") session$setInputs(rp_cancel = 1) else session$setInputs(rp_change = "sct")
     hold$release <- TRUE                                  # A late completion must not repopulate the registry.
@@ -105,6 +105,12 @@ testServer(exploreServer, args = list(classroom_mex_dir = normalizePath("data/cl
     check(is.null(phase$registry$get(hold$key)) && !phase$registry$running(hold$key) &&
             identical(state(), adopted), paste("Late result after", action, "leaves the active run intact"))
   }
+  # History is metadata only. A successful adoption may not hide abandoned comparisons.
+  log <- read.csv(output$rp_history_csv)
+  check(identical(log$Status,c("Adopted","Cancelled","Cancelled")) &&
+    identical(log$Method,c("pearson","wagner","target_median")) &&
+    all(log$Seed == fit$fit$seed) && !any(c("Capture","Name","Gene_IDs") %in% names(log)),
+    "Preview history retains cancelled methods and seeds without private fields")
   # A second switch must not lose the intermediate run. Preserve control changes as real client echoes.
   median_trial <- preview("target_median")
   apply_trial("Panel median")
@@ -120,6 +126,24 @@ testServer(exploreServer, args = list(classroom_mex_dir = normalizePath("data/cl
   check(identical(state(), baseline), "Second return restores the complete starting analysis")
   check(setequal(original_keys, names(phase$registry$store())),
         "Returning retires trial graphs, map buffers and partitions")
+  # A new transform on the median baseline must keep its depth, original log layer and reversible graph.
+  preview("target_median")
+  apply_trial("Reference at the panel median")
+  session$setInputs(target_rule = "median")
+  reference_fit <- state()
+  ft <- preview("freeman_tukey")
+  check(identical(state(), reference_fit) && ft$target == 180, "Preview preserves the median baseline")
+  apply_trial("Square root at the panel median")
+  switched <- state()
+  check(identical(switched$a$expr$method, "freeman_tukey") && identical(switched$a$expr$values, ft$values) &&
+        identical(switched$a$expr$log, reference_fit$a$expr$log) && identical(switched$g$idx, ft$new_idx) &&
+        !is.null(switched$groups) && !is.null(switched$two) && !is.null(switched$three),
+        "Adopt the square-root fit with both maps, graph and partition")
+  previous()
+  check(identical(state(), reference_fit), "Return restores the entire median log run")
+  previous()
+  session$setInputs(target_rule = "fixed")
+  check(identical(state(), baseline), "Return again restores the starting log run")
   # Replacing a preview choice or the applied graph must prevent adoption of stale data.
   preview("pearson")
   session$setInputs(rp_change = "sct")

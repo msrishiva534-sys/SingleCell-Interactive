@@ -89,6 +89,23 @@ if (grepl("Ready", html("#explore-ct_card"))) {
   app$click("explore-ct_run")
   check("CellTypist run finishes", wait_for("#explore-ct_status", "2 finished runs", 300))
   check("agreement summary appears", wait_for("#explore-ct_agree", "agree", 60))
+  # Both annotation methods have finished. Test the annotated plot itself, beyond a page screenshot.
+  source("tests/helpers/save-figure.R",local=TRUE)
+  app$wait_for_js("document.getElementById('explore-ct_map_a')?.data?.some(t=>t.customdata?.length)")
+  stopifnot(nzchar(app$get_js("document.getElementById('explore-ct_a_title').innerText")))
+  # Reproduce a slow redraw on an isolated copy. The real annotation map stays untouched.
+  app$run_js("(() => {
+    const probe=document.createElement('div');
+    probe.id='pl-figure-check';
+    probe.className='plotly html-widget recalculating';
+    document.body.append(probe);
+  })()")
+  state <- "document.querySelector('[data-pl-save=pl-figure-check]')?.disabled"
+  app$wait_for_js(paste0(state," === true"))
+  app$run_js("document.getElementById('pl-figure-check').classList.remove('recalculating')")
+  app$wait_for_js(paste0(state," === false"))
+  app$run_js("document.getElementById('pl-figure-check').closest('.pl-figure-box').remove()")
+  save_figure("ct_map_a")
   check("cross-tab is clickable", grepl("pl-cellbtn", html("#explore-ct_cross")))
   app$run_js("document.querySelector('#explore-ct_cross .pl-cellbtn').click();"); app$wait_for_idle()
   check("cross-tab click filters the cell table", wait_for("#explore-ct_table", "Barcode", 30))

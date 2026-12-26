@@ -52,7 +52,9 @@ run <- function() {
   # Unequal MAD multipliers expose summaries that accidentally reuse the total-count setting.
   app$set_inputs("explore-pill" = "Quality control", "explore-nm_total" = 4.5,
                  "explore-nm_genes" = 2.5, "explore-nm_topk" = 1.5, wait_ = FALSE)
-  app$wait_for_idle()
+  # Wait for both revised settings in the rendered limits before exporting this run.
+  app$wait_for_js("['2.5','1.5'].every(x=>document.getElementById('explore-q_limits')?.innerText.includes(x))",
+                  timeout = 30000)
   check("The rendered QC limits show both independent multipliers", grepl("2.5", text("q_limits"), fixed = TRUE) &&
           grepl("1.5", text("q_limits"), fixed = TRUE))
   app$set_inputs("explore-pill" = "Compare & export")

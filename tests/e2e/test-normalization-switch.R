@@ -75,6 +75,22 @@ run <- function() {
     check("Normalize identifies the active method", nzchar(text("rp_active")))
     stop("Cannot preview from Normalize. Adoption, maps, export and return were not run.")
   }
+  # Follow the actual square-root option from a log fit into PCA and back before testing Pearson.
+  app$set_inputs("explore-rp_change" = "freeman_tukey", "explore-rp_name" = "Root trial")
+  click("rp_run")
+  wait_text("rp_body", "Neighbor links kept")
+  check("Square-root preview retains the log fit and uses the chosen metric",
+        identical(original, text("fit_status")) && grepl("Freeman", text("rp_body")) &&
+          grepl("cosine", text("rp_body")))
+  click("rp_apply")
+  wait_text("rp_active", "Root trial", seconds = 90)
+  tab("PCA")
+  wait_text("p1_body", "Freeman")
+  check("Full PCA uses the named square-root trial", !identical(original, text("fit_status")))
+  tab("Normalize")
+  click("rp_return")
+  wait_text("fit_status", original, seconds = 90)
+  check("Returning restores log normalization", grepl("Fixed-target log", text("rp_active")))
   # Use the signed residual trial while preserving the input counts and graph settings.
   app$set_inputs("explore-rp_change" = "pearson", wait_ = FALSE)
   app$wait_for_idle()

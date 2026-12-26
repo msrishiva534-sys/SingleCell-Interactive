@@ -53,6 +53,13 @@ run <- function() {
     idle()
   }
   tab <- function(x) { app$set_inputs("explore-pill" = x); idle() }
+  # Cell typing redraws its tabs on return. Open the visible tab and require a usable Undo button.
+  open_history <- function() {
+    link <- "document.querySelector(\"#explore-ct_body:not(.recalculating) #explore-ct_view a[data-value='Review & history']\")"
+    wait_until(paste0("!!", link, "?.getClientRects().length"), 30)
+    app$run_js(paste0(link, ".click()"))
+    wait_until("!!document.querySelector('#explore-ct_review_ui:not(.recalculating) #explore-rv_undo')?.getClientRects().length", 30)
+  }
   # Use Selectize for searchable inputs. Plain controls need a bubbling change event.
   val <- function(id, x) {
     app$run_js(sprintf("(function(){
@@ -103,8 +110,7 @@ run <- function() {
   val("rv_status_cell", "edited")
   val("rv_reason_cell", "Original reviewer")
   click("rv_apply_cell")
-  app$set_inputs("explore-ct_view" = "Review & history")
-  idle()
+  open_history()
   check("parent review saved", grepl("Original reviewer", text("ct_review_ui")))
 
   for (kind in c("exclusion", "correction")) {
@@ -177,11 +183,11 @@ run <- function() {
     tab("Trace a gene")
     check("original GP9 arithmetic restored", identical(text("g_back"), trace0))
     tab("Cell typing")
-    app$set_inputs("explore-ct_view" = "Review & history")
-    idle()
+    open_history()
     check("original reviewer restored", grepl("Original reviewer", text("ct_review_ui")))
   }
   click("rv_undo")
+  wait_until("document.getElementById('explore-ct_review_ui')?.innerText.includes('No edits yet')")
   check("undo after both returns", grepl("No edits yet", text("ct_review_ui")))
   check("no visible Shiny output errors", js("!Array.from(document.querySelectorAll('.shiny-output-error'))
     .some(e => e.getClientRects().length && !e.classList.contains('shiny-output-error-validation'))"))

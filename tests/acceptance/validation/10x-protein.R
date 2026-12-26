@@ -8,7 +8,7 @@
 
 # Use the production numerical path without starting Shiny or running an external annotation service.
 for (module in c("import", "review", "qc", "normalize", "pipeline", "phase_run", "phase_math",
-                 "graph_math", "norm_math", "normalization_overlap", "withhold_refit", "artifact_math"))
+                 "graph_math", "norm_math", "normalization_overlap", "withhold_refit", "artifact_math", "research_sensitivity"))
   source(file.path("R", paste0(module, ".R")))                  # Read each module once from the app root.
 args <- commandArgs(trailingOnly = TRUE)                       # Require exactly one local filtered archive.
 stopifnot(length(args) == 1L, file.exists(args[[1L]]))         # A missing fixture fails the check.
@@ -68,7 +68,7 @@ stopifnot(identical(d$features$name[match(omit, d$features$feature_id)], symbols
 d$features$is_mt <- startsWith(d$features$name, "MT-")         # Use the human mitochondrial prefix on RNA genes.
 d$labels <- blank_labels(ids)                                  # No antibody calls, curated labels or prior overrides.
 d$source_md5 <- unname(tools::md5sum(archive))                 # Bind the fit to the immutable input.
-qc <- run_pipeline(d, list(top_k = 20L, target_fixed = 10000))  # Default MADs 5/5/5/3, MT floor 8%, fixed log target.
+qc <- run_pipeline(d, list(top_k = 20L, target_fixed = 10000, units="umi",correction="no"))  # Default MADs 5/5/5/3, MT floor 8%, fixed log target.
 keep <- qc$retained                                           # Retain every accepted barcode in all subsequent fits.
 stopifnot(identical(qc$branch, raw[rna, keep, drop = FALSE]))  # No protein counts or altered RNA values reach PCA.
 cat("RNA QC top 20, 5/5/5/3 MADs, MT > 8%, kept", length(keep), "of", length(ids), "\n")
@@ -171,5 +171,27 @@ for (i in seq_along(folds)) {
     }
   }
 }
+
+# Compare directed RNA neighbors with protein gates excluded from every fit.
+# Unknown and ambiguous endpoints stay outside the denominator. No agreement threshold is a pass criterion.
+gate_labels <- gates[[1L]]
+gate_labels[!gate_labels %in% c("CD3","CD19")] <- NA_character_
+sample_spec <- pl_thin_spec(a,g,part,NULL,omit[1],"fixed","active")
+thin <- pl_thin_study(sample_spec, .5, c(17L,18L))
+stopifnot(all(thin$summary$status=="ok"), length(keep)==565,
+          thin$summary$links[1]==length(keep)*15, !identical(thin$summary$matrix_id[2],thin$summary$matrix_id[3]))
+for (i in seq_along(thin$trials)) {
+  graph <- thin$trials[[i]]$graph
+  x <- pl_thin_evidence(graph,gate_labels)
+  direct <- link_table(gates[[1L]][graph$ids],graph)
+  n <- sum(direct[,c("same","opposite")])
+  stopifnot(x$known==sum(!is.na(gate_labels[keep])), x$links==n,
+            isTRUE(all.equal(x$agreement,sum(direct[,"same"])/n)))
+  cat("Protein-gated RNA neighbors",thin$summary$retention[i],"seed",thin$summary$seed[i],
+      "all observed",sum(!is.na(gate_labels)),"retained",x$known,
+      "same-gate links",sum(direct[,"same"]),"of",n,"on",length(keep)*graph$k,"links\n")
+}
+cat("PASS raw and thinned graphs match the independent held-out protein denominator\n")
+
 stopifnot(identical(before, pl_hash(a, g, part, gates)))        # Neither analysis nor phenotype was overwritten.
 cat("PASS paired RNA and held-out protein checks. Single donor, no accuracy or causal claim.\n")

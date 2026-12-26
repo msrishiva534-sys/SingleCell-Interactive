@@ -31,6 +31,32 @@ notice <- function(out, pattern) {
   stopifnot(grepl(pattern, msg, ignore.case = TRUE))
 }
 
+# Count calls only inside this check. A change to a display limit should not fit the gene again.
+check_model_reuse <- function(session, output) {
+  fit <- pl_fit_theta
+  freq <- pl_count_frequencies
+  fits <- tables <- 0L
+  pl_fit_theta <<- function(...) { fits <<- fits + 1L; fit(...) }
+  pl_count_frequencies <<- function(...) { tables <<- tables + 1L; freq(...) }
+  on.exit({ pl_fit_theta <<- fit; pl_count_frequencies <<- freq })
+  # Start with a fresh gene to prove the counters catch a real fit and both predictions.
+  session$setInputs(gene = "B")
+  image_ready(output$md_freq)
+  stopifnot(fits == 1L, tables == 2L)
+  session$setInputs(md_clip = .5)
+  image_ready(output$md_resid)
+  image_ready(output$md_freq)
+  if (fits != 1L || tables != 2L)
+    stop("Clipping repeated ", fits - 1L, " gene fit(s) and ", tables - 2L, " count table(s).")
+  # A new manual theta changes the negative binomial predictions alone.
+  session$setInputs(md_theta = 5)
+  image_ready(output$md_freq)
+  stopifnot(fits == 1L, tables == 3L)
+  session$setInputs(gene = "A", md_clip = NA_real_, md_theta = 100)
+  image_ready(output$md_freq)
+  stopifnot(fits == 2L, tables == 5L)
+}
+
 testServer(exploreServer, args = list(classroom_mex_dir = normalizePath("data/classroom/mex")), {
   session$setInputs(filtered = "filtered", mt_prefix = "MT-", top_k = 3,
     nm_total = 5, nm_genes = 5, nm_topk = 5, nm_mt = 3, mt_pct = 8,
@@ -44,6 +70,10 @@ testServer(exploreServer, args = list(classroom_mex_dir = normalizePath("data/cl
   stopifnot(!is.null(a$fit), identical(run()$retained, colnames(counts)))
   image_ready(output$md_resid)
 
+  check("Clipping reuses the gene fit and changing theta updates only its count model",
+        check_model_reuse(session, output))
+  session$setInputs(gene = "A", md_clip = NA_real_, md_theta = 100)
+
   # Test the same selection with the manual setting and the fitted checkbox.
   for (fitted in c(FALSE, TRUE)) {
     session$setInputs(gene = "Absent", md_fit_theta = fitted)
@@ -52,7 +82,7 @@ testServer(exploreServer, args = list(classroom_mex_dir = normalizePath("data/cl
       # A hidden plot may still be requested while Shiny replaces the page.
       tryCatch(output$md_resid, shiny.silent.error = function(e) NULL)
       body <- output$md_body$html
-      stopifnot(grepl("Absent", body), grepl("0 of 24", visible_text(body)),
+      stopifnot(grepl("9 measured genes",visible_text(body)),grepl("Absent", body), grepl("0 of 24", visible_text(body)),
                 grepl("undefined", body), !grepl("no extra spread|>NA<|md_resid", body))
     })
     check(paste("all-zero gene, fitted =", fitted, "does not invent a fitted theta"), {
@@ -99,6 +129,12 @@ testServer(exploreServer, args = list(classroom_mex_dir = normalizePath("data/cl
   check("empty retained selection cannot produce a ratio or a chart", {
     notice(output$am_est, "highlight")
     notice(output$am_calc, "highlight")
+    notice(output$am_plot, "highlight")
+  })
+  # An intentional clear must never turn a highlighted population into a full-capture estimate.
+  ctx$set_focus(NULL)
+  check("clearing the group cannot silently substitute all cells", {
+    notice(output$am_est, "highlight")
     notice(output$am_plot, "highlight")
   })
   session$setInputs(am_group = "all")
@@ -171,6 +207,37 @@ testServer(learnServer, args = list(base_data = classroom_data("data/classroom")
     stopifnot(sum(gregexpr("width:0%", story, fixed = TRUE)[[1]] > 0) == 2L,
               grepl("stays zero", story), grepl("stays zero", output$norm_table$html))
   })
+})
+
+# Two large groups do not require the actual pair matrix. Their product exceeds a signed 32-bit count.
+check("Large sparse marker groups preserve all wins and exact half credit for ties", {
+  n <- 47000L
+  ids <- paste0("c",seq_len(2L*n))
+  x <- Matrix::sparseMatrix(i=c(rep(1L,n),rep(2L,2L*n)),j=c(seq_len(n),seq_len(2L*n)),
+    x=1,dims=c(3L,2L*n),dimnames=list(c("A_only","Tied","Silent"),ids))
+  m <- pl_markers(x,ids[seq_len(n)])
+  stopifnot(identical(m$gene,c("A_only","Tied")), identical(m$auc,c(1,0.5)),
+    m$U[1]==as.double(n)^2, all(is.finite(m$z)),m$p[2]==1)
+})
+check("An all-silent comparison has no ranked genes and no invalid tie groups", {
+  z <- Matrix::sparseMatrix(i=integer(),j=integer(),x=numeric(),dims=c(1L,4L),
+    dimnames=list("Outside",LETTERS[1:4]))
+  m <- withCallingHandlers(pl_markers(z,c("A","B")),warning=function(w)stop(conditionMessage(w)))
+  stopifnot(nrow(m)==0L,attr(m,"groups")[["untested"]]==1L)
+})
+# Even one last-place arithmetic error can become a unit-variance PCA feature after standardizing.
+check("A constant gene share gives exactly zero residuals across depths, while one extra UMI survives", {
+  d <- c(1:25,100L,100000L)
+  x <- Matrix::Matrix(rbind(same=d,control=d*48-1,other=1),sparse=TRUE)
+  colnames(x) <- paste0("c",seq_along(d))
+  r <- pl_pearson_residuals(x,rownames(x))
+  one <- pl_gene_model(d,49*d)
+  score <- pl_pearson_variance(x)
+  stopifnot(all(one$resid==0),all(r["same",]==0),score[["same"]]==0,
+    pl_moments(t(r))$sd[["same"]]==0)
+  x[1,ncol(x)] <- d[length(d)]+1
+  x[2,ncol(x)] <- x[2,ncol(x)]-1
+  stopifnot(pl_pearson_variance(x)[["same"]]>0,pl_pearson_residuals(x,"same")[1,ncol(x)]>0)
 })
 
 if (length(failures)) stop(length(failures), " graph checks failed")

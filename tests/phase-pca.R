@@ -1,7 +1,7 @@
 # Rscript --vanilla tests/phase-pca.R
 # This exercises the Shiny server and widget payloads, not a browser/WebGL driver.
 library(shiny)
-for (r in c("ui_helpers.R", "phase_math.R", "phase_pca.R")) source(file.path("R", r))
+for (r in c("ui_helpers.R", "phase_math.R", "phase_run.R", "population_plots.R", "phase_pca.R")) source(file.path("R", r))
 set.seed(23)
 counts <- matrix(rpois(32L, 2), 4, 8, dimnames = list(paste0("G", 1:4), paste0("S", 1:8)))
 run <- list(branch = counts, target = 10000, retained = colnames(counts),
@@ -36,7 +36,11 @@ testServer(server, {
   }
   check()
   if (has_plotly) {
-    scene <- function() jsonlite::fromJSON(output$p1_scene, simplifyVector = FALSE)$x$data[[1L]]
+    widget <- function() jsonlite::fromJSON(output$p1_scene, simplifyVector = FALSE)$x
+    # A single string makes Plotly stop before it draws the plot or the select tool.
+    stopifnot(is.list(widget()$config$modeBarButtonsToRemove),
+              "sendDataToCloud" %in% unlist(widget()$config$modeBarButtonsToRemove))
+    scene <- function() widget()$data[[1L]]
     stopifnot(scene()$type == "scatter", identical(unlist(scene()$customdata), colnames(counts)))
   }
   session$setInputs(p1_mode = "3D", p1_k = 3, p1_pick = list(fit = snapshot$id, field = "barcode", id = "S5"))
