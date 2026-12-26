@@ -1,10 +1,25 @@
 # One source and one capture per session. Navigation never changes a fit.
+# The menu can search familiar names. Its stored values always identify a single measured row.
+pl_marker_choices <- function(f) {
+  ids <- f$feature_id
+  label <- ifelse(is.na(f$name) | !nzchar(f$name) | f$name == ids, ids, paste0(f$name, " (", ids, ")"))
+  stats::setNames(ids, label)
+}
+
 pl_options_ui <- function(ns) tagList(
-  tags$details(tags$summary("Feature and PCA settings"),
+  tags$details(id=ns("feature_settings"),tags$summary("Feature and PCA settings"),
     numericInput(ns("nfeat"), "Top positive scores, plus ties", 2000, min=1,step=1),
+    conditionalPanel(sprintf("!output['%s']", ns("marker_lock")),
+      selectizeInput(ns("include_genes"), "Always include these genes in PCA (optional)",
+        choices=NULL, multiple=TRUE, options=list(placeholder="Search by gene name or ID", plugins=list("remove_button"))),
+      p(class="small-muted","Add a marker you care about even if it misses the cutoff. The usual list stays intact. Each varying gene gets one place. Remove a name to let its rank decide again."),
+      p(class="small-muted","Click Run through PCA after editing. Totals stay fixed. A marker you chose can steer the groups, so check what happens without it.")),
+    conditionalPanel(sprintf("output['%s']", ns("marker_lock")),
+      p(class="small-muted","To edit markers, use Normalize → Return to previous run until you reach the original fit.")),
+    uiOutput(ns("marker_status"), role="status"),
     numericInput(ns("npc"), "Maximum components",30,min=1,step=1),
     checkboxInput(ns("standard"),"Divide centered genes by their sample SD",TRUE),
-    p(class="small-muted","2,000 genes and 30 PCs reproduce the local example settings. Both are upper requests. Scaling gives variable genes equal starting variance and can amplify rare detections."),
+    p(class="small-muted","The starting request is 2,000 genes plus ties, and up to 30 PCs. Scaling gives varying genes equal starting variance and can amplify rare detections."),
     p(class="small-muted","Larger fits use a seeded iterative solver where appropriate. Seed 42 makes this setting repeatable. The workspace estimate is capped at ",pl_memory_limit()," MiB per job.")))
 pl_run_ui <- function(ns) tagList(
   div(class="pl-line pl-run",
@@ -45,7 +60,7 @@ pl_evidence_ui <- function(ns) div(class="pl-evidence",
   uiOutput(ns("choice")))
 
 pl_controller <- function(input,output,session,loaded,run,ref,overrides,source_token,ok,calls_ok,
-                          analysis_token,called_current,returning) {
+                          analysis_token,called_current,returning,selections=NULL) {
   ns <- session$ns
   root <- normalizePath(".")
   versions <- pl_versions()
@@ -69,9 +84,19 @@ pl_controller <- function(input,output,session,loaded,run,ref,overrides,source_t
     else if (ev$id %in% r$candidates) pick(barcode=ev$id)
     else showNotification("This source column is outside the current candidates. Check the called list.",type="warning")
   })
-  model <- reactive(list(n=pl_integer(pl_or(input$nfeat,2000),"Requested genes"),
-                         npc=pl_integer(pl_or(input$npc,30),"PC count"),
-                         scale=isTRUE(pl_or(input$standard,TRUE)),seed=42L))
+  # Bridge the checkbox echo when a preset changes the weighting of genes.
+  pending_scale <- reactiveVal(NULL)
+  observeEvent(input$standard, pending_scale(NULL), priority = 95, ignoreInit = TRUE)
+  observeEvent(source_token(), pending_scale(NULL), priority = 95, ignoreInit = TRUE)
+  model <- reactive({
+    m <- list(n=pl_integer(pl_or(input$nfeat,2000),"Requested genes"),
+              npc=pl_integer(pl_or(input$npc,30),"PC count"),
+              scale=isTRUE(pl_or(pending_scale(), pl_or(input$standard,TRUE))),seed=42L)
+    # Preserve the original model shape when the optional list is empty.
+    if (length(input$include_genes))
+      m$include_genes <- pl_include_ids(input$include_genes, loaded()$features$feature_id)
+    m
+  })
   snapshot <- reactive({
     # Withhold the fit key while the browser still holds any child input.
     if (!is.null(returning())) return(list(problem="Restoring parent controls…"))
@@ -94,6 +119,30 @@ pl_controller <- function(input,output,session,loaded,run,ref,overrides,source_t
     a <- committed()
     # A named preview has its own result key but still depends on these exact count and PCA controls.
     if (!is.null(a) && identical(pl_or(a$control_key, a$key), snapshot()$key)) a else NULL
+  })
+  output$marker_lock <- reactive(!is.null(committed()$normalization))
+  outputOptions(output,"marker_lock",suspendWhenHidden=FALSE)
+  # The single-gene shortcut updates the same menu as bulk selection, without launching a fit.
+  set_markers <- function(ids) {
+    pl_select(session,"include_genes",pl_marker_choices(loaded()$features),pl_or(ids,character()))
+  }
+  observeEvent(input$fs_marker_toggle, {
+    a <- req(active())
+    req(is.null(a$normalization), gene() %in% a$features$gene)
+    ids <- a$settings$include_genes
+    set_markers(if (gene() %in% ids) setdiff(ids,gene()) else c(ids,gene()))
+    showNotification("Marker list changed. Click Run through PCA to use it.",type="message")
+  })
+  output$marker_status <- renderUI({
+    ids <- input$include_genes
+    if (!length(ids)) return(NULL)
+    a <- active()
+    if (is.null(a)) return(p(length(ids)," marker requests. Click Run through PCA to apply them."))
+    missed <- setdiff(ids,a$fit$genes)
+    tagList(p(sum(ids %in% a$fit$genes)," of ",length(ids)," requested markers used. ",
+      sum(a$features$marker_added)," added beyond the automatic list."),
+      if (length(missed)) p(class="pl-block","Outside this fit · ",paste(missed,collapse=", "),
+        ". Check Select features for variation or model limits."))
   })
   forget_job <- function() {
     job <- isolate(busy())
@@ -250,8 +299,10 @@ pl_controller <- function(input,output,session,loaded,run,ref,overrides,source_t
     updateNumericInput(session,"mt_pct",value=v$mt_pct_min)
     updateRadioButtons(session,"target_rule",selected=v$target_rule)
     updateNumericInput(session,"target_fixed",value=v$target_fixed)
+    if (length(m$include_genes) || length(input$include_genes)) set_markers(m$include_genes)
     updateNumericInput(session,"nfeat",value=m$n)
     updateNumericInput(session,"npc",value=m$npc)
+    pending_scale(NULL)
     updateCheckboxInput(session,"standard",value=m$scale)
     committed(a)
     if (!is.null(a$fit)) last(a)
@@ -267,6 +318,8 @@ pl_controller <- function(input,output,session,loaded,run,ref,overrides,source_t
   observeEvent(input$replay,{
     if (require_return()) return()                       # Block direct events as well as visible button clicks.
     # Ordinary recipes cannot recreate a corrected matrix or an adopted exclusion.
+    if (!is.null(run()$settings$population))
+      return(showNotification("Return to the full analysis before restoring a whole-matrix recipe.",type="warning"))
     req(input$recipe,snapshot()$key,is.null(run()$settings$artifact))
     tryCatch({
       x <- pl_read_recipe(input$recipe$datapath,run(),snapshot())
@@ -321,7 +374,7 @@ pl_controller <- function(input,output,session,loaded,run,ref,overrides,source_t
   })
   review <- function(keep=NULL) {
     # Keep parent QC decisions fixed while an artifact result is being inspected.
-    r <- run(); b <- req(barcode()); req(b %in% r$candidates, is.null(r$settings$artifact))
+    r <- run(); b <- req(barcode()); req(b %in% r$candidates, is.null(r$settings$artifact), is.null(r$settings$population))
     x <- overrides()
     x <- x[x$barcode!=b,,drop=FALSE]
     if (!is.null(keep)) {
@@ -340,12 +393,16 @@ pl_controller <- function(input,output,session,loaded,run,ref,overrides,source_t
   observeEvent(input$automatic,review())
   pl_layers_server(input,output,session,active,gene,barcode,pick)
   # A child can share its parent’s file and still need fresh two-gene calculations.
-  pl_two_server(input,output,session,active,gene,barcode,pick,analysis_token)
-  pl_pca_server(input,output,session,active,gene,barcode,pick)
+  pl_two_server(input,output,session,active,gene,barcode,pick,analysis_token,selections)
+  pl_pca_server(input,output,session,active,gene,barcode,pick,selections)
   pl_evidence_server(input,output,session,loaded,run,ref,locked,snapshot,active,gene,barcode,pick,pins,ok,calls_ok,stage)
   # A preview already contains a validated fit. Publishing it never reruns the log solver.
   use_fit <- function(a) {
     if (!is.null(busy())) stop("Wait for the PCA job or cancel it before switching.")
+    if (identical(a$normalization$method, "wagner") && isTRUE(model()$scale)) {
+      pending_scale(FALSE)
+      updateCheckboxInput(session, "standard", value = FALSE)
+    }
     if (!identical(a$control_key, snapshot()$key)) stop("The active controls changed. Preview again.")
     committed(a)                                         # Publish values, scores and run identity together.
     last(a)                                              # The recovery button must restore this method too.

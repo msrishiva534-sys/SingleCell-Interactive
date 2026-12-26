@@ -14,8 +14,11 @@ pl_recipe <- function(r,s,a,g,b,verification_hash=NULL) {
     # Retain each explicit switch because a previous SCT fit can change the feature list.
     path <- pl_or(z$path, list(z))
     steps <- lapply(path, function(step) {
-      list(method = step$method, name = step$name, graph_settings = step$graph_settings,
-           target = if (step$method %in% c("target_median", "target_fixed")) pl_or(step$target, a$expr$target))
+      item <- list(method = step$method, name = step$name, graph_settings = step$graph_settings,
+                   target = if (step$method %in% c(pl_depth_methods, "wagner")) pl_or(step$target, a$expr$target))
+      # The replay instructions use the original graph, even when the resulting metric differs.
+      item$adopted_graph_settings <- step$adopted_graph_settings
+      item
     })
     # Named JSON objects preserve individual steps instead of simplifying to a mixed data frame.
     names(steps) <- paste0("step_", seq_along(steps))
@@ -31,14 +34,19 @@ pl_recipe <- function(r,s,a,g,b,verification_hash=NULL) {
     target_rule=settings$target_rule,target_fixed=settings$target_fixed,model=model,
     retained=unname(r$retained),gene=g,barcode=b,trace=pl_measure(r,g,b,a)$work,
     previous_fit=a$id,previous_variance=a$fit$variance)
+  # A legacy reader would silently discard marker choices. Require marker-aware replay instead.
+  if (length(model$include_genes)) recipe$schema <- "pencil-recipe-3"
   recipe$normalization <- normalization                   # NULL preserves the original schema-1 fields exactly.
   recipe
 }
 pl_read_recipe <- function(path,r,s) {
   if (!isTRUE(file.size(path)<32*1024^2)) stop("Choose a recipe.json under 32 MiB.")
   x <- jsonlite::read_json(path,simplifyVector=TRUE)
-  adopted <- identical(x$schema, "pencil-recipe-2")
-  if (!is.list(x) || (!adopted && !identical(x$schema,"pencil-recipe-1")) ||
+  if (!is.list(x) || !is.list(x$model)) stop("Unknown recipe format.")
+  with_markers <- identical(x$schema, "pencil-recipe-3")
+  adopted <- identical(x$schema, "pencil-recipe-2") || (with_markers && !is.null(x$normalization))
+  if ((!with_markers && !adopted && !identical(x$schema,"pencil-recipe-1")) ||
+      with_markers != (length(x$model$include_genes) > 0L) ||
       adopted != !is.null(x$normalization)) stop("Unknown recipe format.")
   if (!identical(x$source,s$source))stop("This recipe belongs to another source. Use exactly the original files.")
   v <- r$settings
@@ -67,6 +75,10 @@ pl_read_recipe <- function(path,r,s) {
     v$overrides <- d
   }
   m <- list(n=pl_integer(x$model$n,"Feature count"),npc=pl_integer(x$model$npc,"PCs"),scale=x$model$scale,seed=42L)
+  if (with_markers) {
+    pl_check_ids(x$model$include_genes, "PCA marker IDs")
+    m$include_genes <- pl_include_ids(x$model$include_genes, rownames(r$raw))
+  }
   match_versions <- identical(x$versions, as.list(s$versions))
   normalization <- NULL                                   # Never automatically run a method from an uploaded file.
   if (adopted) {
@@ -77,7 +89,7 @@ pl_read_recipe <- function(path,r,s) {
     # Only these data-only choices can be shown to the researcher as replay instructions.
     path <- lapply(z$path, function(step) {
       if (!is.list(step) || !one(step$method) || !one(step$name) || !nzchar(trimws(step$name)) ||
-          !step$method %in% c("target_fixed","target_median","pearson","scran","sct"))
+          !step$method %in% pl_preview_methods)
         stop("Invalid normalization method or name.")
       graph <- step$graph_settings
       if (!is.list(graph) || !one(graph$metric) || !graph$metric %in% c("cosine","euclidean"))
@@ -85,10 +97,19 @@ pl_read_recipe <- function(path,r,s) {
       # Keep IDs and file paths out of the replay descriptor. Resolve the run from the user's own source.
       graph <- list(npcs = pl_integer(graph$npcs, "Graph PCs"), k = pl_integer(graph$k, "Graph k"),
                     metric = graph$metric)
-      log_method <- step$method %in% c("target_fixed","target_median")
-      if (log_method && (!num(step$target) || step$target <= 0)) stop("Invalid normalization target.")
-      list(method = step$method, name = step$name, graph_settings = graph,
-           target = if (log_method) step$target)
+      uses_target <- step$method %in% c(pl_depth_methods, "wagner")
+      if (uses_target && (!num(step$target) || step$target <= 0)) stop("Invalid normalization target.")
+      item <- list(method = step$method, name = step$name, graph_settings = graph,
+                   target = if (uses_target) step$target)
+      # Reconstruct the preset rule for older recipes and reject contradictory new records.
+      if (step$method == "wagner") {
+        adopted_graph <- graph
+        adopted_graph$metric <- "euclidean"
+        if (!is.null(step$adopted_graph_settings) && !identical(step$adopted_graph_settings, adopted_graph))
+          stop("The saved preset graph does not match the Euclidean rule.")
+        item$adopted_graph_settings <- adopted_graph
+      }
+      item
     })
     normalization <- path[[length(path)]]                  # Current result is the final step in the lineage.
     normalization$path <- unname(path)                     # Earlier adoptions must be repeated in order.

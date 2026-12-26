@@ -27,7 +27,19 @@ pl_sparse_mib <- function(x) {
   (64 * nnz + 256 * sum(as.double(dim(x)))) / 2^20
 }
 
-pl_expression <- function(run) {
+# Both foreground and worker processes need the same list for fitting and replay.
+pl_log_methods <- c("target_fixed", "target_median")
+pl_depth_methods <- c(pl_log_methods, "freeman_tukey")
+pl_normalization_methods <- c(pl_depth_methods, "pearson", "scran", "sct")
+# The preset is a recipe, not an extra mathematical transform.
+pl_preview_methods <- c(pl_normalization_methods, "wagner")
+
+# Freeman–Tukey for counts, shifted down by one so an unobserved gene stays at zero.
+# Rationalizing sqrt(1+x) - 1 avoids subtracting nearly equal numbers for small x.
+pl_freeman_tukey <- function(x) sqrt(x) + x / (sqrt(x + 1) + 1)
+
+# Apply the chosen transform only after scaling each cell to the same total.
+pl_depth_layer <- function(run, transform) {
   counts <- run$branch
   if (length(dim(counts)) != 2L || !ncol(counts) || !nrow(counts))
     stop("No retained cells or genes. Review QC and the RNA feature layer.")
@@ -57,21 +69,28 @@ pl_expression <- function(run) {
     stop("Normalization needs a positive finite target. Check retained totals.")
   # Same operation order as trace_gene. A zero stays zero, including implicit
   # sparse entries. Copy on modify protects the source and accepted QC branch.
-  logged <- counts
-  logged@x <- log1p(x * rep.int(as.numeric(target / totals), diff(counts@p)))
-  if (any(!is.finite(logged@x))) stop("Normalization overflow. Use a smaller target.")
+  values <- counts
+  # A column has one multiplier per stored count. Implicit zeros remain sparse.
+  values@x <- transform(x * rep.int(as.numeric(target / totals), diff(counts@p)))
+  if (any(!is.finite(values@x))) stop("Normalization overflow. Use a smaller target.")
+  list(counts = counts, totals = totals, target = target, values = values, peak_mib = peak)
+}
+
+# Initial fits, marker summaries and the log lesson always keep the original log scale.
+pl_expression <- function(run) {
+  layer <- pl_depth_layer(run, log1p)
   # Preserve the choice even when the current median happens to equal the fixed target.
   method <- if (identical(run$settings$target_rule, "median")) "target_median" else "target_fixed"
   # The initial PCA and the teaching view share one sparse matrix until another fit is adopted.
-  list(counts = counts, totals = totals, target = target, log = logged, peak_mib = peak,
-       values = logged, method = method)
+  list(counts = layer$counts, totals = layer$totals, target = layer$target, log = layer$values,
+       peak_mib = layer$peak_mib, values = layer$values, method = method)
 }
 
 # Every full-fit calculation must use the numeric input that generated its scores.
 pl_input_values <- function(expr) {
   if (!is.null(expr[["values"]])) return(expr[["values"]])  # Keep signed residuals untouched.
   # The separate two-gene lesson and earlier log snapshots only carry a log matrix.
-  if (is.null(expr$method) || expr$method %in% c("target_fixed", "target_median"))
+  if (is.null(expr$method) || expr$method %in% pl_log_methods)
     return(expr$log)
   stop("The selected PCA input is missing. Run that normalization again.")
 }
@@ -82,6 +101,8 @@ pl_input_label <- function(expr) {
   switch(expr$method,
          target_fixed = "Fixed-target log expression",
          target_median = "Median-depth log expression",
+         freeman_tukey = "Freeman–Tukey square root",
+         wagner = "Wagner-inspired median square root · all varying genes",
          scran = "scran pooled log expression",
          pearson = "Analytic Pearson residuals",
          sct = "SCTransform v2 residuals",
@@ -202,9 +223,36 @@ pl_moments <- function(a) {
   list(center = center, sd = sd)
 }
 
-pl_features <- function(expr, n = 2000L) {
-  result <- pl_feature_scores(expr$counts, expr$totals, n)
+# A marker is a measured feature ID, never the first match for a possibly ambiguous symbol.
+# Canonical order gives identical cache and replay keys for equivalent sets of requests.
+pl_include_ids <- function(requested, measured) {
+  if (!length(requested)) return(NULL)
+  if (!is.character(requested) || !is.null(dim(requested)) || anyNA(requested) ||
+      any(!nzchar(trimws(requested))) || !all(requested %in% measured))
+    stop("A requested PCA marker is missing or invalid. Choose measured gene IDs from this dataset.")
+  unname(measured[measured %in% requested])
+}
+
+# Reapply the marker request after each new count ranking. Never change scores or displace a tie.
+pl_include_ranked <- function(ranking, requested) {
+  ids <- pl_include_ids(requested, ranking$gene)
+  if (!length(ids)) return(ranking)
+  ranking$deviance_selected <- ranking$selected
+  ranking$marker_requested <- ranking$gene %in% ids
+  # Keep the request visible after cell filtering or sampling. A zero share has no fitted Pearson value.
+  ranking$marker_added <- ranking$marker_requested & !ranking$deviance_selected & ranking$share > 0
+  ranking$selected <- ranking$deviance_selected | ranking$marker_added
+  ranking
+}
+
+pl_features <- function(expr, n = 2000L, include_genes = NULL) {
+  result <- pl_include_ranked(pl_feature_scores(expr$counts, expr$totals, n), include_genes)
   result$zero_variance <- unname(pl_moments(Matrix::t(expr$log))$sd == 0)
+  if (length(include_genes)) {
+    # A request can be recorded even when there is no usable variation between retained cells.
+    result$marker_added <- result$marker_added & !result$zero_variance
+    result$selected <- result$deviance_selected | result$marker_added
+  }
   result
 }
 

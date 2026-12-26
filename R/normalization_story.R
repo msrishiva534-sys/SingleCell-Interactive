@@ -90,7 +90,11 @@ pl_cell_story <- function(x, ns) {
 pl_evidence_story <- function(x, ns, active) {
   heading <- h3("Did this work for my analysis?")
   if (is.null(x)) return(tagList(heading,
-    if (!is.null(active$normalization))
+    if (identical(active$normalization$method,"wagner") &&
+        !identical(active$normalization$graph_settings$metric,"euclidean"))
+      p("The preset switched to Euclidean distance. This panel needs the same distance rule on both sides. ",
+        "Use Return to previous run in Normalize. Then freeze that run here and choose Complete workflows to compare the preset with the original distance rule.")
+    else if (!is.null(active$normalization))
       p("The paired result needs the original applied graph settings and a selected gene. ",
         "Restore those settings in Neighbors or return to the previous run in Normalize.")
     else p("Build a graph in Neighbors. For a saved cluster comparison, run Leiden in Clusters. ",
@@ -100,9 +104,11 @@ pl_evidence_story <- function(x, ns, active) {
   ab <- x$links
   # Separate a method-specific feature recipe from a controlled change in transformation.
   shared <- length(intersect(a$fit$genes, z$fit$genes))
-  controlled <- identical(a$fit$genes, z$fit$genes) && z$expr$method != "sct"
+  preset <- identical(z$normalization$method,"wagner")
+  controlled <- identical(a$fit$genes, z$fit$genes) && identical(a$settings$scale,z$settings$scale) &&
+    !preset && z$expr$method != "sct"
   method <- function(v) paste(pl_or(v$normalization$name, v$id), pl_input_label(v$expr),
-    if (v$expr$method %in% c("target_fixed","target_median")) paste("target", v$expr$target))
+    if (v$expr$method %in% pl_depth_methods) paste("target", v$expr$target))
   div(`data-pl-barcode` = x$barcode, `data-pl-gene` = x$gene,
     heading, p(strong(method(a)), " → ", strong(method(z))),
     p(x$source, " · ", a$capture, " · ", x$specimen, " · ", pl_or(a$run$settings$units, "unknown"), " units · ",
@@ -112,6 +118,7 @@ pl_evidence_story <- function(x, ns, active) {
     p("Same capture, QC and count layer. ", x$new$settings$npcs, " PCs · ", x$new$settings$metric,
       " distance · ", x$new$k, " neighbors per cell. ",
       if (controlled) paste("Same", shared, "PCA genes and scaling.")
+      else if (preset) paste("Wagner-inspired workflow.", shared, "genes in both fits. The trial uses all varying genes, centers without dividing by SD and measures Euclidean distances.")
       else paste("Combined recipe.", shared, "genes shared across", length(a$fit$genes), "previous and",
                  length(z$fit$genes), "trial genes. Feature selection can also affect the result.")),
     if (length(c(a$normalization$info$warnings, z$normalization$info$warnings)))

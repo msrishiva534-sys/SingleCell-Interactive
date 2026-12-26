@@ -15,13 +15,6 @@ pl_withhold_refit <- function(a, graph, partition, omit) {
     stop("Choose a completed Leiden partition for this graph and its retained cells.")
   if (!identical(partition$backend, paste("igraph", pl_pkg_version("igraph"), "cluster_leiden")))
     stop("The Leiden backend changed. Refit the reference partition before withholding.")
-  method <- a$expr$method
-  if (!isTRUE(method %in% c("target_fixed", "target_median", "pearson", "scran", "sct")))
-    stop("Choose a supported normalization method before withholding.")
-  prior <- a$normalization$info
-  rule <- pl_or(prior$feature_rule, "deviance")               # The parent may have inherited its mask from SCT.
-  if (!isTRUE(rule %in% c("deviance", "sct_residual_variance")))
-    stop("The parent feature rule is unavailable for strict refitting. Choose a count-deviance or SCT fit.")
   # Budget the original sparse input, reduced sparse work buffers, scores and returned graph together.
   npc <- ncol(a$fit$scores)                                  # Preserve effective fitted PCs even when the graph uses fewer.
   cells <- as.double(length(ids))
@@ -37,15 +30,34 @@ pl_withhold_refit <- function(a, graph, partition, omit) {
     ". Choose another feature. No cells were removed.")
   if (nrow(counts) < npc) stop("Too few remaining genes for the fitted PC rank. Fit fewer PCs before comparing.")
 
+  pl_analysis_refit(a, graph, partition, counts, omit)
+}
+
+# Both withholding and molecule thinning refit the same recipe on a changed count matrix.
+pl_analysis_refit <- function(a, graph, partition, counts, omit = character()) {
+  ids <- colnames(counts)
+  totals <- Matrix::colSums(counts)
+  npc <- ncol(a$fit$scores)
+  method <- a$expr$method
+  if (!isTRUE(method %in% pl_normalization_methods)) stop("Choose a supported normalization method.")
+  prior <- a$normalization$info
+  rule <- pl_or(prior$feature_rule, "deviance")
+  if (!isTRUE(rule %in% c("deviance", "sct_residual_variance", "all_variable")))
+    stop("The parent feature rule is unavailable for strict refitting.")
   n <- a$settings$n                                         # Keep the requested feature budget, including all cutoff ties.
+  # An explicit withholding experiment takes precedence over the original request.
+  requested <- setdiff(a$settings$include_genes, omit)
   seed <- a$fit$seed                                        # Reuse the applied seed rather than a draft UI value.
   theta <- prior$theta
-  if (method == "pearson" && (is.null(theta) || !isTRUE(prior$clip == sqrt(cells))))
+  if (method == "pearson" && (is.null(theta) || !isTRUE(prior$clip == sqrt(length(a$run$retained)))))
     stop("The saved Pearson settings cannot be reproduced. Refit using the standard clipping rule.")
   notes <- warnings <- character()
   # Use the same package calls as Normalize. Keep solver diagnostics available to the researcher.
+  # With a median-depth reference, recompute the target after removing the gene from every total.
+  depth <- if (method == "freeman_tukey" && identical(a$run$settings$target_rule, "median"))
+    stats::median(totals) else a$expr$target
   transform <- function(kind, genes) withCallingHandlers(
-    pl_trial_layer(counts, genes, kind, a$expr$target, n, a$expr$target, theta, seed),
+    pl_trial_layer(counts, genes, kind, depth, n, depth, theta, seed, include_genes=requested),
     warning = function(w) warnings <<- unique(c(warnings, conditionMessage(w))),
     message = function(m) notes <<- unique(c(notes, conditionMessage(m))))
   mask_solver <- NULL
@@ -59,8 +71,14 @@ pl_withhold_refit <- function(a, graph, partition, omit) {
       layer <- NULL                                         # Release the temporary residual layer before transforming.
       layer <- transform(method, genes)
     }
+  } else if (rule == "all_variable") {
+    # Re-select all eligible genes. A zero mean makes a Pearson residual undefined (0 divided by 0).
+    genes <- rownames(counts)
+    if (method == "pearson") genes <- genes[Matrix::rowSums(counts) > 0]
+    layer <- transform(method, genes)
   } else {
     ranking <- pl_feature_scores(counts, totals, n)          # Re-estimate shares and binomial deviance on valid counts.
+    ranking <- pl_include_ranked(ranking, requested)
     layer <- transform(method, ranking$gene[ranking$selected])
   }
   if (!is.null(prior$solver) && !identical(prior$solver, layer$info$solver))
@@ -73,6 +91,12 @@ pl_withhold_refit <- function(a, graph, partition, omit) {
     warnings <- c(warnings, paste("PCA solver changed from", a$fit$solver, "to", fit$solver))
   info <- layer$info[c("solver", "versions", "seed")]         # Avoid copying model matrices or dense residuals into history.
   info$feature_rule <- rule
+  if (length(requested)) {
+    # Reduced capture can erase a rare marker. Report its loss even when the fit succeeded.
+    info$include_genes <- requested
+    absent <- setdiff(requested, fit$genes)
+    if (length(absent)) warnings <- c(warnings,paste(length(absent),"requested marker(s) had no usable variation."))
+  }
   info$mask_solver <- mask_solver
   info$theta <- layer$info$theta
   info$clip <- layer$info$clip
@@ -80,10 +104,10 @@ pl_withhold_refit <- function(a, graph, partition, omit) {
   info$messages <- notes
   info$pca <- list(requested = npc, fitted = ncol(fit$scores), solver = fit$solver,
                    dropped = fit$dropped, seed = fit$seed)
-  target <- if (method %in% c("target_fixed", "target_median")) layer$target
+  target <- if (method %in% pl_depth_methods) layer$target
   layer <- NULL                                             # Free the transformed values before computing neighbors.
 
-  key <- pl_hash("strict-withhold-v1", a$key, omit, fit$scores)
+  key <- pl_hash(if (length(omit)) "strict-withhold-v1" else "thin-v1", a$key, omit, fit$scores)
   s <- graph$settings                                       # Preserve applied PCs, requested k and distance rule.
   rebuilt <- pl_graph(fit$scores, s$npcs, s$k, s$metric, fit_key = key)
   if (!identical(rebuilt$search, graph$search) || rebuilt$k != graph$k || !identical(rebuilt$ids, ids))
@@ -91,5 +115,8 @@ pl_withhold_refit <- function(a, graph, partition, omit) {
   # The fuzzy graph enters Leiden. UMAP coordinates and camera state never enter this calculation.
   groups <- pl_leiden(rebuilt, partition$resolution, partition$seed, partition$n_iterations, partition$beta)
   list(totals = totals, target = target, genes = fit$genes, scores = fit$scores, graph = rebuilt,
+       # A strict comparison needs each gene’s squared loading sum. Keep one number per
+       # fitted gene instead of saving a dense matrix for every resampling experiment.
+       weights = if (length(omit)) rowSums(fit$loadings[,seq_len(s$npcs),drop=FALSE]^2),
        partition = groups, info = info, method = method, omitted = omit)
 }

@@ -44,7 +44,7 @@ pl_export_evidence <- function(out, x, alias, ids) {
   }
   partition <- function(p) if (!is.null(p)) p[c("resolution","seed","objective","n_iterations","beta","backend")]
   fit <- function(a) list(id = a$id, method = a$expr$method, features = length(a$fit$genes),
-    target = if (a$expr$method %in% c("target_fixed","target_median")) a$expr$target,
+    target = if (a$expr$method %in% pl_depth_methods) a$expr$target,
     solver = a$normalization$info$solver, pca = a$fit$solver, seed = a$fit$seed, scaled = a$settings$scale)
   meta <- list(before = fit(x$before), after = fit(x$after), graph = x$new$settings, k = x$new$k,
     shared_features = length(intersect(x$before$fit$genes, x$after$fit$genes)),

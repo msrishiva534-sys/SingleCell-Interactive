@@ -195,6 +195,9 @@ pl_map_figure <- function(coords, colour, input, run, highlight = NULL, rings = 
     # plotly's R widget takes its react path when transition is present.
     # Keep each camera on selection/colour changes, reset on a new coordinate fit.
     transition = list(duration = 0), uirevision = paste(view_key, d, sep = "/"),
+    # The exported numeric map needs its scale. No barcodes or annotations enter this key.
+    meta = if (identical(colour$type,"numeric") && any(is.finite(v))) list(plColour=list(
+      label=colour$label,low=pl_sig(min(v[is.finite(v)])),high=pl_sig(max(v[is.finite(v)])),ramp=PL_RAMP)),
     # Reserve vertical space for the toolbar and the wrapped legend on narrow panels.
     margin = list(l = 40, r = 20, b = 48, t = if (d == 3) 124 else 92), hovermode = "closest")
   # Keep the toolbar visible during pointer travel between plots.

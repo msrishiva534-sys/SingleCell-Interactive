@@ -62,23 +62,26 @@ exploreUI <- function(id) {
       shiny::uiOutput(ns("preview")),
       shiny::conditionalPanel(sprintf("output['%s']", ns("loaded")),
         pl_run_ui(ns),
-        # One shared control panel lives immediately below the navigation for both normalization tabs.
+        pl_population_ui(ns),
+        # Both normalization tabs share one set of method controls after their opening experiments.
         pl_analysis_tabs(ns,
           shiny::tabPanel("Import report", shiny::uiOutput(ns("import_report"))),
           shiny::tabPanel("Quality control",
             shiny::p("Review each capture separately. Flagged barcodes start excluded. You can review each decision below. Inspect the flags before interpreting the retained group."),
+            shiny::actionLink(ns("q_open_screen"),"Choose cells by cell type, mitochondrial, ribosomal, hemoglobin, nuclear, stress or cell-cycle RNA"),
             shiny::h4("Library depth and cell quality"),
+            shiny::p("Drag a box around unusual cells, such as those with few counts and a high mitochondrial share. You can inspect a single dot with a click. Only retained cells enter the highlight."),
             shiny::radioButtons(ns("q_depth_y"), "Compare depth with",
               c("Mitochondrial share (%)" = "mt_pct", "Detected genes" = "genes"), inline = TRUE),
-            shiny::plotOutput(ns("q_depth"), height = 295, click = ns("q_depth_click")),
+            shiny::plotOutput(ns("q_depth"), height = 295, click = ns("q_depth_click"),brush=pl_brush(ns,"q_depth","xy")),
             shiny::uiOutput(ns("q_depth_note")),
-            shiny::p("Each histogram uses the original counts of the candidate barcodes. Click a bar to list its barcodes, then click one to inspect it."),
+            shiny::p("Each bar counts candidates in a range of the original measurements. Click a bar or drag across the x-axis. The purple inset counts highlighted cells that passed quality control. The orange bar contains your current barcode."),
             shiny::fluidRow(
-              shiny::column(6, shiny::plotOutput(ns("q_total"), height = 260, click = ns("q_total_click"))),
-              shiny::column(6, shiny::plotOutput(ns("q_genes"), height = 260, click = ns("q_genes_click")))),
+              shiny::column(6, pl_population_plot(ns, "q_total", 260)),
+              shiny::column(6, pl_population_plot(ns, "q_genes", 260))),
             shiny::fluidRow(
-              shiny::column(6, shiny::plotOutput(ns("q_topk"), height = 260, click = ns("q_topk_click"))),
-              shiny::column(6, shiny::plotOutput(ns("q_mt"), height = 260, click = ns("q_mt_click")))),
+              shiny::column(6, pl_population_plot(ns, "q_topk", 260)),
+              shiny::column(6, pl_population_plot(ns, "q_mt", 260))),
             shiny::uiOutput(ns("q_bin")),
             shiny::uiOutput(ns("q_limits")),
             shiny::h4("Every check for the selected barcode"),
@@ -90,13 +93,13 @@ exploreUI <- function(id) {
             DT::DTOutput(ns("q_table"))),
           shiny::tabPanel("Trace a gene",
             shiny::uiOutput(ns("gene_counts")),
-            shiny::p("Four views of the same retained barcodes. Click a bar to list its barcodes; click a barcode to trace it backward."),
+            shiny::p("These are the same cells on four scales. Click a bar to highlight everyone in it or drag across the x-axis to select an exact range. The purple insets follow those cells across plots. Orange marks the current barcode."),
             shiny::fluidRow(
-              shiny::column(6, shiny::plotOutput(ns("g_raw"), height = 240, click = ns("g_raw_click"))),
-              shiny::column(6, shiny::plotOutput(ns("g_frac"), height = 240, click = ns("g_frac_click")))),
+              shiny::column(6, pl_population_plot(ns, "g_raw", 240)),
+              shiny::column(6, pl_population_plot(ns, "g_frac", 240))),
             shiny::fluidRow(
-              shiny::column(6, shiny::plotOutput(ns("g_scaled"), height = 240, click = ns("g_scaled_click"))),
-              shiny::column(6, shiny::plotOutput(ns("g_logged"), height = 240, click = ns("g_logged_click")))),
+              shiny::column(6, pl_population_plot(ns, "g_scaled", 240)),
+              shiny::column(6, pl_population_plot(ns, "g_logged", 240))),
             shiny::uiOutput(ns("g_bin")),
             shiny::h4("Backtrack the selected point"),
             shiny::uiOutput(ns("g_back")),
@@ -106,16 +109,20 @@ exploreUI <- function(id) {
             p("Select a row to follow its barcode. The ZIP includes every retained row with aliases by default. Enable real barcodes under Compare & export to copy or save the current page with IDs."),
             DT::DTOutput(ns("g_table"))),
           shiny::tabPanel("Artifacts", pl_artifacts_ui(ns)),
-          shiny::tabPanel("Normalize", pl_norm_ui(ns)),
+          shiny::tabPanel("Normalize", pl_norm_cells_ui(ns)),
           shiny::tabPanel("Counts & models", pl_models_ui(ns)),
-          shiny::tabPanel("Select features", pl_features_ui(ns)),
+          shiny::tabPanel("Select features", pl_screen_ui(ns), pl_features_ui(ns)),
           shiny::tabPanel("Two-gene PCA", pl_two_ui(ns)),
           shiny::tabPanel("PCA", pl_pca_ui(ns)),
           shiny::tabPanel("Neighbors", pl_neighbors_ui(ns)),
           shiny::tabPanel("UMAP", pl_umap_ui(ns)),
+          shiny::tabPanel("Integrate batches", pl_harmony_ui(ns)),
           shiny::tabPanel("Clusters", pl_clusters_ui(ns)),
           shiny::tabPanel("Cell typing", pl_annotate_ui(ns)),
+          shiny::tabPanel("Differential expression", pl_research_de_ui(ns)),
           shiny::tabPanel("Compare & export",
+            pl_study_ui(ns),
+            pl_research_sensitivity_ui(ns),
             pl_normalization_evidence_ui(ns),             # Separate the previous normalization from a locked QC reference.
             shiny::uiOutput(ns("cmp")), pl_compare_ui(ns),
             # Releasing identifiers and private notes requires explicit consent for this run.
@@ -555,7 +562,11 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
     })
     # Use one set of points for the image, its status and click matching.
     depth <- shiny::reactive(qc_depth_data(run(), input$q_depth_y))
-    output$q_depth <- shiny::renderPlot(qc_depth_plot(depth(), input$bc, run()$settings$mt_pct_min))
+    output$q_depth <- pl_region_output(input,"q_depth",ctx,
+      shiny::renderPlot(qc_depth_plot(depth(), input$bc, run()$settings$mt_pct_min)),function() {
+        d <- depth()$points
+        pl_region_points(d$barcode,d$total,d$y,paste("QC by RNA total and",if (input$q_depth_y=="genes") "detected genes" else "mitochondrial share"))
+      })
     output$q_depth_note <- shiny::renderUI(qc_depth_note(run(), depth()))
     shiny::observeEvent(input$q_depth_click, {
       # nearPoints measures screen distance on the transformed x axis. An empty click changes nothing.
@@ -568,7 +579,7 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
       lim <- r$limits[r$limits$metric == metric, ]
       v <- stats::setNames(m[[q$column]], m$barcode); v <- v[!is.na(v)]
       if (!length(v)) return(list(bins = NULL, plot = ggplot2::ggplot() + ggplot2::labs(title = paste(q$label, "unavailable")) + ggplot2::theme_void()))
-      bins <- hist_bins(v, auto_breaks(v, 40, c(lim$lower, lim$upper)))
+      bins <- pl_cell_bins(v, auto_breaks(v, 40, c(lim$lower, lim$upper)))
       vl <- limit_lines(lim)
       list(bins = bins, plot = plot_bins(bins, q$label, xlab, highlight = input$bc, vlines = vl, fill = fill,
                                          ylab = "Number of barcodes") +
@@ -581,13 +592,16 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
     for (nm in names(qplots)) local({
       key <- nm; a <- qplots[[nm]]
       qres[[key]] <<- shiny::reactive(qc_plot(a[1], a[2], a[3]))
-      output[[key]] <- shiny::renderPlot(qres[[key]]()$plot)
-      shiny::observeEvent(input[[paste0(key, "_click")]], qclick(list(key = key, x = input[[paste0(key, "_click")]]$x)))
+      output[[key]] <- shiny::renderPlot({
+        plot <- qres[[key]]()
+        pl_hist_highlight(plot$plot,plot$bins,focus()$ids)
+      })
+      pl_hist_events(input,key,function() qres[[key]]()$bins,qclick,ctx,function() a[2])
     })
     output$q_bin <- shiny::renderUI({
       c0 <- qclick(); if (is.null(c0)) return(NULL)
       bins <- qres[[c0$key]]()$bins; b <- bin_at(bins, c0$x); if (is.null(b)) return(NULL)
-      ids <- strsplit(b$members, ",")[[1]]
+      ids <- pl_bin_ids(bins,c0$x)
       lesson_box(sprintf("Bar [%s, %s%s: %s barcodes%s", fmt(b$lower), fmt(b$upper), if (b$upper == max(bins$upper)) "]" else ")", fmt(b$count),
                          if (length(ids) > 50) " (first 50 shown)" else ""),
                  shiny::p(member_links(ns("pick_bc"), utils::head(ids, 50))))
@@ -626,6 +640,8 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
                                                                sprintf("%s (%s)", x$features$name[ord], x$features$feature_id[ord])))
       start <- if (x$pbmc) "IL7R" else if (x$pbmc1k) x$features$feature_id[match("CD3E", x$features$name)] else unname(ch[1])
       pl_select(session, "gene", ch, start)
+      # A newly loaded matrix must never inherit a marker request from another capture.
+      pl_select(session, "include_genes", ch, character())
     })
     # When the run changes, refresh the barcode selector using this run's candidates.
     shiny::observeEvent(run(), {
@@ -679,7 +695,7 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
         # Give small integer counts their own bins and use adaptive breaks for wider ranges.
         br <- if (int && max(x) <= 40) seq(0, max(1, ceiling(max(x)) + 1), by = 1) else auto_breaks(x, 30, 0)
         # Store both the number of cells and the barcodes that contributed to each bin.
-        hist_bins(x, br)
+        pl_cell_bins(x, br)
       }
       # Label the active input as observed or estimated according to its source layer.
       list(g_raw = list(bins = mk("input", TRUE), t = if (identical(r$settings$artifact$layer, "corrected")) "A  Corrected estimates" else "A  Observed counts", x = sprintf("%s UMI counts per barcode", g), f = "#2f6f9f"),
@@ -694,16 +710,21 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
       output[[key]] <- shiny::renderPlot({
         p <- gplots()[[key]]
         zeros <- sum(gtrace()$input == 0)
-        plot_bins(p$bins, p$t, p$x, highlight = input$bc, fill = p$f,
+        chart <- plot_bins(p$bins, p$t, p$x, highlight = input$bc, fill = p$f,
                   ylab = "Number of barcodes") +
           ggplot2::labs(subtitle = sprintf("n = %s retained barcodes, %s with zero (included)", fmt(sum(p$bins$count)), fmt(zeros)))
+        pl_hist_highlight(chart,p$bins,focus()$ids)
       })
-      shiny::observeEvent(input[[paste0(key, "_click")]], gclick(list(key = key, x = input[[paste0(key, "_click")]]$x)))
+      pl_hist_events(input,key,function() gplots()[[key]]$bins,gclick,ctx,
+                     function() gplots()[[key]]$x,trace=TRUE)
     })
+    # Do not let a previous bar lookup acquire the label of a new gene or measurement.
+    observeEvent(run()$id,{ qclick(NULL); gclick(NULL) },priority=45)
+    observeEvent(input$gene,gclick(NULL),priority=45)
     output$g_bin <- shiny::renderUI({
       c0 <- gclick(); if (is.null(c0)) return(NULL)
       bins <- gplots()[[c0$key]]$bins; b <- bin_at(bins, c0$x); if (is.null(b)) return(NULL)
-      ids <- strsplit(b$members, ",")[[1]]
+      ids <- pl_bin_ids(bins,c0$x)
       t <- gtrace(); tt <- t[t$barcode %in% utils::head(ids, 12), ]
       lesson_box(sprintf("Bar [%s, %s%s: %s barcodes", fmt(b$lower), fmt(b$upper), if (b$upper == max(bins$upper)) "]" else ")", fmt(b$count)),
         shiny::p(member_links(ns("pick_bc"), utils::head(ids, 50)), if (length(ids) > 50) "..." else ""),
@@ -748,22 +769,47 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
     # Pass the source identity and QC state to the controller that manages PCA and references.
     phase <- pl_controller(input,output,session,loaded,run,ref,overrides,source_token,ok,calls_ok,
       # Provide the analysis identity, captured calls and restoration state for consistency checks.
-                           analysis_token,called_current,returning)
+                           analysis_token,called_current,returning,
+      # Resolve the shared selection only when a live plot needs it.
+      selections=list(run=run,focus=function() focus(),set_focus=function(...) ctx$set_focus(...)))
 
     # ---- Tabs after PCA share one context. A new source clears every result. ----
     registry <- pl_job_registry(session)
     focus <- reactiveVal(list(ids = NULL, label = NULL, from = NULL))
-    observeEvent(source_token(), { registry$forget(); focus(list(ids = NULL, label = NULL, from = NULL)) },
+    slots <- reactiveVal(list())
+    observeEvent(source_token(), { registry$forget(); slots(list()); focus(list(ids = NULL, label = NULL, from = NULL)) },
                  ignoreInit = TRUE, priority = 70)
     # Share the current export permission with downstream tables and their download handlers.
     ctx <- list(private = private, registry = registry, active = phase$active, source_token = source_token, run = run, loaded = loaded,
       gene = reactive(input$gene), barcode = reactive(input$bc), pick = phase$pick, focus = focus,
-      set_focus = function(ids, label = NULL, from = NULL) focus(list(ids = ids, label = label, from = from)))
+      groups = slots,
+      set_focus = function(ids, label = NULL, from = NULL, genes = character()) {
+        # Treat an invalidated group as empty. Never widen it to the whole capture.
+        if (!length(ids) || anyNA(ids) || anyDuplicated(ids) || !all(ids %in% run()$retained))
+          focus(list(ids = NULL, label = NULL, from = NULL))
+        else focus(pl_cell_group(run(),as.character(ids),label,from,genes))
+      })
     ctx$labels <- reactive(NULL)
     # Copy the module context so the graph can use a more specific reset trigger.
     graph_ctx <- ctx
     # Invalidate graph state on adoption and return, even when the same files remain loaded.
     graph_ctx$source_token <- analysis_token
+    # These read-only annotations follow the selected cells by barcode, even after subsetting.
+    graph_ctx$labels <- function() ctx$labels()
+    graph_ctx$extra_colours <- reactive({
+      fields <- intersect(c("batch","donor","sample","condition","cell_type"),names(ctx$study_meta()))
+      ch <- setNames(paste0("extra:",fields,recycle0=TRUE),paste("Study ·",fields,recycle0=TRUE))
+      if (!is.null(ctx$harmony())) ch <- c(ch,"Groups after Harmony"="extra:harmony")
+      ch
+    })
+    graph_ctx$extra_value <- function(choice,ids) {
+      field <- sub("^extra:","",choice)
+      if (field=="harmony") return(list(type="category",values=req(ctx$harmony())$part$membership[ids],label="Harmony group"))
+      m <- ctx$study_meta()
+      validate(need(field %in% c("batch","donor","sample","condition","cell_type") && field %in% names(m),
+                    "This label is no longer available. Choose a different colour."))
+      list(type="category",values=setNames(m[[field]][match(ids,m$barcode)],ids),label=field)
+    }
     # Install the graph observers with this analysis-specific trigger.
     graph <- pl_graph_server(input, output, session, graph_ctx)
     ctx$graph <- graph
@@ -776,6 +822,14 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
       updateCheckboxInput(session, "export_ids", value = FALSE)
     }
     ctx$normalization <- pl_normalization_session(input, session, ctx, phase, annot, set_rule, revoke)
+    pl_norm_cells_server(input, output, session, ctx, gene_label)
+    # Only a user-supplied, ID-checked sheet can provide new metadata for a capture.
+    ctx$study_input <- data
+    ctx$study_meta <- pl_research_de_server(input, output, session, ctx)
+    ctx$harmony <- pl_harmony_server(input,output,session,ctx)
+    pl_research_guide_server(input, output, session, ctx)
+    studies <- pl_study_server(input, output, session, ctx)
+    pl_research_sensitivity_server(input, output, session, ctx)
     models <- pl_models_server(input, output, session, ctx)
     # Use the same cleanup when leaving either the parent or its child.
     leave_run <- function() {
@@ -787,6 +841,7 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
       epoch(epoch() + 1L)
       # Old click positions can refer to different bars after counts or membership change.
       qclick(NULL); gclick(NULL)
+      slots(list())
       # Clear the highlighted group because its members may be absent in the next run.
       focus(list(ids = NULL, label = NULL, from = NULL))
     }
@@ -794,20 +849,22 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
     ctx$child <- reactive(branch()$child)
     # Prepare a named child and a way to return to its exact parent.
     ctx$adopt <- function(child) {
-      # Protect the single saved parent from being overwritten by a second adoption.
-      if (!is.null(branch())) stop("Return to the parent before adopting another result.")
+      # Allow one subset and one artifact step in either order, each with its own return path.
+      subset <- identical(child$kind,"Selected cells")
+      if (!subset && !is.null(run()$settings$artifact)) stop("Return to the parent before adopting another result.")
       # Require the previous return to finish before starting a new child.
       if (!is.null(returning())) stop("Wait for the parent settings to return.")
       # Read the current run once so the proposed child and checkpoint share one parent.
       r <- run()
       # Validate the proposed matrix or exclusions and compute the new totals before switching.
-      next_run <- pl_artifact_run(r, child, labels())
+      next_run <- if (subset) pl_subset_run(r,child$group) else pl_artifact_run(r, child, labels())
       # Save the parent counts, upload identity, model controls and locked reference.
       saved <- list(run = r, token = source_token(), phase = phase$checkpoint(),
       # Keep human annotation history and both selected IDs with their original run.
                     annotation = annot$checkpoint(), gene = input$gene, barcode = input$bc,
       # Remember the highlighted set for restoration.
-                    focus = focus(), normalization = ctx$normalization$suspend())
+                    focus = focus(), groups = slots(), branch = branch(),
+                    normalization = ctx$normalization$suspend(include_plain=subset || !is.null(r$settings$population)))
       # No mutations until the new layer and checkpoint have both validated.
       # Retire the previous jobs and revoke private export consent.
       leave_run()
@@ -819,10 +876,12 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
       overrides(next_run$settings$overrides)
       # Record whether the child excludes cells or uses corrected estimates.
       child$layer <- next_run$settings$artifact$layer
+      if (subset && !isTRUE(input$bc %in% next_run$retained)) first_barcode <<- next_run$retained[1]
       # Expose the saved parent and new run together without duplicating the worker result.
       branch(list(parent = saved, child = child[c("name","kind","created","layer")], run = next_run))
       # Tell the researcher to fit PCA again on this new input.
-      showNotification("Child adopted. Run through PCA to fit the child.", type = "message")
+      showNotification(if (subset) "Subset ready. Run through PCA to fit only these cells."
+        else "Child adopted. Run through PCA to fit the child.", type = "message")
     }
     # Handle the user request to return to the saved parent.
     ctx$return_parent <- function() {
@@ -848,8 +907,8 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
       if (!isTRUE(saved$gene %in% f$feature_id)) saved$gene <- f$feature_id[1]
       # Make the complete parent available to run() while browser controls catch up.
       returning(saved)
-      # Leave child mode so parent controls become visible again.
-      branch(NULL)
+      # A subset can have a parent with an earlier correction, exclusion or subset.
+      branch(saved$branch)
       # Keep the Phase 1 refit requirement for ordinary parents. A named fit has an exact saved snapshot.
       if (is.null(saved$normalization)) phase$return_to(saved$run, saved$phase)
       else ctx$normalization$reinstate(saved$normalization)
@@ -857,6 +916,7 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
       annot$reset_review(saved$annotation)
       # Restore the group highlighted before adoption.
       focus(saved$focus)
+      slots(saved$groups)
       # Pass the intended parent barcode to the run observer that updates the selector.
       first_barcode <<- saved$barcode
       # Use stable feature IDs as values and readable gene names as display labels.
@@ -891,6 +951,8 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
       }
     # Evaluate after the priority-50 QC settings observer has processed the same updates.
     }, priority = 40)
+    pl_population_server(input,output,session,ctx)
+    pl_screen_server(input,output,session,ctx)
     # Install the artifact controls once both transition handlers are available.
     artifacts <- pl_artifacts_server(input, output, session, ctx)
     # Compare completed runs only. The same reactive supplies the privacy-aware download.

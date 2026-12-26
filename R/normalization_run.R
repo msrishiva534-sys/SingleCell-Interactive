@@ -1,43 +1,57 @@
 # Turn a completed preview into an immutable fit. This function does not read browser
 # inputs or call a solver. It can fail without changing the previous analysis.
-pl_normalization_methods <- c("target_fixed", "target_median", "pearson", "scran", "sct")
-
 pl_adopt_preview <- function(parent, graph, trial, title) {
   # Refuse an unlabelled result. Use plain text when displaying the user-supplied name.
   title <- trimws(title)
   if (length(title) != 1L || is.na(title) || !nzchar(title)) stop("Give the analysis a name.")
   method <- trial$change
-  if (!isTRUE(method %in% pl_normalization_methods)) stop("Choose a normalization method to use for analysis.")
+  preset <- identical(method, "wagner")
+  if (!isTRUE(method %in% pl_preview_methods)) stop("Choose a normalization method to use for analysis.")
   ids <- parent$run$retained                             # Cell identities and order never change during normalization.
   fit <- trial$fit                                       # Keep the precise basis, signs, means and divisors.
   g <- trial$trial_graph                                 # Keep both directed weights and their fuzzy union.
   if (is.null(fit) || is.null(trial$values) || is.null(g) || isTRUE(trial$detached))
     stop("Preview this method against the current graph before using it.")
   # Check both axes and the graph that the researcher actually saw, including its distance rule.
+  # Only the named preset is allowed to change scaling when adopting a normalization.
+  if (!preset && !identical(trial$scale, parent$settings$scale))
+    stop("The preview used different PCA scaling. Preview again with the current settings.")
+  expected <- graph$settings
+  if (preset) {
+    expected$metric <- "euclidean"
+    if (isTRUE(trial$scale) || !isTRUE(trial$target == stats::median(parent$expr$totals)) ||
+        !identical(trial$genes, setdiff(rownames(parent$expr$counts), fit$dropped)))
+      stop("The all-gene preset no longer matches this analysis.")
+  }
   if (!identical(graph$fit_key, parent$key) || !identical(graph$idx, trial$base_idx) ||
-      !identical(g$settings, graph$settings) || !identical(g$ids, ids) || !identical(g$idx, trial$new_idx) ||
+      !identical(g$settings, expected) || !identical(g$ids, ids) || !identical(g$idx, trial$new_idx) ||
       !identical(rownames(fit$scores), ids) || !identical(colnames(trial$values), ids) ||
       !identical(fit$genes, trial$genes) || !all(fit$genes %in% rownames(trial$values)))
     stop("The preview and active fit no longer agree. Preview again.")
-  # The log target remains the teaching and marker scale for signed and pooled methods.
+  # A log switch or the median square-root preset also updates the teaching log layer.
   r <- parent$run
   expr <- parent$expr
-  log_method <- method %in% c("target_fixed", "target_median")
-  if (log_method) {
-    r$settings$target_rule <- if (method == "target_median") "median" else "fixed"
+  log_method <- method %in% pl_log_methods
+  # A transform-only comparison must still use the reference depth it was fitted with.
+  if (method == "freeman_tukey" && !isTRUE(trial$target == expr$target))
+    stop("The reference depth has changed. Preview Freeman–Tukey again.")
+  if (log_method || preset) {
+    r$settings$target_rule <- if (method == "target_median" || preset) "median" else "fixed"
     r$target <- trial$target                             # This target was calculated on the retained layer.
     r$id <- run_hash(r$settings)                         # Match the existing QC run's identity rule.
-    expr$log <- trial$values                             # The full log matrix includes non-PCA marker genes.
+    expr$log <- if (preset) pl_expression(r)$log else trial$values                             # The full log matrix includes non-PCA marker genes.
     expr$target <- r$target
   }
-  expr$method <- method                                  # Distinguish the PCA input from the teaching log layer.
+  expr$method <- if (preset) "freeman_tukey" else method                                  # Distinguish the PCA input from the teaching log layer.
   expr$values <- trial$values                            # Never log residuals or overwrite the imported matrix.
   prior <- parent$normalization                          # Capture the original controls for a chain of switches.
   info <- trial$info
-  if (method != "sct")
+  if (!method %in% c("sct", "wagner"))
     info$feature_rule <- pl_or(prior$info$feature_rule, "deviance")          # A frozen SCT mask remains an SCT-derived mask.
-  step <- list(method = method, name = title, target = if (log_method) r$target,
-               graph_settings = g$settings)
+  step <- list(method = method, name = title, target = if (method %in% pl_depth_methods || preset) r$target,
+               graph_settings = graph$settings)
+  # Replay needs the starting graph. Save the actual preset graph separately for reporting.
+  if (preset) step$adopted_graph_settings <- g$settings
   # Preserve the chronological recipe without retaining previous matrices inside each fit.
   meta <- c(step, list(layer = trial$layer, info = info, versions = trial$versions,
     parent_key = parent$key, parent_settings = pl_or(prior$parent_settings, parent$settings),
@@ -46,7 +60,9 @@ pl_adopt_preview <- function(parent, graph, trial, title) {
     path = c(prior$path, list(step)), withheld = character()))
   # Compute a separate control identity for the existing log sidebar and QC machinery.
   source <- list(hash = parent$source, capture = parent$capture)
-  a <- pl_snapshot(r, source, parent$settings, parent$versions)
+  controls <- parent$settings
+  if (preset) controls$scale <- FALSE
+  a <- pl_snapshot(r, source, controls, parent$versions)
   a$control_key <- a$key                                  # Edits to counts, QC, scaling or model controls hide this fit.
   a$expression <- pl_hash(a$mask, method, expr$target, trial$versions, trial$values)
   a$feature <- pl_hash(a$mask, info$feature_rule, fit$genes)
@@ -59,7 +75,13 @@ pl_adopt_preview <- function(parent, graph, trial, title) {
   a$features <- parent$features                           # Count deviance remains a separate, diagnostic statistic.
   if (is.null(a$features$deviance_selected)) a$features$deviance_selected <- a$features$selected
   a$features$selected <- a$features$gene %in% fit$genes    # Summaries must describe the actual fitted feature set.
-  if (log_method) a$features$zero_variance <- unname(pl_moments(Matrix::t(expr$log))$sd == 0)
+  if (length(controls$include_genes)) {
+    # Frozen transforms inherit the previous reasons. Presets and SCT rerank the features.
+    if (preset) a$features$marker_added <- FALSE
+    if (method == "sct")
+      a$features$marker_added <- a$features$selected & a$features$gene %in% info$marker_added
+  }
+  if (log_method || preset) a$features$zero_variance <- unname(pl_moments(Matrix::t(expr$log))$sd == 0)
   a
 }
 
@@ -103,7 +125,9 @@ pl_normalization_session <- function(input, session, ctx, phase, annot, set_rule
     waiting(NULL)
     graph$restore(saved$graph)                          # Reuse the saved maps and partitions, including old seeds.
     review_for(saved)
-    ctx$set_focus(saved$focus$ids, saved$focus$label, saved$focus$from)
+    if (length(saved$focus$genes))
+      ctx$set_focus(saved$focus$ids, saved$focus$label, saved$focus$from, saved$focus$genes)
+    else ctx$set_focus(saved$focus$ids, saved$focus$label, saved$focus$from)
     phase$pick(gene = saved$gene, barcode = saved$barcode)
   }, priority = -5)
 
@@ -149,8 +173,10 @@ pl_normalization_session <- function(input, session, ctx, phase, annot, set_rule
     revoke()
   }
   # Suspend the entire normalization history on artifact adoption. Phase 1 still owns the artifact parent.
-  suspend <- function() {
-    if (!length(history()) && is.null(ctx$active()$normalization)) return(NULL)
+  suspend <- function(include_plain=FALSE) {
+    # An ordinary map may be the source of a selection. Preserve its exact saved coordinates.
+    if (!length(history()) && is.null(ctx$active()$normalization) &&
+        (!include_plain || is.null(ctx$active()$fit))) return(NULL)
     current <- checkpoint()
     if (is.null(current)) stop("Recover the current normalization before adopting an artifact result.")
     list(current = current, stack = history())

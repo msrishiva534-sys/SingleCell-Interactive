@@ -96,7 +96,7 @@ pl_export_next <- function(dir, run, phase, ids = FALSE) {
           !identical(g$fit_key, active$key) || !identical(g$ids, study$ids) ||
           !identical(study$recipe$graph, g$settings))
         stop("The withholding study no longer matches this fit, cohort or graph. Refresh the study before export.")
-      pl_export_withhold(out, study, alias)                    # Use the same candidate-order aliases as the ZIP.
+      pl_export_withhold(out, study, alias, ids)                    # Use the same candidate-order aliases as the ZIP.
     }
   }
   meta$files <- list.files(out)
@@ -107,7 +107,13 @@ pl_export_next <- function(dir, run, phase, ids = FALSE) {
 }
 
 # Save the sensitivity calculation with a fixed set of columns. Never serialize the job, warnings or user notes.
-pl_export_withhold <- function(out, x, alias) {
+pl_export_withhold <- function(out, x, alias, private = FALSE) {
+  if (!private && length(x$recipe$markers_before)) {
+    # The public summary needs counts of requests. Only the private replay keeps the requested names.
+    x$recipe$n_markers_before <- length(x$recipe$markers_before)
+    x$recipe$n_markers_after <- length(x$recipe$markers_after)
+    x$recipe$markers_before <- x$recipe$markers_after <- NULL
+  }
   ids <- x$ids                                                 # Both fits must use exactly these cells, in order.
   pl_check_ids(ids, "withholding barcodes")                    # Reject duplicates before joining any observations.
   if (!identical(x$counts$barcode, ids) || !identical(rownames(x$coordinates), ids) ||

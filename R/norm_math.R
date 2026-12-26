@@ -4,11 +4,34 @@
 
 # ---- One gene -----------------------------------------------------------------
 
+# The common share is total gene counts divided by total cell counts.
+# Multiplying a rounded fraction such as 1/49 by 49 can give 0.9999999999999999.
+# Restore exact agreement only for matching proportions. Never threshold a real count difference.
+pl_shared_mean <- function(y, depth, share) {
+  if (is.null(dim(y))) {
+    mu <- depth * share
+    same <- y / depth == share
+    mu[same] <- y[same]
+    return(mu)
+  }
+  mu <- outer(share, depth)
+  # Inspect only near matches. This avoids a second dense gene-by-cell matrix of proportions.
+  near <- which(y != mu & abs(y - mu) <= .Machine$double.eps * mu)
+  if (length(near)) {
+    # R stores columns consecutively. Match each candidate to its gene and cell.
+    row <- (near - 1L) %% nrow(y) + 1L
+    col <- (near - 1L) %/% nrow(y) + 1L
+    same <- near[y[near] / depth[col] == share[row]]
+    mu[same] <- y[same]
+  }
+  mu
+}
+
 # Expected count under one common share: mu_i = n_i * p, p = sum(y) / sum(n).
 pl_gene_model <- function(y, n, theta = 100, clip = sqrt(length(y))) {
   if (length(y) != length(n) || any(n <= 0)) stop("Counts and positive totals must align.")
   p <- sum(y) / sum(n)
-  mu <- n * p
+  mu <- pl_shared_mean(y, n, p)
   if (!is.finite(theta) || theta <= 0) theta <- Inf
   var_nb <- mu + if (is.finite(theta)) mu^2 / theta else 0
   r_pois <- ifelse(mu > 0, (y - mu) / sqrt(mu), NA_real_)
@@ -25,7 +48,7 @@ pl_gene_model <- function(y, n, theta = 100, clip = sqrt(length(y))) {
 # The last bin collects the upper tail so the expected totals equal the cell count.
 pl_count_frequencies <- function(y, n, theta = Inf, max_x = NULL) {
   p <- sum(y) / sum(n)
-  mu <- n * p
+  mu <- pl_shared_mean(y, n, p)
   # Cap the upper tail before integer conversion so a large count cannot overflow the bin index.
   if (is.null(max_x)) max_x <- as.integer(max(3, min(60, stats::quantile(y, 0.995) + 2)))
   xs <- 0:max_x
@@ -42,7 +65,7 @@ pl_count_frequencies <- function(y, n, theta = Inf, max_x = NULL) {
 # Returns Inf when the data show no extra spread (variance at or below Poisson).
 pl_fit_theta <- function(y, n) {
   p <- sum(y) / sum(n)
-  mu <- n * p
+  mu <- pl_shared_mean(y, n, p)
   if (!sum(y)) return(list(theta = NA_real_, note = "All counts are zero. No dispersion can be estimated."))
   ll <- function(lt) sum(stats::dnbinom(y, size = exp(lt), mu = mu, log = TRUE))
   lp <- sum(stats::dpois(y, mu, log = TRUE))
@@ -97,8 +120,8 @@ pl_pearson_variance <- function(counts, theta = 100, clip = NULL, block = 512L) 
     rows <- start:min(nrow(counts), start + block - 1L)
     rows <- rows[p[rows] > 0]                           # An absent gene is excluded from scoring, with rank sentinel 0.
     if (!length(rows)) next                             # Skip empty blocks rather than dividing by zero.
-    mu <- outer(p[rows], n)
     y <- as.matrix(counts[rows, , drop = FALSE])
+    mu <- pl_shared_mean(y, n, p[rows])
     r <- (y - mu) / sqrt(mu + mu^2 / theta)
     if (any(!is.finite(r))) stop("Undefined Pearson residuals while ranking genes.")
     r <- pmin(pmax(r, -clip), clip)
@@ -117,8 +140,8 @@ pl_pearson_residuals <- function(counts, genes, theta = 100, clip = NULL) {
   pl_residual_budget(counts, length(genes), 6)
   p <- Matrix::rowSums(counts[genes, , drop = FALSE]) / N
   if (any(p == 0)) stop("Zero-total genes have undefined residuals. Exclude absent features explicitly.")
-  mu <- outer(p, n)
   y <- as.matrix(counts[genes, , drop = FALSE])
+  mu <- pl_shared_mean(y, n, p)
   r <- (y - mu) / sqrt(mu + mu^2 / theta)
   if (any(!is.finite(r))) stop("Undefined Pearson residual. Check totals and dispersion.")
   r <- pmin(pmax(r, -clip), clip)
@@ -160,8 +183,9 @@ pl_scran_factors <- function(counts, min_size = 100L, seed = 42L) {
 
 # Transform the retained counts or change the feature rule, without fitting a graph.
 # Keep expression as genes x cells and choose PCA features only AFTER computing depths.
-pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, theta, seed) {
+pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, theta, seed, frozen_sct = FALSE, include_genes = NULL) {
   genes <- base_genes                                  # Freeze IDs and their order unless changing the feature rule.
+  requested <- pl_include_ids(include_genes, rownames(counts))
   # Keep the method, seed and feature rule together so a saved fit can be checked independently.
   info <- list(change = change, value = value, seed = seed, feature_rule = "frozen",
                solver = "log1p", versions = c(Matrix = pl_pkg_version("Matrix")))
@@ -173,6 +197,18 @@ pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, t
   } else if (change == "target_fixed") {
     target <- as.numeric(value)                        # The same target is also a repeatability control.
     info$detail <- paste("Fixed target =", format(target, big.mark = ","))
+  } else if (change %in% c("freeman_tukey", "wagner")) {
+    if (change == "wagner") {
+      target <- stats::median(Matrix::colSums(counts))
+      genes <- rownames(counts)  # pl_fit_layer records constant rows and checks the full memory budget.
+      info$feature_rule <- "all_variable"
+    }
+    # Start with the same counts and target as the log reference, never the logged values.
+    values <- pl_depth_layer(list(branch = counts, target = target), pl_freeman_tukey)$values
+    layer <- "Freeman–Tukey · sqrt(x) + sqrt(x + 1) - 1, x = count / total × target"
+    info$target <- target                               # Preserve the denominator scale for audit and replay.
+    info$solver <- "pl_freeman_tukey"
+    info$detail <- paste("Target", format(target, big.mark = ","), "· zero counts stay zero.")
   } else if (change == "scran") {
     sf <- pl_scran_factors(counts, seed = seed)         # Never substitute a library factor when pooling fails.
     values <- counts                                   # Preserve the sparse pattern and the original count matrix.
@@ -203,7 +239,22 @@ pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, t
     vst <- pl_with_seed(seed, sctransform::vst(counts, vst.flavor = "v2", min_cells = 5L,
                                                verbosity = 0, n_genes = min(2000L, nrow(counts))))
     rv <- stats::setNames(vst$gene_attr$residual_variance, rownames(vst$gene_attr))
-    genes <- head(names(sort(rv, decreasing = TRUE)), n_genes) # This recipe changes the feature rule too.
+    # The model sees the full library. In a controlled comparison copy only the requested scores to PCA.
+    if (frozen_sct) {
+      missing <- setdiff(base_genes,rownames(vst$y))
+      if (length(missing)) stop(length(missing), " frozen genes lack modeled residuals. SCTransform requires five or more detections. Use Complete workflows to let the gene list change.")
+    } else {
+      # A manual choice can extend the fitted list only when the model returned real residuals.
+      unavailable <- setdiff(requested, rownames(vst$y))
+      if (length(unavailable)) stop("SCTransform has no fitted residuals for requested marker(s) ",
+        paste(head(unavailable, 5L), collapse=", "),
+        ". It needs at least five detections. Remove those requests or try a log method.")
+      genes <- head(names(sort(rv, decreasing = TRUE)), n_genes)
+      if (length(requested)) {
+        info$marker_added <- setdiff(requested, genes)
+        genes <- c(genes, info$marker_added)
+      }
+    }
     if (!all(genes %in% rownames(vst$y))) stop("SCT did not return residuals for every selected feature.")
     values <- vst$y[genes, colnames(counts), drop = FALSE]     # Realign the package output by both immutable axes.
     info$solver <- vst$arguments$method                  # The actual solver depends on the installed backend.
@@ -212,13 +263,14 @@ pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, t
     info$set_min_var <- vst$arguments$set_min_var
     # Preserve the fitted coefficients needed to reconstruct each chosen gene's expectation.
     info$model_pars_fit <- vst$model_pars_fit[genes, , drop = FALSE]
-    info$feature_rule <- "sct_residual_variance"        # The recipe chooses genes as well as values.
+    info$feature_rule <- if (frozen_sct) "frozen" else "sct_residual_variance"
     info$eligible_genes <- rownames(vst$y)             # Distinguish a detection filter from PCA selection.
     info$residual_variance <- rv                       # The actual package ranking precedes PCA scaling.
     info$arguments <- vst$arguments                    # Includes the resolved v2 model, detection filter and sample sizes.
     info$versions <- c(sctransform = pl_pkg_version("sctransform"), glmGamPoi = pl_pkg_version("glmGamPoi"))
     layer <- sprintf("sctransform::vst v2 residuals (%s)", info$solver)
-    info$detail <- "This recipe also selects genes by fitted residual variance."
+    info$detail <- if (frozen_sct) "PCA keeps every original gene in order." else
+      "This recipe also selects genes by fitted residual variance."
   } else if (change == "modelgenevar") {
     for (p in c("scran", "scuttle", "SingleCellExperiment")) {  # Check every dependency before fitting the trend.
       if (!requireNamespace(p, quietly = TRUE)) stop("This HVG method needs ", p, ".")
@@ -232,12 +284,16 @@ pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, t
     info$detail <- "Features chosen by scran::modelGeneVar. PCA keeps the active log target."
   } else if (change == "n_genes") {
     dev <- pl_feature_scores(counts, Matrix::colSums(counts), value) # Rank valid counts, never transformed values.
+    dev <- pl_include_ranked(dev, requested)
     genes <- dev$gene[dev$selected]                     # Ties can yield more than the requested feature count.
     info$feature_rule <- "deviance"                     # Return the actual ordered list separately from the rule.
     info$detail <- sprintf("Top %d positive count-deviance scores plus ties.", value)
   } else if (change != "center_only") {
     stop("Unknown comparison. Select a supported trial.")
   }
+  # Selection previews keep user requests as an addition to the ordinary ranked set.
+  if (length(requested) && change %in% c("modelgenevar","pearson_genes"))
+    genes <- union(genes, requested)
   # Reuse production arithmetic, including validation of targets, sparse counts and zero depths.
   if (is.null(values)) {
     info$target <- target                               # Record the actual fixed or recomputed median depth.
@@ -251,7 +307,8 @@ pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, t
 pl_representation <- function(counts, baseline_scores, change, value = NULL, n_genes = 2000L,
                               npcs = ncol(baseline_scores), k = 15L, target = 10000, scale = TRUE,
                               theta = 100, seed = 42L, markers = character(), features = NULL,
-                              baseline_graph = NULL, baseline_genes = NULL, keep_fit = FALSE) {
+                              baseline_graph = NULL, baseline_genes = NULL, keep_fit = FALSE,
+                              include_genes = NULL) {
   ids <- colnames(counts)                               # Matrix columns define the meaning of neighbor indices.
   pl_check_ids(ids, "barcodes")
   pl_check_ids(rownames(counts), "feature IDs")
@@ -265,7 +322,7 @@ pl_representation <- function(counts, baseline_scores, change, value = NULL, n_g
   if (detached) {
     baseline_graph <- pl_graph(baseline_scores, min(npcs, ncol(baseline_scores)), k)
     if (is.null(baseline_genes)) {                      # Only legacy scripts lack the fitted feature list.
-      dev <- pl_feature_scores(counts, totals, n_genes)
+      dev <- pl_include_ranked(pl_feature_scores(counts, totals, n_genes), include_genes)
       baseline_genes <- dev$gene[dev$selected]
     }
   }
@@ -276,15 +333,15 @@ pl_representation <- function(counts, baseline_scores, change, value = NULL, n_g
   if (!identical(ids, ref$ids) || used > ncol(baseline_scores) ||
       !identical(dim(ref$idx), c(length(ids), ref$k)) || ref$k != min(ref$requested, length(ids) - 1L))
     stop("The applied graph does not match the ordered cells or available PCA scores.")
-  mode <- switch(change, sct = "recipe", n_genes = , pearson_genes = , modelgenevar = "features",
+  mode <- switch(change, wagner = , sct = "recipe", n_genes = , pearson_genes = , modelgenevar = "features",
                  npcs = "components", center_only = "scaling", "normalization")
   fit_pcs <- ncol(baseline_scores)                      # Freeze the effective PCA dimension for every refit.
-  trial_scale <- if (change == "center_only") FALSE else scale
+  trial_scale <- if (change %in% c("center_only", "wagner")) FALSE else scale
   # A retained preview may cross a process boundary while the current analysis remains live.
   retain <- isTRUE(keep_fit) && mode %in% c("normalization", "recipe")
   if (retain) {
     cells <- as.double(length(ids))                     # Use double arithmetic for large shape products.
-    rows <- if (change == "sct") min(n_genes, nrow(counts)) else length(baseline_genes)
+    rows <- switch(change, wagner = nrow(counts), sct = min(as.double(n_genes) + length(include_genes), nrow(counts)), length(baseline_genes))
     # Sparse counts and log copies are already budgeted by pl_sparse_mib. Residuals need dense copies.
     dense <- if (change %in% c("pearson", "sct")) 24 * cells * rows else 0
     # Include a graph, score and loading buffers in addition to the numerical layer.
@@ -297,7 +354,7 @@ pl_representation <- function(counts, baseline_scores, change, value = NULL, n_g
   # Both the trial and the scran control must use exactly the reference search and weighting rules.
   graph_for <- function(scores, pcs = used) {
     if (ncol(scores) < pcs) stop("Trial rank is below the graph PC count. Build a graph with fewer PCs.")
-    g <- pl_graph(scores, pcs, ref$requested, ref$metric)
+    g <- pl_graph(scores, pcs, ref$requested, if (change == "wagner") "euclidean" else ref$metric)
     if (!identical(ref$search, g$search) || ref$k != g$k) stop("Graph search settings differ. Rebuild the graph.")
     g
   }
@@ -320,7 +377,8 @@ pl_representation <- function(counts, baseline_scores, change, value = NULL, n_g
     info <- list(change = change, value = value, detail = "Only the number of PCs used for neighbors changed.")
   } else {
     input <- withCallingHandlers(
-      pl_trial_layer(counts, baseline_genes, change, value, n_genes, target, theta, seed),
+      pl_trial_layer(counts, baseline_genes, change, value, n_genes, target, theta, seed,
+                     include_genes = include_genes),
       warning = function(w) { warnings <<- unique(c(warnings, conditionMessage(w))) },
       message = function(m) { messages <<- unique(c(messages, conditionMessage(m))) })
     fit <- refit(input$values, input$genes)             # Run the same centering, SD, rank and solver checks as Explore.

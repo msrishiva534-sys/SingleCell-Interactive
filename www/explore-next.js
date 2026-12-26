@@ -6,6 +6,19 @@
     if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(input, value, {priority: "event"});
   }
 
+  // Both QC and feature selection lead to this one reversible screen.
+  function attachScreen() {
+    if (!window.Shiny) return;
+    Shiny.addCustomMessageHandler("pl-open-screen", function (id) {
+      var box = document.getElementById(id);
+      if (!box) return;
+      box.open = true;
+      window.requestAnimationFrame(function () { box.scrollIntoView({block:"start"}); });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", attachScreen);
+  else attachScreen();
+
   // Tables: first column holds the ID. Click, Enter or Space selects.
   window.plIdTable = function (table, config) {
     var body = table.table().body();
@@ -131,12 +144,15 @@
     // Keep box and lasso selections separate from single-point clicks.
     el.plSelect = function (ev) {
       if (!ev || !ev.points) return;
-      var ids = [];
+      var ids = [], seen = new Set();
       // Collect each barcode once, ignoring overlays with no barcode data.
       ev.points.forEach(function (pt) {
         if (pt.data.customdata) {
           var id = pt.data.customdata[pt.pointNumber];
-          if (typeof id === "string" && ids.indexOf(id) < 0) ids.push(id);
+          if (typeof id === "string" && !seen.has(id)) {
+            seen.add(id);
+            ids.push(id);
+          }
         }
       });
       if (ids.length) send(data.input + "_pick", {ids: ids, run: data.run});

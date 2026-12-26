@@ -170,6 +170,17 @@ pl_withhold_server <- function(input, output, session, ctx) {
     in_new <- x$trial[x$ids] == candidate()
     ifelse(x$counts$member, ifelse(in_new, "Kept", "Lost"), ifelse(in_new, "Gained", "Outside"))
   })
+  observeEvent(input$wh_mark,{
+    x <- req(result())
+    side <- req(input$wh_side)
+    req(side %in% c("Lost","Gained","Kept"))
+    ids <- x$ids[membership()==side]
+    if (!length(ids)) {
+      ctx$set_focus(NULL)
+      return(showNotification("No cells in that category. Try another group.",type="message"))
+    }
+    ctx$set_focus(ids,paste(side,"after withholding · matched group",candidate()),"withholding")
+  })
   output$wh_match <- renderUI({
     x <- req(result())
     m <- x$matches[x$matches$after == candidate(), ]

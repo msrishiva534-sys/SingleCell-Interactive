@@ -27,7 +27,10 @@ pl_snapshot <- function(r,source,settings,versions) {
   if (!is.null(r$settings$artifact)) mask <- pl_hash(mask,r$settings$artifact$fingerprint)
   qc <- pl_hash(mask,r$settings[setdiff(names(r$settings),c("target_rule","target_fixed"))],r$candidates)
   expression <- pl_hash(mask,r$target,"log1p-v1")
+  # Empty requests leave the previous default identifiers unchanged. Never reuse a different marker set.
+  settings$include_genes <- pl_include_ids(settings$include_genes, rownames(r$branch))
   feature <- pl_hash(mask,settings$n,"deviance-v1")
+  if (length(settings$include_genes)) feature <- pl_hash(feature, settings$include_genes)
   key <- pl_hash(qc,expression,feature,r$settings$target_rule,r$settings$target_fixed,settings,"phase-1.0")
   list(key=key,id=paste0("fit-",substr(key,1L,10L)),mask=mask,qc=qc,expression=expression,
        feature=feature,source=source$hash,capture=capture,cells=cells,settings=settings,versions=versions,run=r)
@@ -53,9 +56,14 @@ pl_compute <- function(payload,step=function(x) NULL) {
   # The numerical target can coincide while the rule for choosing it has changed.
   x$method <- if (identical(r$settings$target_rule, "median")) "target_median" else "target_fixed"
   step("Ranking genes from retained counts")
-  f <- if (is.null(payload$features)) pl_features(x,s$n) else payload$features
-  if (!is.null(payload$features) && is.null(payload$expr))
+  f <- if (is.null(payload$features)) pl_features(x,s$n,s$include_genes) else payload$features
+  if (!is.null(payload$features) && is.null(payload$expr)) {
     f$zero_variance <- unname(pl_moments(Matrix::t(x$log))$sd == 0)
+    if (length(s$include_genes)) {
+      f$marker_added <- f$marker_requested & !f$deviance_selected & !f$zero_variance
+      f$selected <- f$deviance_selected | f$marker_added
+    }
+  }
   stopifnot(identical(f$gene,rownames(x$log)),identical(colnames(x$log),r$retained))
   step("Fitting principal components")
   fit_error <- NULL
@@ -122,8 +130,10 @@ pl_normalization_hash <- function(a) {
   z <- a$normalization                                   # Read only committed choices.
   if (is.null(z) || is.null(a$expr$values)) stop("A committed normalization fit is required.")
   # Include ordered IDs, source and exact values. Do not hash editable labels or warning text.
-  pl_hash("normalization-input-v1", a$source, a$expr$counts, z$method, a$expr$values,
-          a$fit$genes, a$settings, z$graph_settings, z$info$theta, z$info$clip, z$info$solver)
+  key <- pl_hash("normalization-input-v1", a$source, a$expr$counts, z$method, a$expr$values,
+                 a$fit$genes, a$settings, z$graph_settings, z$info$theta, z$info$clip, z$info$solver)
+  # Fixed and median targets may coincide now but differ after withholding. Keep legacy keys intact.
+  if (z$method == "freeman_tukey") pl_hash(key, a$run$settings$target_rule, a$expr$target) else key
 }
 
 # Export an allowlist. Worker diagnostics and named intermediate arrays may contain real barcodes.
@@ -151,17 +161,21 @@ pl_normalization_export <- function(dir, a, r, ids, alias, g, b) {
             verification_hash = pl_normalization_hash(a), trace = trace,
             layer = z$layer, solver = info$solver, genes = unname(genes), feature_rule = info$feature_rule,
             withheld = pl_or(z$withheld, character()),    # Distinguish an explicit holdout from feature selection.
-            graph_settings = z$graph_settings, versions = as.list(z$versions),
+            # A preset may change the distance rule. Report the graph at adoption, before later edits.
+            graph_settings = pl_or(z$adopted_graph_settings, z$graph_settings), versions = as.list(z$versions),
             seed = a$fit$seed, center = TRUE, scale = a$settings$scale,
             warning_count = length(info$warnings), warnings = if (ids) info$warnings,
             message_count = length(info$messages), messages = if (ids) info$messages)
   # Public metadata may describe a sequence of methods, but must not include user-supplied names.
   m$path <- lapply(z$path, function(step) {
-    list(method = step$method, target = step$target, graph_settings = step$graph_settings,
-         name = if (ids) step$name)
+    item <- list(method = step$method, target = step$target, graph_settings = step$graph_settings,
+                 name = if (ids) step$name)
+    item$adopted_graph_settings <- step$adopted_graph_settings
+    item
   })
   # Method-specific quantities have different units. Never apply a log target to residuals.
-  if (z$method %in% c("target_fixed", "target_median")) m$target <- a$expr$target
+  if (z$method %in% c(pl_depth_methods, "wagner")) m$target <- a$expr$target
+  if (z$method %in% c("freeman_tukey", "wagner")) m$target_rule <- a$run$settings$target_rule
   if (z$method == "pearson") {
     m$theta <- info$theta                                 # Variance is mu + mu^2/theta.
     m$clip <- info$clip                                   # Bound on the signed PCA values.
@@ -223,13 +237,25 @@ pl_export <- function(dir,r,a,base,s,decision,stage,ids,g,b,pins) {
       else paste("Artifact review", r$settings$artifact$method, r$settings$artifact$layer)))
   # Record the method, settings and fingerprint even when no PCA has been fitted.
   meta$artifact <- r$settings$artifact
+  if (!is.null(r$settings$population)) {
+    # Publish the selected roster only. Connecting it to original columns requires private consent.
+    meta$population <- r$settings$population
+    rows <- data.frame(barcode=alias(r$candidates),retained=r$candidates %in% r$retained)
+    if (ids) rows$matrix_column <- match(r$candidates,colnames(r$raw))
+    utils::write.csv(rows,file.path(dir,"subset.csv"),row.names=FALSE)
+  }
   if (!is.null(a)) {
     stopifnot(identical(s$key,a$key))
     meta$fit <- a$id
     meta$expression <- a$expression
     meta$feature <- a$feature
     meta$failure <- a$fit_error
-    utils::write.csv(a$features,file.path(dir,"features.csv"),row.names=FALSE)
+    rows <- a$features
+    if (length(a$settings$include_genes)) {
+      rows$used_in_pca <- rows$gene %in% a$fit$genes
+      meta$marker_note <- "Requested markers supplement the automatic selection. Check marker_requested, marker_added and used_in_pca in features.csv. A requested marker cannot independently validate the resulting groups."
+    }
+    utils::write.csv(rows,file.path(dir,"features.csv"),row.names=FALSE)
     if (!is.null(a$fit)) {
       fit <- a$fit
       # Export verification evidence beside the matching scores and loadings.
@@ -254,8 +280,9 @@ pl_export <- function(dir,r,a,base,s,decision,stage,ids,g,b,pins) {
       x
     })
   }
-  # A child also needs its artifact result, which is outside the scope of a standalone recipe.
-  if(ids && is.null(r$settings$artifact)) jsonlite::write_json(
+  # A full-capture recipe cannot safely replay an extra selection or artifact result.
+  standalone <- is.null(r$settings$artifact) && is.null(r$settings$population)
+  if(ids && standalone) jsonlite::write_json(
        pl_recipe(r,s,a,g,b, meta$normalization$verification_hash),file.path(dir,"recipe.json"),
        auto_unbox=TRUE,digits=NA,pretty=TRUE,na="null",null="null")
   jsonlite::write_json(meta,file.path(dir,"analysis.json"),auto_unbox=TRUE,digits=NA,pretty=TRUE,null="null")
@@ -263,10 +290,13 @@ pl_export <- function(dir,r,a,base,s,decision,stage,ids,g,b,pins) {
     "The report contains derived data. Treat even aliased expression and PC scores as sensitive.",
     "This ZIP excludes the source matrix. Reanalysis requires the original capture and matching calls.",
     if (!is.null(r$settings$artifact)) "Child run. Replay requires the parent and artifact result. No standalone recipe included.",
+    if (!is.null(r$settings$population)) paste("Subset. QC thresholds were inherited from the original analysis.",
+      "Use subset.csv with the original capture and the same count layer. No standalone recipe included.",
+      if (ids) "Columns refer to the imported matrix." else "Aliases alone cannot identify the original cells."),
     "The trace includes all retained cells before table search or pagination.",
     if (adopted) "analysis.json identifies the PCA input and ordered fitted genes. The count trace is a separate log calculation."
     else "Feature rows follow matrix order. Ties at the requested rank are included.",
-    if (adopted && ids && is.null(r$settings$artifact))
+    if (adopted && ids && standalone)
       "The private recipe restores baseline settings. Repeat each listed preview and adoption to verify the fitted input.",
     "PCA scores follow retained-column order. Loadings contain the fitted feature IDs.",
     "Compare source fingerprints and software versions before rerunning. See analysis.json."),

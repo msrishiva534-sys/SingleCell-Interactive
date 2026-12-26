@@ -28,7 +28,8 @@ ui <- navbarPage(
     tags$link(rel = "stylesheet", href = "explore-next.css"),
     tags$script(src = "phase.js", defer = NA),
     tags$script(src = "pca.js", defer = NA),
-    tags$script(src = "explore-next.js", defer = NA)
+    tags$script(src = "explore-next.js", defer = NA),
+    tags$script(src = "figure-export.js", defer = NA)
   ),
   tabPanel("Learn: the pencil classroom", value = "learn", learnUI("learn", classroom)),
   tabPanel("Explore my data", value = "explore", exploreUI("explore")),
@@ -45,12 +46,14 @@ ui <- navbarPage(
       h3("Methods, and where the classroom simplifies"),
       tags$ul(
         tags$li("QC follows the sc-best-practices handbook: unscaled MADs on ln(1+total), ln(1+genes) and the top-k share (5 MADs); MT log odds above 3 MADs AND raw MT share above 8%. The classroom uses top 5 instead of 20."),
-        tags$li("Normalization is count / cell total x target, then natural log1p (Seurat LogNormalize; scale.factor 10,000 by default). The classroom uses 60 so the arithmetic stays visible."),
+        tags$li("Explore starts with count / cell total × 10,000, then log1p. In Normalize you can also try the Freeman–Tukey square root at the same target. The classroom keeps its log example at 60."),
         tags$li("Background (SoupX) and doublets (scDblFinder) are illustrated by hand in the classroom. In Explore, the optional Artifacts tab runs SoupX, DecontX and scDblFinder on real counts. Nothing changes until you adopt a preview as a named child run."),
         tags$li("Explore continues from a confirmed count layer through normalization, feature selection and PCA, then a neighbor graph, 2D and 3D UMAP, Leiden clusters and cell typing."),
         tags$li("Cell typing runs SingleR (celldex references or your own plain-text reference) and CellTypist (verified models) on the same frozen cells, next to your own marker review. Agreement between methods is not accuracy."),
-        tags$li("Counts & models compares log targets, scran pooling, analytic Pearson residuals, SCTransform and scran HVGs by what happens to each cell's actual neighbors."),
-        tags$li("Integration, trajectories, differential expression and perturbation modeling are outside this release.")),
+        tags$li("Normalize and Counts & models compare log targets, Freeman–Tukey, scran pooling, analytic Pearson residuals, SCTransform and scran HVGs by what happens to each cell's actual neighbors."),
+        tags$li("Compare & export keeps a frozen result and compares the actual gene lists, neighbors and cell groups across your choices."),
+        tags$li("Differential expression separates exploratory marker rankings from comparisons of original counts across independent samples. Choose edgeR or DESeq2 to compare conditions. Both start from the original counts summed within each donor and condition for the selected cell type."),
+        tags$li("Integration, trajectories and perturbation modeling remain outside this release.")),
       p(class = "small-muted", "Data stay local. Uploaded files are copied to a temporary folder and deleted when the session ends.")
     )))
 )

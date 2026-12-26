@@ -39,8 +39,9 @@ pl_artifacts_server <- function(input, output, session, ctx) {
   }
   # Expose the current parent as the input to every artifact review.
   base <- reactive({
-    # Block nested adoption, including a second correction of an already corrected layer.
-    validate(need(is.null(child()), "Return to the parent to run another artifact review."))
+    # A selection alone changes membership. It does not apply a correction.
+    validate(need(is.null(child()) || (identical(child()$kind,"Selected cells") &&
+      is.null(ctx$run()$settings$artifact)), "Return to the parent to run another artifact review."))
     # Wait for Explore to supply a run with usable input.
     r <- req(ctx$run())
     # This panel's ten-cell minimum is a software guard, not a statistical guarantee.
@@ -62,6 +63,13 @@ pl_artifacts_server <- function(input, output, session, ctx) {
     c <- child()
     # Hide the return control while the parent itself is active.
     if (is.null(c)) return(NULL)
+    if (identical(c$kind,"Selected cells")) {
+      group <- ctx$run()$settings$population
+      return(div(class="pl-note",strong("Subset · ",group$size," of ",group$available," retained cells. "),
+        c$name,". ",if (identical(c$layer,"corrected")) "Analysis uses corrected estimates. " else "Analysis uses the original counts. ",
+        "The original quality decisions stay fixed. Returning discards changes made here. ",
+        actionLink(ns("ar_restore"),"Return to previous analysis")))
+    }
     # Identify the run by the user's name, method and creation time.
     div(class = "pl-note", strong("Child run · "), c$name, " · ", c$kind, " · ", c$created, ". ",
       # Choose the explanation from the saved layer type, even if counts barely changed.
@@ -91,9 +99,10 @@ pl_artifacts_server <- function(input, output, session, ctx) {
         div(class = "pl-line pl-settings",
           selectInput(ns("am_source"), "Background profile", c(if (has_bg) c("Matched empty droplets" = "empty"), "Called cells only (proxy)" = "proxy"), width = "230px"),
           textInput(ns("am_markers"), "Markers this group should NOT express", "HBB, HBA1, HBA2", width = "260px"),
-          selectInput(ns("am_group"), "Group", c("Highlighted cells" = "focus", "All retained cells" = "all"), width = "190px"),
+          selectInput(ns("am_group"), "Group", c("Highlighted cells" = "focus", "All retained cells" = "all"), selected = "all", width = "190px"),
           sliderInput(ns("am_rho"), "Contamination fraction to preview", 0, 0.3, 0.05, 0.005, width = "260px")),
         uiOutput(ns("am_est")),
+        uiOutput(ns("am_plot_guide")),
         plotOutput(ns("am_plot"), height = 240),
         pl_math(ns("am_math"), "Show the math · where the estimate comes from and why it can stay ambiguous", uiOutput(ns("am_calc")))),
       div(class = "pl-card",
@@ -108,10 +117,10 @@ pl_artifacts_server <- function(input, output, session, ctx) {
   })
   group_cells <- reactive({
     r <- base()
-    if (!identical(input$am_group, "focus") || !length(ctx$focus()$ids)) return(r$retained)
+    if (!identical(input$am_group, "focus")) return(r$retained)
     # A QC edit may remove the entire highlighted group. Never estimate a fraction from 0 / 0.
     ids <- intersect(ctx$focus()$ids, r$retained)
-    validate(need(length(ids) > 0, "No highlighted cells remain after QC. Highlight cells again or choose All retained cells."))
+    validate(need(length(ids) > 0, "No highlighted cells remain. Highlight cells again or choose All retained cells."))
     ids
   })
   soup <- reactive({
@@ -127,23 +136,40 @@ pl_artifacts_server <- function(input, output, session, ctx) {
   })
   output$am_est <- renderUI({
     e <- est(); s <- soup()
+    # A positive marker count divided by itself tells us nothing about contamination.
+    same_cells <- s$droplets == 0 && setequal(group_cells(), colnames(base()$branch))
+    circular <- same_cells && e$observed > 0 && e$total > 0 && e$soup_share > 0
     tagList(
       p(strong(fmt(length(group_cells()))), " cells · ", fmt(e$observed), " counts of ", paste(names(sym())[match(e$markers, sym())], collapse = ", "),
         " among ", fmt(e$total), " · background share of those markers ",
         pl_value(e$soup_share, "Fraction of background counts from these markers", ns("am_math"), digits = 4), " · implied contamination ",
         if (is.na(e$rho)) strong("undefined") else pl_value(e$rho, "Observed marker counts / (background share × group total), assuming the group expresses none", ns("am_math"), "estimated", 4),
         "."),
-      if (nzchar(pl_or(e$note, ""))) p(class = "pl-block", e$note),
-      if (s$droplets == 0) p(class = "pl-block small-muted", "Proxy profile from called cells. This is not observed background and will overstate contamination for highly expressed cell-type genes."))
+      if (!circular && nzchar(pl_or(e$note, ""))) p(class = "pl-block", e$note),
+      if (circular) p(class = "pl-block",
+        "The same cells supply the background and the comparison. ",
+        sprintf("Their marker share (%s / %s) times %s gives back %s.", fmt(e$observed), fmt(e$total), fmt(e$total), fmt(e$observed)),
+        sprintf(" So %s / %s = 1 because we reused the same counts. This cannot establish 100%% contamination.", fmt(e$observed), fmt(e$observed)))
+      else if (s$droplets == 0) p(class = "pl-block small-muted", "The proxy uses RNA from all retained cells as a substitute for leaked RNA. It can include real cell signals. The estimate assumes your group makes none of the markers.")
+      else p(class = "small-muted", "Empty droplets from this capture give a sample of RNA outside cells. The estimate assumes this group makes none of the markers."))
   })
   preview_counts <- reactive(pl_ambient_preview(base()$branch, soup(), as.numeric(input$am_rho)))
+  # Keep the legend tied to the same measured genes and eight-row limit as the chart.
+  examples <- c(LYZ = "myeloid cells", CD3E = "T cells", MS4A1 = "B cells", NKG7 = "cytotoxic T and NK cells", PPBP = "platelets")
+  plot_genes <- reactive(utils::head(intersect(c(pl_parse_genes(input$am_markers), names(examples)), names(sym())), 8))
+  output$am_plot_guide <- renderUI({
+    extra <- setdiff(plot_genes(), pl_parse_genes(input$am_markers))
+    tagList(
+      p(class = "small-muted", "Each bar shows one gene’s total counts in this group. Compare light blue (observed) with dark blue (preview). The slider changes only the assumed fraction of background RNA."),
+      if (length(extra)) p(class = "small-muted", "Only the markers you enter are used for the estimate. Check whether the preview also removes blood-cell signals such as ",
+        paste(sprintf("%s (%s)", extra, examples[extra]), collapse = ", "), "."))
+  })
   output$am_plot <- renderPlot({
     r <- base(); cells <- group_cells(); s <- sym()
-    show <- intersect(c(pl_parse_genes(input$am_markers), "LYZ", "CD3E", "MS4A1", "NKG7", "PPBP"), names(s))
+    show <- plot_genes()
     # A missing marker has no row to plot. A measured, all-zero row is still valid.
     validate(need(length(show) > 0, "No matching markers. Enter a gene name as it appears in this dataset."))
     after <- preview_counts()
-    show <- utils::head(show, 8)
     bef <- vapply(show, function(g) sum(r$branch[s[[g]], cells]), numeric(1))
     aft <- vapply(show, function(g) sum(after[s[[g]], cells]), numeric(1))
     graphics::par(mar = c(4, 7, 2, 1), las = 1, cex = .85)

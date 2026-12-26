@@ -44,7 +44,9 @@ pl_withhold_args <- function(a, graph, partition, gene, group, example, design =
   slim$expr <- a$expr[c("counts", "method", "target")]
   if (is.null(design)) slim$expr$log <- a$expr$log[gene, ids, drop = FALSE]          # Marker ranks use nonnegative log expression.
   slim$run <- list(retained = ids, raw = a$run$raw[gene, ids, drop = FALSE],
-                   settings = list(artifact = list(layer = a$run$settings$artifact$layer)))
+                   # A median target changes when a withheld gene changes the library totals.
+                   settings = list(target_rule = a$run$settings$target_rule,
+                                   artifact = list(layer = a$run$settings$artifact$layer)))
   list(a = slim, graph = graph, partition = partition, gene = gene, group = group, example = example, design = design)
 }
 
@@ -62,7 +64,7 @@ pl_withhold_study <- function(a, graph, partition, gene, group, example, design 
   # Ordinary trials start from the active analysis, including any accepted correction.
   original <- list(graph = graph, partition = partition, scores = a$fit$scores, genes = a$fit$genes,
                    info = list(warnings = a$normalization$info$warnings),  # Preserve any warning at step zero locally.
-                   totals = Matrix::colSums(x), target = if (method %in% c("target_fixed", "target_median")) a$expr$target)
+                   totals = Matrix::colSums(x), target = if (method %in% pl_depth_methods) a$expr$target)
   initial <- character()
   ward <- NULL
   if (example) {
@@ -130,6 +132,11 @@ pl_withhold_study <- function(a, graph, partition, gene, group, example, design 
     leiden = partition[c("resolution", "seed", "objective", "n_iterations", "beta", "backend")],
     repeat_seed = first$repeat_seed, wins = wins, pairs = pairs, warning_count = length(info$warnings),
     model = info[intersect(names(info), c("solver", "versions", "seed", "feature_rule", "mask_solver", "theta", "clip", "pca"))])
+  if (length(a$settings$include_genes)) {
+    # Preserve even requested IDs that passed the cutoff on their own. Their rank can change on refit.
+    recipe$markers_before <- setdiff(a$settings$include_genes, initial)
+    recipe$markers_after <- setdiff(recipe$markers_before, gene)
+  }
   joint <- NULL
   if (panel) {
     # Save reproducible settings, keeping external label text out of the recipe.

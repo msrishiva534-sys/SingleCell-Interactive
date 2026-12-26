@@ -27,6 +27,12 @@
 .pl-layer .pl-math { scroll-margin-top:110px }
 .pl-layer .pl-rows { overflow:auto; margin:8px 0 14px; font-size:.92em; min-width:0 }
 .pl-layer .pl-rows td { white-space:nowrap }
+/* Keep method names and numbers legible when the results use horizontal scrolling. */
+.pl-layer .dataTables_wrapper, .pl-study table.dataTable { overflow-wrap:normal; word-break:normal }
+.pl-study table.dataTable th, .pl-study table.dataTable td { white-space:nowrap }
+.pl-study .dataTables_wrapper { margin:8px 0 12px }
+.pl-study .dataTables_scrollBody { border-bottom:1px solid #cedeeb }
+.pl-study .dataTables_wrapper input { max-width:160px }
 .pl-layer .pl-rows tr[tabindex] { cursor:pointer }
 .pl-layer .pl-rows tr.pl-chosen td { background:#fff1cb!important; color:#2f3c47 }
 .pl-layer .pl-rows tr[tabindex]:hover td { background:#e3f3ef!important; color:#2f3c47 }
@@ -40,3 +46,27 @@
 .pl-layer .pl-rule { margin:8px 0 0; font-size:.93em; color:#465a68 }
 .pl-layer .pl-sub { font-weight:650; color:var(--navy); margin:14px 0 5px; font-size:1.07em }
 .pl-layer .pl-plot { cursor:crosshair }
+
+/* The two bars share a zero and a scale. The labels also work without color. */
+.pl-explore .pl-cells > summary { display:flex; align-items:center; gap:6px; justify-content:space-between; flex-wrap:wrap;
+  color:var(--ink); font-size:1.24em; padding:0 }
+.pl-cells .np-hide, .pl-cells .np-show { font-size:.78em; color:#145e74; text-decoration:underline }
+.pl-cells[open] .np-show, .pl-cells:not([open]) .np-hide { display:none }
+.pl-cells .small-muted { font-size:.91em }
+.pl-cells .np-hint { margin:5px 0 }
+.pl-cells[open] > summary { margin-bottom:6px }
+.pl-cells .np-examples { margin-bottom:10px }
+.pl-cells .np-axis { margin:10px 0 3px }
+.pl-cells .np-row { display:grid; grid-template-columns:minmax(9em,1fr) minmax(0,3fr) minmax(9em,auto);
+  align-items:center; gap:12px; padding:4px 0 }
+.pl-cells .np-row .small-muted { display:block }
+.pl-cells .np-row .pl-track { height:12px; background:#e5eef3 }
+.pl-cells .np-row .pl-track div { background:#08726a; border:0 }
+.pl-cells .np-value { text-align:right }
+.pl-cells .np-value strong { display:block; color:#075d56; font-size:1.14em }
+.pl-cells .np-finding { margin:8px 0 4px }
+.pl-cells .pl-line .form-group { max-width:100% }
+@media (max-width: 1000px) {
+  .pl-cells .np-row { grid-template-columns:1fr 1fr; gap:0 6px }
+  .pl-cells .np-row .pl-track { grid-area:2/1/3/3 }
+}

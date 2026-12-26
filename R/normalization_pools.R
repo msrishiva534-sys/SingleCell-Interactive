@@ -104,10 +104,10 @@ pl_pool_ui <- function(ns) {
   shiny::conditionalPanel(sprintf("output['%s']", ns("pool_ready")),
     shiny::div(class = "pl-layer",
       shiny::h4("How do the two size factors compare?"),
-      shiny::p("Each point is one retained cell. The diagonal marks equal factors. Above it, the larger scran divisor reduces a positive count more. Both axes use a log scale."),
+      shiny::p("Each point is one retained cell. The diagonal marks equal factors. Above it, the larger scran divisor reduces a positive count more. Both axes use a log scale. Drag around points far from the diagonal to see whether the same cells stand out elsewhere."),
       # Use the shared details handler to open the trace on a plot tap or click.
       shiny::div(`data-pl-jump` = ns("pool_detail"),
-        shiny::plotOutput(ns("pool_plot"), height = "320px", click = ns("pool_click"),
+        shiny::plotOutput(ns("pool_plot"), height = "320px", click = ns("pool_click"), brush=pl_brush(ns,"pool_plot"),
                           hover = shiny::hoverOpts(ns("pool_hover"), delay = 120))),
       shiny::uiOutput(ns("pool_hint"), class = "pl-state"),
       pl_layer_detail(ns("pool_detail"), "Trace this cell through two overlapping pools",
@@ -201,11 +201,15 @@ pl_pool_server <- function(input, output, session, ctx, lesson) {
     if (length(i) == 1L && !is.na(i)) graphics::points(p$library[i], p$scran[i], pch = 21, bg = "#d14e25", cex = 1.7)
   }, res = 96)
   # Shiny sends each panel's variables back with its pointer events. Tag the rendered image itself.
-  output$pool_plot <- function(...) {
+  tagged <- function(...) {
     image <- draw(...)                                          # Keep the original plot dimensions and log coordinate map.
     image$coordmap$panels[[1L]]$panel_vars$pool_scope <- scope() # Use this fit's key even when delivery is delayed.
     image
   }
+  output$pool_plot <- pl_region_output(input,"pool_plot",ctx,tagged,function() {
+    p <- points()
+    pl_region_points(p$barcode,p$library,p$scran,"Total scaling versus scran")
+  })
   hit <- function(event) {
     if (!identical(event$pool_scope, scope())) return(NULL)      # Ignore a click or hover from any earlier fit.
     shiny::nearPoints(points(), event, xvar = "library", yvar = "scran", maxpoints = 1)

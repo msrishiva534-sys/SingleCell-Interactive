@@ -4,20 +4,23 @@ pl_analysis_tabs <- function(ns, ...) {
   tabs <- shiny::tabsetPanel(id = ns("pill"), type = "pills", ...)
   # Insert a sibling of the content panes, so changing tabs never duplicates or resets these inputs.
   panel <- shiny::conditionalPanel(sprintf("['Normalize','Counts & models'].includes(input['%s'])", ns("pill")),
-                                   pl_normalization_ui(ns))
-  htmltools::tagQuery(tabs)$children(".tab-content")$before(panel)$allTags()
+                                   pl_research_guide_ui(ns), pl_normalization_ui(ns))
+  # Start each tab with its own experiment. The detailed single-cell trace stays on Normalize.
+  trace <- shiny::conditionalPanel(sprintf("input['%s'] === 'Normalize'", ns("pill")), pl_norm_ui(ns))
+  htmltools::tagQuery(tabs)$children(".tab-content")$after(panel, trace)$allTags()
 }
 
 pl_normalization_ui <- function(ns) {
     shiny::div(class = "pl-card",
       shiny::h3(class = "pl-question", "Which cells stay together when normalization changes?"),
       shiny::uiOutput(ns("rp_active"), role = "status"),
-      shiny::p("Compare with the graph you built in Neighbors. Normalization changes the values, feature selection changes the genes, and scaling changes each gene’s weight in PCA. A preview leaves the current analysis intact."),
+      shiny::p("Preview compares which cells are neighbors before and after your choice. The current analysis stays in place until you click Use for analysis. Only normalization choices can replace it."),
       shiny::div(class = "pl-line pl-settings",
-        shiny::selectInput(ns("rp_change"), "Method or comparison", list(
+        shiny::selectInput(ns("rp_change"), "Trying out · method or comparison", list(
           "Normalization · same genes and scaling" = c(
           "Median target (same log method)" = "target_median",
           "Fixed log target from the sidebar" = "target_fixed",
+          "Freeman–Tukey square root" = "freeman_tukey",
           "scran pooled size factors" = "scran",
           "Analytic Pearson residuals (θ = 100)" = "pearson"),
           "Feature selection · same log values" = c(
@@ -28,6 +31,7 @@ pl_normalization_ui <- function(ns) {
           "15 PCs instead of the active count" = "npcs",
           "Centre only, no SD scaling" = "center_only"),
           "Combined recipe · values and genes" = c(
+          "Wagner-inspired · all varying genes" = "wagner",
           "SCTransform v2 and residual variance genes" = "sct")), width = "340px"),
         shiny::actionButton(ns("rp_run"), "Preview", class = "btn-primary"),
         shiny::conditionalPanel(sprintf("output['%s']", ns("rp_running")),
@@ -41,7 +45,11 @@ pl_normalization_ui <- function(ns) {
         shiny::conditionalPanel(sprintf("output['%s']", ns("rp_previous")),
           shiny::actionButton(ns("rp_return"), "Return to previous run"))),
       pl_lesson_ui(ns),                               # Read the selected method without changing the fitted analysis.
-      shiny::uiOutput(ns("rp_body")))
+      shiny::uiOutput(ns("rp_body")),
+      shiny::tags$details(class="pl-math", shiny::tags$summary("Which previews did I try on this dataset?"),
+        shiny::p("Each row is a preview request. Complete means you inspected a result. Adopted means you used it for analysis at least once. The Currently using line above tells you which run is active now."),
+        shiny::p("Export before opening another dataset. The default CSV leaves out identifiers, names and messages. Use Include real barcodes in Compare & export for private details."),
+        DT::DTOutput(ns("rp_history")),shiny::downloadButton(ns("rp_history_csv"),"Download preview history")))
 }
 
 # Counts & models: start from one real gene, then compare representations on the
@@ -50,14 +58,23 @@ pl_normalization_ui <- function(ns) {
 pl_models_ui <- function(ns) {
   shiny::tagList(
     shiny::div(class = "pl-card pl-step-card",
-      shiny::h3(class = "pl-question", "Why does this gene have so many zeros, and does it vary more than depth explains?"),
-      shiny::p("These dispersion and clipping controls diagnose one gene only. Layer counts are compared with what one common share would give each cell at its own depth."),
-      shiny::div(class = "pl-line pl-settings",
-        shiny::numericInput(ns("md_theta"), "NB dispersion θ (your choice)", 100, min = 0.01, step = 10, width = "170px"),
-        shiny::checkboxInput(ns("md_fit_theta"), "Use this gene's fitted θ instead", FALSE),
-        shiny::numericInput(ns("md_clip"), "Clip residuals at ±", NA, min = 0.1, step = 1, width = "140px"),
-        shiny::span(class = "small-muted", "Empty clip = √(cells), the Lause et al. default."))),
-    shiny::uiOutput(ns("md_body")))
+      shiny::h3(class = "pl-question", "Did we count more of this gene than we would expect?"),
+      shiny::p("We usually detect more of a gene when we collect more RNA. Pick a Gene and Barcode above. Compare that cell with all retained cells, including itself."),
+      shiny::tags$details(
+        shiny::tags$summary("Try changing the amount of scatter the model allows"),
+        shiny::p("Even cells with the same RNA proportions can give different counts by chance. Lower θ to allow more scatter. The expected count stays fixed. Select the checkbox to estimate θ from this gene instead."),
+        shiny::div(class = "pl-line pl-settings",
+          shiny::numericInput(ns("md_theta"), "Scatter setting (θ)", 100, min = 0.01, step = 10, width = "170px"),
+          shiny::checkboxInput(ns("md_fit_theta"), "Estimate θ from this gene", FALSE),
+          shiny::numericInput(ns("md_clip"), "Clip residuals at ±", NA, min = 0.1, step = 1, width = "155px")),
+        shiny::p("The residual measures how far a count sits above or below its expectation. Clipping limits the reported value to reduce the influence of extreme counts. Try 2 to see the limit. Leave blank for the square root of the number of cells. The dots stay in place. These controls only affect this explanation."))),
+    shiny::uiOutput(ns("md_body")),
+    shiny::conditionalPanel(sprintf("output['%s']",ns("md_available")),
+      tags$details(class="pl-math",tags$summary("Read the graph values by count or by cell"),
+        p("The first table counts cells in each bar. A model gives the average number of cells expected in that bar. The last row includes the larger counts too."),
+        DT::DTOutput(ns("md_bars")),
+        p("Each row below is one dot. Find your barcode to see the gene count, total and expected value. An empty residual means the model has no spread."),
+        DT::DTOutput(ns("md_points")))))
 }
 
 pl_models_server <- function(input, output, session, ctx) {
@@ -69,31 +86,49 @@ pl_models_server <- function(input, output, session, ctx) {
     g
   })
   name_of <- function(id) { f <- ctx$active()$run$features; n <- f$name[match(id, f$feature_id)]; if (is.na(n)) id else n }
-  model <- reactive({
+  # A new gene or count layer needs a fresh fit. Clipping and a manual θ leave the data alone.
+  observations <- reactive({
     a <- ctx$active(); g <- gene()
     y <- as.numeric(a$expr$counts[g, ]); n <- as.numeric(a$expr$totals)
     # An unavailable fit (no counts) differs from a fitted Poisson limit (infinite θ).
-    fit <- pl_fit_theta(y, n)
+    list(y = y, n = n, ids = colnames(a$expr$counts), fit = pl_fit_theta(y, n))
+  })
+  dispersion <- reactive({
+    fit <- observations()$fit
     th <- if (isTRUE(input$md_fit_theta)) fit$theta else pl_or(input$md_theta, 100)
     # Typed values can bypass the minimum in the browser. Check once for both plots.
     if (!is.na(fit$theta) && !isTRUE(input$md_fit_theta))
       validate(need(is.numeric(th) && length(th) == 1L && is.finite(th) && th > 0,
                     "Enter a positive dispersion (θ) or use the fitted value."))
+    th
+  })
+  model <- reactive({
+    x <- observations()
     clip <- pl_or(input$md_clip, NA_real_)
-    if (is.na(clip)) clip <- sqrt(length(y))
+    if (is.na(clip)) clip <- sqrt(length(x$y))
     validate(need(is.finite(clip) && clip > 0, "Enter a positive clipping limit or leave it blank."))
-    list(y = y, n = n, ids = colnames(a$expr$counts), m = pl_gene_model(y, n, th, clip), fit = fit)
+    x$m <- pl_gene_model(x$y, x$n, dispersion(), clip)
+    x
   })
   output$md_body <- renderUI({
-    req(ctx$active())
+    if (is.null(ctx$active())) return(p(class = "pl-note", "Click Run through PCA above to see this gene across the retained cells."))
     x <- model(); m <- x$m; b <- ctx$barcode(); i <- match(b, x$ids)
     # Both the gene count and cell total inherit the same layer provenance.
     origin <- if (identical(ctx$run()$settings$artifact$layer, "corrected")) "estimated" else "observed"
+    r <- ctx$run()
+    context <- tagList(p(strong("What was measured? "),fmt(nrow(r$raw))," measured genes in ",
+      fmt(length(x$ids)), " retained cells. Depth is the sum of counts across these genes in one cell. ",
+      if (origin=="estimated") "These are estimates after RNA correction."
+      else if (identical(tolower(r$settings$units),"umi"))
+        "A UMI is a molecular tag. We use these tags to count captured RNA molecules once, even when they were copied many times."
+      else "Check the input units in Import report before interpreting this as a molecule count."),
+      pl_excluded_cell(r,b))
     # With zero variance only the counts have a plot. Keep the selected barcode and layer visible.
-    if (!m$defined) return(div(class = "pl-card",
+    if (!m$defined) return(div(class = "pl-card", context,
       p(strong(name_of(gene())), " · 0 of ", fmt(length(x$y)), " retained cells have a positive count ",
         if (origin == "estimated") "after correction." else "in the observed data."),
-      div(class = "pl-split", plotOutput(ns("md_freq"), height = 260),
+      p("Each bar counts cells. Move right for more gene counts and up for more cells. Here all the cells fall at zero. Drag across the first bar to highlight them."),
+      div(class = "pl-split", plotOutput(ns("md_freq"), height = 260,brush=pl_brush(ns,"md_freq","x")),
         div(class = "pl-note", role = "status",
           strong("Why is there no residual plot?"),
           p("Every count is zero. The model predicts zero with no variation, so the Pearson residual is undefined."),
@@ -106,56 +141,112 @@ pl_models_server <- function(input, output, session, ctx) {
       pl_math(ns("md_math"), "Show why the residual is undefined", uiOutput(ns("md_calc")))))
     tagList(
       div(class = "pl-card",
-        p(strong(name_of(gene())), " · ", fmt(sum(x$y > 0)), " of ", fmt(length(x$y)), " cells have a count. Common share p = ",
-          pl_value(m$share, "Gene counts / all RNA counts in retained cells (unitless)", ns("md_math"), digits = 6), ". ",
-          "Fitted θ for this gene = ", if (is.finite(x$fit$theta)) pl_value(x$fit$theta, "Maximum-likelihood NB dispersion with means fixed at n × p", ns("md_math"), "estimated", 4)
-          else strong("no extra spread"), "."),
-        div(class = "pl-split", plotOutput(ns("md_freq"), height = 260), plotOutput(ns("md_resid"), height = 260)),
-        if (!is.na(i)) p(strong(b), " · count ", pl_value(x$y[i], "Input count", ns("md_math"), origin), " of ",
-          pl_value(x$n[i], "All RNA counts in this cell", ns("md_math"), origin), " · expected ",
-          pl_value(m$mu[i], "n × p, the count if this cell had the common share (UMIs)", ns("md_math")), " · P(0) Poisson ",
-          pl_value(m$p0_pois[i], "exp(−μ), chance of a zero from sampling alone", ns("md_math")), " · NB ",
-          pl_value(m$p0_nb[i], "(θ / (θ + μ))^θ", ns("md_math")), " · residual ",
-          pl_value(m$resid[i], "Signed Pearson residual (y − μ) / √(μ + μ²/θ), clipped. Not a count.", ns("md_math"), "calculated", 5)),
-        pl_math(ns("md_math"), "Show the math · expected count, zeros, dispersion and the residual", uiOutput(ns("md_calc"))),
-        div(class = "pl-note", strong("Extra spread is not the same as two populations. "),
-            "A negative binomial with small θ spreads counts widely around one mean. Two cell types give two means. Both inflate variance. ",
-            "Colour the UMAP by this gene and check whether high counts sit in one group.")),
-      pl_check_box("No matched benchmark. θ = 100 is the published default for analytic residuals (Lause et al. 2021), a literature value, not fitted here.",
+        context,
+        # Follow cell A into the pooled comparison, using exactly the values that feed both plots.
+        p(strong(name_of(gene())), " · ", fmt(sum(x$y > 0)), " of ", fmt(length(x$y)), " cells have a positive count. ",
+          "Across all retained cells, including zeros, ", fmt(sum(x$y)), " of ", fmt(sum(x$n)), " counts belong to this gene",
+          if (origin == "estimated") " after correction", " (", strong(pl_sig(100 * m$share, 4), "%"), ")."),
+        if (!is.na(i)) tagList(
+          p(strong("Cell ", match(b, colnames(ctx$run()$raw)), " · ", b), " · ", pl_value(x$y[i], "Selected gene count", ns("md_math"), origin,
+              text = paste(fmt(x$y[i]), if (origin == "estimated") "estimated" else "observed")),
+            " · ", pl_value(m$mu[i], "Expected count at the pooled share", ns("md_math"),
+              text = paste(if (m$mu[i] < .01) pl_sig(m$mu[i], 3) else fmt(m$mu[i], 2), "expected")),
+            " if that share applied to this cell’s ", fmt(x$n[i]), " counts."),
+          p("The expected value is an average over repeated measurements. It can fall between whole counts.")),
+        div(class = "pl-split",
+          div(p(strong("How many cells have each count? "), "Read gene counts across and numbers of cells up. The last bar groups high counts. The blue line allows random counting alone (Poisson). The orange line allows extra scatter (negative binomial, NB). Compare the bar at zero with both predictions. Drag across the centers of the bars to select the actual cells, including everyone in the last bar."),
+              plotOutput(ns("md_freq"), height = 260,brush=pl_brush(ns,"md_freq","x"))),
+          div(p(strong("Which cells stand out? "), "Each dot is one cell. Moving right means more total counts. Equal steps multiply the total by the same factor. Height shows how far the count is above or below the expected value, relative to typical scatter. Dots on one curve have the same gene count. Drag a box around high or low dots to inspect those cells on the map."),
+              plotOutput(ns("md_resid"), height = 260,brush=pl_brush(ns,"md_resid","xy")))),
+        # The plotted residual is uncapped. Clipping affects the separate summary value only.
+        if (!is.na(i)) p("Selected cell · ",
+          pl_value(m$resid_nb[i], "Orange dot, residual before clipping", ns("md_math"),
+            text = paste("Orange dot", if (abs(m$resid_nb[i]) < .01) pl_sig(m$resid_nb[i], 3) else fmt(m$resid_nb[i], 2))), " · ",
+          pl_value(m$resid[i], "Residual limited to the chosen range", ns("md_math"),
+            text = paste("After clipping", pl_sig(m$resid[i], 5))),
+          " · Limit ±", pl_sig(m$clip, 4), ". Dotted lines mark the limits when in view. Clipping caps the number without moving the dot."),
+        pl_math(ns("md_math"), "Show the math · expected count, zeros, dispersion and the residual",
+          p("Common share p = ", pl_value(m$share, "Total gene counts divided by all counts", ns("md_math")), ". ",
+            "Fitted θ for this gene = ", if (is.finite(x$fit$theta)) pl_value(x$fit$theta, "Estimated scatter setting", ns("md_math"), "estimated", 4)
+            else strong("no extra spread"), "."),
+          if (!is.na(i)) p("Chance of zero · Poisson ", pl_value(m$p0_pois[i], "Poisson probability of zero", ns("md_math")),
+            " · NB ", pl_value(m$p0_nb[i], "Negative binomial probability of zero", ns("md_math"))),
+          uiOutput(ns("md_calc"))),
+        div(class = "pl-note", "A group of high counts could reflect a cell type, or extra variation in what was captured. Check whether other genes associated with that cell type rise in the same cells. One high dot alone cannot identify a cell type.")),
+      tags$details(tags$summary("How well do the two models predict zeros?"),
+        pl_check_box("Lause et al. (2021) use θ = 100 as a starting value. An estimate from this gene may differ.",
         # Sum per-cell zero probabilities to get the expected number of zeros across these depths.
-        sprintf("Common-share Poisson predicts %s zeros. NB at θ = %s predicts %s. Zeros in this layer = %s.", pl_sig(sum(m$p0_pois), 5),
+        sprintf("Poisson predicts %s cells with zero counts. NB at θ = %s predicts %s. This dataset has %s.", pl_sig(sum(m$p0_pois), 5),
                 pl_sig(m$theta, 4), pl_sig(sum(m$p0_nb), 5), fmt(sum(x$y == 0))),
         sprintf("%s cells have |residual| at the clip of %s.", fmt(m$clipped), pl_sig(m$clip, 4)),
-        "θ is fitted per gene from these cells alone and is uncertain for rare genes.",
-        "A similar number of zeros is compatible with the Poisson model. Other mechanisms can give the same result."))
+        "An estimate of θ from these cells alone is uncertain for rare genes.",
+        "A similar number of zeros can fit more than one explanation. Check the other bars too.")))
   })
-  output$md_freq <- renderPlot({
+  output$md_available <- reactive(!is.null(ctx$active()$fit))
+  outputOptions(output,"md_available",suspendWhenHidden=FALSE)
+  # The graph and keyboard-accessible tables use one calculation and identical bin boundaries.
+  # Poisson uses only the measured counts and depths. θ changes the second curve alone.
+  poisson <- reactive({
+    x <- observations()
+    pl_count_frequencies(x$y, x$n, Inf)
+  })
+  frequencies <- reactive({
+    x <- observations()
+    fp <- poisson()
+    th <- dispersion()
+    fn <- if (!is.na(x$fit$theta)) pl_count_frequencies(x$y, x$n, th, max_x = max(fp$x))
+    list(fp = fp, fn = fn, theta = th)
+  })
+  points_table <- function(z) DT::datatable(z,rownames=FALSE,selection="none",
+                                              options=list(scrollX=TRUE,pageLength=5,order=list()))
+  output$md_bars <- DT::renderDT({
+    f <- frequencies()
+    z <- data.frame(Count=f$fp$label, Cells=f$fp$observed)
+    if (!is.null(f$fn)) {
+      z$Poisson <- f$fp$expected
+      z$Negative_binomial <- f$fn$expected
+    }
+    points_table(z)
+  })
+  output$md_points <- DT::renderDT({
     x <- model()
-    fp <- pl_count_frequencies(x$y, x$n, Inf)
-    # Draw only the count histogram when fitting dispersion would convey no information.
-    fn <- if (x$m$defined) pl_count_frequencies(x$y, x$n, x$m$theta, max_x = max(fp$x))
+    points_table(data.frame(Barcode=x$ids, Total=x$n, Gene_count=x$y, Expected=x$m$mu,
+                            Residual=x$m$resid_nb, After_clipping=x$m$resid))
+  })
+  count_plot <- renderPlot({
+    f <- frequencies()
+    fp <- f$fp
+    fn <- f$fn
     graphics::par(mar = c(4, 4, 2, 1), mgp = c(2.2, .6, 0), las = 1, cex = .85)
     h <- graphics::barplot(fp$observed, names.arg = fp$label, col = "#cde2fb", border = "white", ylim = c(0, max(fp$observed, fp$expected, fn$expected) * 1.1),
-                           main = "Cells at each count", xlab = paste(name_of(gene()), "UMI count"), ylab = "Cells")
-    if (!x$m$defined) return(invisible(NULL))
+                           main = "Cells at each count", xlab = paste(name_of(gene()), "count"), ylab = "Cells")
+    if (is.null(fn)) return(invisible(NULL))
     graphics::lines(h, fp$expected, type = "b", pch = 16, col = PL_SERIES[1], lwd = 2)
     graphics::lines(h, fn$expected, type = "b", pch = 17, col = PL_SERIES[2], lwd = 2)
     # Use the same description in the plot legend and the numerical explanation.
     label <- if (identical(ctx$run()$settings$artifact$layer, "corrected")) "Corrected estimates" else "Observed"
-    graphics::legend("topright", c(label, "Poisson at each depth", sprintf("NB θ = %s", pl_sig(x$m$theta, 3))),
+    graphics::legend("topright", c(label, "Poisson at each depth", sprintf("NB θ = %s", pl_sig(f$theta, 3))),
                      fill = c("#cde2fb", NA, NA), border = c("white", NA, NA), col = c(NA, PL_SERIES[1:2]), lwd = c(NA, 2, 2), pch = c(NA, 16, 17), bty = "n")
   }, res = 96)
-  output$md_resid <- renderPlot({
+  output$md_freq <- pl_region_output(input,"md_freq",ctx,count_plot,function() {
+    x <- observations()
+    pl_count_locations(x$ids,x$y,frequencies()$fp,paste(name_of(gene()),"count bars"),gene())
+  })
+  residual_plot <- renderPlot({
     x <- model(); m <- x$m
     # A pending render can run before Shiny removes the previous gene's plot.
     req(m$defined)
     graphics::par(mar = c(4, 4, 2, 1), mgp = c(2.2, .6, 0), las = 1, cex = .85)
     graphics::plot(x$n, m$resid_nb, log = "x", pch = 16, cex = .6, col = "#2a78d680", xlab = "Cell RNA total (log axis)",
-                   ylab = "Pearson residual", main = "Signed residual by depth")
+                   ylab = "Pearson residual", main = "Above or below expected")
     graphics::abline(h = c(-m$clip, 0, m$clip), lty = c(3, 1, 3), col = c(PL_SERIES[8], "#8a99a6", PL_SERIES[8]))
     i <- match(ctx$barcode(), x$ids)
     if (!is.na(i)) graphics::points(x$n[i], m$resid_nb[i], pch = 21, bg = PL_SERIES[2], col = "white", cex = 1.8)
   }, res = 96)
+  output$md_resid <- pl_region_output(input,"md_resid",ctx,residual_plot,function() {
+    x <- model()
+    if (isTRUE(x$m$defined)) pl_region_points(x$ids,x$n,x$m$resid_nb,paste(name_of(gene()),"residual by depth"),gene())
+  })
   output$md_calc <- renderUI({
     x <- model(); m <- x$m; b <- ctx$barcode(); i <- match(b, x$ids)
     if (!m$defined) return(tagList(
@@ -190,6 +281,7 @@ pl_models_server <- function(input, output, session, ctx) {
   pending <- reactiveVal(NULL)                           # Track the latest request independently of the displayed result.
   shown <- reactiveVal(NULL)                             # Keep a valid preview available during a retry or failed trial.
   pl_lesson_server(input, output, session, ctx, shown, reference) # Reuse the current preview and its validity check.
+  book <- pl_preview_history(output,session,ctx)
   serial <- 0L                                           # Scope attempt numbers to this Shiny session.
 
   # Retire results as soon as their reference changes, even across A → B → A edits.
@@ -198,6 +290,7 @@ pl_models_server <- function(input, output, session, ctx) {
     for (slot in list(pending, shown)) {                  # Each slot owns at most one entry in the session registry.
       record <- isolate(slot())
       if (!is.null(record) && !identical(record$ref, ref)) {
+        book$finish(record$key,"Cancelled",note="Baseline changed.")
         slot(NULL)                                       # Revoke display before attempting process cancellation.
         reg$discard(record$key)                           # Evict this attempt alone, including any late worker handle.
       }
@@ -210,7 +303,7 @@ pl_models_server <- function(input, output, session, ctx) {
     # A failed retry has finished. Allow its predecessor only if the method and reference still match.
     finished <- is.null(pending()) || !is.null(reg$failure(pending()$key))
     !is.null(record) && finished && identical(record$ref, reference()) &&
-      identical(record$method, input$rp_change) && record$method %in% pl_normalization_methods &&
+      identical(record$method, input$rp_change) && record$method %in% pl_preview_methods &&
       !is.null(reg$get(record$key)$fit)
   })
   output$rp_ready <- function(...) eligible()
@@ -223,15 +316,18 @@ pl_models_server <- function(input, output, session, ctx) {
     a <- ctx$active()
     if (is.null(a$fit)) return(span(class = "pl-tag", "No current PCA fit."))
     notes <- unique(c(a$normalization$info$warnings, a$normalization$info$messages))
-    tagList(strong("Active · ", pl_or(a$normalization$name, a$id)), " · ", pl_input_label(a$expr),
-      if (a$expr$method %in% c("target_fixed", "target_median")) paste("· target", pl_sig(a$expr$target)),
+    tagList(strong("Currently using · ", pl_input_label(a$expr)),
+      if (identical(a$normalization$method,"wagner")) " · Wagner-inspired preset",
+      if (a$expr$method %in% pl_depth_methods) paste("· target", pl_sig(a$expr$target)),
+      " · ", pl_or(a$normalization$name, a$id),
       if (length(notes)) tags$details(tags$summary("Review fitting warnings and package messages"), p(paste(notes, collapse = " · "))),
       if (!is.null(a$normalization)) p(class = "small-muted",
-        "Use a new preview to switch again. Return restores the previous run and its saved graph."))
+        "PCA and neighbors now use this fit. Check Clusters and UMAP for recalculated results. Return to previous run restores the previous fit and its saved graph."))
   })
   # Retire a pending trial when the user chooses another method. Completed comparisons remain labelled.
   cancel <- function() {
     request <- pending()
+    book$finish(request$key,"Cancelled",note="Cancelled or another method selected.")
     pending(NULL)                                       # A late worker can no longer publish this request.
     reg$discard(request$key)
   }
@@ -241,9 +337,11 @@ pl_models_server <- function(input, output, session, ctx) {
   }, priority = 10)
   observeEvent(input$rp_apply, {
     if (!eligible()) return(showNotification("Preview this method on the current graph first.", type = "warning"))
-    trial <- reg$get(shown()$key)                       # Use the exact displayed result, never a new calculation.
+    key <- shown()$key
+    trial <- reg$get(key)                               # Use the exact displayed result, never a new calculation.
     tryCatch({
       ctx$normalization$use(trial, pl_or(input$rp_name, ""))
+      book$finish(key,"Adopted",name=trimws(pl_or(input$rp_name,"")))
       updateTextInput(session, "rp_name", value = "")   # A new run needs a deliberate name.
     }, error = function(e) showNotification(conditionMessage(e), type = "error"))
   })
@@ -257,16 +355,20 @@ pl_models_server <- function(input, output, session, ctx) {
 
   observeEvent(input$rp_run, {
     ref <- reference()
-    if (is.null(ref)) return()                            # The status panel explains which prerequisite is missing.
     a <- ctx$active()
     g <- ctx$graph$graph()
     ch <- req(input$rp_change)                            # Commit only the requested trial on this click.
-    # The exploratory feature and scaling controls currently implement log-based comparisons.
-    if (!ch %in% pl_normalization_methods && ch != "npcs" &&
-        !a$expr$method %in% c("target_fixed", "target_median"))
-      return(showNotification("This comparison uses log expression. Switch to a log method first.", type = "warning"))
+    serial <<- serial + 1L
+    key <- pl_hash("comparison-v2", ref, ch, serial)
     val <- switch(ch, n_genes = max(1L, floor(length(a$fit$genes) / 2)), npcs = 15L,
                   target_fixed = a$run$settings$target_fixed, NULL)
+    book$start(key,ch,a,g,val)
+    if (is.null(ref)) return(book$finish(key,"Blocked",note="Build a neighbor graph from the current analysis."))
+    if (!ch %in% pl_preview_methods && ch != "npcs" && !a$expr$method %in% pl_log_methods) {
+      note <- "This comparison uses log expression. Switch to a log method first."
+      book$finish(key,"Blocked",note=note)
+      return(showNotification(note,type="warning"))
+    }
     f <- a$run$features
     panel <- c("MS4A1", "CD79A", "CD14", "LYZ", "FCGR3A", "CD3E", "IL7R", "CD8A", "NKG7", "GNLY", "PPBP", "FCER1A")
     unique_symbols <- !duplicated(f$name) & !duplicated(f$name, fromLast = TRUE)
@@ -275,10 +377,9 @@ pl_models_server <- function(input, output, session, ctx) {
     args <- list(counts = a$expr$counts, baseline_scores = a$fit$scores, change = ch, value = val,
                  baseline_graph = g, baseline_genes = a$fit$genes, n_genes = a$settings$n,
                  target = a$expr$target, scale = a$settings$scale, seed = a$fit$seed,
-                 markers = markers, features = f, keep_fit = ch %in% pl_normalization_methods)
-    reg$discard(pending()$key)                            # A newer attempt supersedes any unfinished trial.
-    serial <<- serial + 1L                                # Never reuse a retired job's key on a repeat click.
-    key <- pl_hash("comparison-v2", ref, ch, val, serial)
+                 markers = markers, features = f, keep_fit = ch %in% pl_preview_methods,
+                 include_genes = a$settings$include_genes)
+    cancel()                                            # Record an earlier pending request before replacing it.
     pending(list(key = key, ref = ref, method = ch, coverage = length(markers), panel_size = length(panel)))
     # Isolate optional compiled packages and large numerical jobs from the main Shiny process.
     mode <- if (ncol(a$expr$counts) > 300L || ch %in% c("scran", "sct", "modelgenevar")) pl_backend_mode() else "inline"
@@ -289,7 +390,13 @@ pl_models_server <- function(input, output, session, ctx) {
   observe({
     request <- pending()
     if (is.null(request) || !identical(request$ref, reference())) return()
-    if (is.null(reg$get(request$key))) return()           # Pending or failed jobs leave the previous result alone.
+    result <- reg$get(request$key)
+    if (is.null(result)) {
+      failure <- reg$failure(request$key)
+      if (!is.null(failure)) book$finish(request$key,"Failed",note=failure$reason)
+      return()
+    }
+    book$finish(request$key,"Complete",result)
     previous <- isolate(shown())
     shown(request)                                        # Publish the result and its identity together.
     pending(NULL)
@@ -297,8 +404,8 @@ pl_models_server <- function(input, output, session, ctx) {
   })
 
   output$rp_status <- renderUI({
-    if (is.null(ctx$active()$fit)) return(span(class = "pl-block", "Run through PCA first, then build a neighbor graph."))
-    if (is.null(reference())) return(span(class = "pl-block", "Build a graph in Neighbors before comparing."))
+    if (is.null(ctx$active()$fit)) return(span(class = "pl-block", "Click Run through PCA above. Then open Neighbors and click Build neighbor graph."))
+    if (is.null(reference())) return(span(class = "pl-block", "Open Neighbors and click Build neighbor graph before comparing."))
     job <- pending()
     if (is.null(job) || !identical(job$ref, reference())) {
       if (!is.null(shown()) && !identical(shown()$method, input$rp_change))
@@ -312,6 +419,14 @@ pl_models_server <- function(input, output, session, ctx) {
     failure <- reg$failure(job$key)                        # Display only the failure from this exact attempt.
     if (!is.null(failure)) span(class = "pl-block", "Stopped · ", failure$reason, prior,
       if (eligible()) " Use for analysis will apply that earlier successful preview.")
+  })
+  output$rp_genes <- downloadHandler("preset-genes.csv", function(file) {
+    rec <- req(shown())
+    req(identical(rec$ref, reference()), identical(rec$method, "wagner"))
+    r <- req(reg$get(rec$key))
+    ids <- rownames(r$values)
+    write.csv(data.frame(gene = ids, original = ids %in% r$baseline_genes,
+      preset = ids %in% r$genes, constant = ids %in% r$fit$dropped), file, row.names = FALSE)
   })
   output$rp_body <- renderUI({
     record <- shown()
@@ -329,9 +444,17 @@ pl_models_server <- function(input, output, session, ctx) {
     pool <- r$info$scran                                  # Optional pooling details belong to the frozen trial.
     ties <- length(ctx$graph$graph()$boundary_ties)   # Equal distances at rank k can change membership with row order.
     tagList(
+      if (identical(r$change, "wagner")) div(class = "pl-note",
+        p("Wagner-inspired preprocessing. We change several choices together. We do not smooth counts, run t-SNE or run DBSCAN."),
+        p("Active → trial · target ", pl_sig(ctx$active()$expr$target), " → ", pl_sig(r$target),
+          " · genes ", length(r$baseline_genes), " → ", length(r$genes), " of ", nrow(r$values),
+          " · divide by SD ", ctx$active()$settings$scale, " → FALSE · ", ctx$graph$graph()$metric, " → Euclidean"),
+        p("Both use ", r$npcs, " PCs for neighbors, k = ", r$k, " and PCA seed ", r$seed,
+          ". Constant rows excluded · ", length(r$fit$dropped), "."),
+        downloadButton(ns("rp_genes"), "Inspect included and excluded gene IDs")),
       p(strong(label, " · "), r$layer, if (!is.null(r$info$detail)) paste0(" · ", r$info$detail)),
       p("Reference ", pl_or(ctx$active()$normalization$name, ctx$active()$id), " · ", pl_input_label(ctx$active()$expr),
-        if (ctx$active()$expr$method %in% c("target_fixed", "target_median")) paste("· target", pl_sig(ctx$active()$expr$target)),
+        if (ctx$active()$expr$method %in% pl_depth_methods) paste("· target", pl_sig(ctx$active()$expr$target)),
         " · ", r$fitted_pcs, " fitted PCs · ", r$base_npcs, " used for neighbors."),
       p("Trial · ", length(r$genes), " genes · ", if (r$scale) "centered and scaled" else "centered only",
         " · ", r$npcs, " PCs, k = ", r$k, " · ", r$metric, " distance."),
@@ -378,6 +501,25 @@ pl_models_server <- function(input, output, session, ctx) {
             pl_sig(stats::median(pool$factors), 4))),
           p("Median of per-cell library / scran factor ratios by precluster · ",
             paste(sprintf("%s %s", names(pool$median_ratio), pl_sig(pool$median_ratio, 3)), collapse = " · ")))),
+      tags$details(tags$summary("What does this comparison suggest about my data?"),
+        p(strong("Observation. "), sum(r$shared == r$k), " of ", length(r$ids),
+          " cells kept every neighbor. ", sum(r$shared == 0), " kept none."),
+        p(strong("Possible explanation. "),
+          switch(r$change,
+            scran = "If one gene fills much of a cell’s total, pooling information from other cells may change how much weight the other genes receive.",
+            pearson = "The same extra count can be more surprising when the expected count is small. That can bring different cells together.",
+            sct = "Allowing the expected scatter to vary by gene can change which cells look alike.",
+            wagner = "Including more genes and changing their weights can both move cells.",
+            freeman_tukey = "Square roots and logs shrink large values differently. Look at cells with a dominant gene.",
+            if (r$mode == "normalization") "Changing the scale before adding one and taking logs affects small counts especially."
+            else "This changes which expression patterns count when measuring similarity.")),
+        p(strong("Another explanation. "), "A tiny distance difference near the last neighbor can swap two cells. A different gene list can also move cells."),
+        p(strong("Supporting evidence. "), if (!is.na(i)) paste0(b, " kept ", r$shared[[b]], " of ", r$k, " neighbors. "),
+          length(r$both), " genes entered both fits."),
+        p(strong("What challenges this? "), if (all(r$shared == r$k)) "No cell changed neighbors at this setting."
+          else paste(sum(r$shared == r$k), "cells kept all their neighbors. Check whether the losses concentrate in one group or are scattered.")),
+        p(strong("Try next. "), "Pick a lost neighbor above and inspect its marker counts. In Compare & export, freeze the original analysis and change just one setting."),
+        p(strong("Still uncertain. "), "A similar neighborhood cannot establish that two cells have the same identity.")),
       pl_check_box("Published comparisons used other datasets. These results describe the current capture.",
         sprintf("This trial kept %s of directed neighbor links.", pl_pct(sum(r$shared), r$links)),
         "Choose a retained cell to inspect its lost and gained neighbors.",

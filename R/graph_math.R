@@ -350,6 +350,8 @@ pl_markers <- function(logged, group, rest = NULL) {
   n1 <- length(group)
   n2 <- length(rest)
   n <- n1 + n2
+  # Two groups of 47,000 cells form 2,209,000,000 possible pairs. Convert before multiplying.
+  pairs <- as.double(n1) * n2
   ing <- c(rep(TRUE, n1), rep(FALSE, n2))
   genes <- colnames(a)
   nzj <- diff(a@p)
@@ -364,8 +366,9 @@ pl_markers <- function(logged, group, rest = NULL) {
   jj <- jj[o]; v <- v[o]; g <- g[o]
   n0 <- (n - nzj)[jj]
   pos <- seq_along(v) - a@p[jj]
-  run <- cumsum(c(TRUE, jj[-1] != jj[-length(jj)] | v[-1] != v[-length(v)]))
-  len <- tabulate(run)
+  # With no detected genes there is no first run of tied values.
+  run <- if (length(v)) cumsum(c(TRUE, jj[-1] != jj[-length(jj)] | v[-1] != v[-length(v)])) else integer()
+  len <- if (length(run)) tabulate(run) else integer()
   first <- pos[!duplicated(run)]
   rk <- n0 + first[run] + (len[run] - 1) / 2
   by <- function(x, w = NULL) {
@@ -383,8 +386,8 @@ pl_markers <- function(logged, group, rest = NULL) {
   zeros <- n - nzj
   tie <- tie_runs + zeros^3 - zeros
   U_all <- r1 - n1 * (n1 + 1) / 2
-  sd <- sqrt(n1 * n2 / 12 * ((n + 1) - tie / (n * (n - 1))))
-  centre <- U_all - n1 * n2 / 2
+  sd <- sqrt(pairs / 12 * ((n + 1) - tie / (n * (n - 1))))
+  centre <- U_all - pairs / 2
   z_all <- ifelse(sd > 0, (centre - sign(centre) * 0.5) / sd, 0)
   sum_in <- by(v, g)
   sum_all <- by(v)
@@ -401,7 +404,7 @@ pl_markers <- function(logged, group, rest = NULL) {
   res$mean_group <- mean_in
   res$mean_rest <- mean_out
   res$difference <- mean_in - mean_out
-  res$auc <- U / (n1 * n2)
+  res$auc <- U / pairs
   res$U <- U
   res$z <- z
   res$p <- p

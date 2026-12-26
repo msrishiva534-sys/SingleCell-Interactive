@@ -86,7 +86,11 @@ export_run <- function(run, dir, gene = "G01", include_ids = TRUE,
   }
   utils::write.csv(anon(merge(run$flags, run$review, by = "barcode", suffixes = c("_qc", "_review"))),
                    file.path(dir, "decisions.csv"), row.names = FALSE)
-  if (!include_ids) {
+  if (!is.null(run$settings$population)) {
+    # The limits came from the full cohort. Do not claim that subset cells alone set them,
+    # or include the IDs of people or cells outside this export.
+    run$limits$ref_ids <- "See original QC reference"
+  } else if (!include_ids) {
     # Assign aliases before subsetting so absent values never renumber the remaining barcodes.
     ids <- alias(run$metrics$barcode)
     run$limits$ref_ids <- vapply(run$limits$column, function(column)
@@ -110,7 +114,8 @@ methods_summary <- function(run) {
   lim <- run$limits
   g <- function(m, col) signif(lim[lim$metric == m, col], 7)
   c(sprintf("Run %s%s", run$id, if (!is.null(run$parent)) sprintf(" (parent %s)", run$parent) else ""),
-    sprintf("Candidates: %d barcodes after setting aside known-empty bags.", length(run$candidates)),
+    if (!is.null(s$population)) sprintf("Subset of %d from %d retained cells. QC cutoffs came from the parent.",s$population$size,s$population$available)
+    else sprintf("Candidates: %d barcodes after setting aside known-empty bags.", length(run$candidates)),
     # Report each applied rule separately. Rounded endpoints are descriptive only.
     "QC uses original counts and unscaled MADs about each median. Exact bounds pass. Zero MAD prompts review of departures.",
     sprintf("ln(1+total) outside median +/- %g MADs [%g, %g].", g("total","nmads"), g("total","lower"), g("total","upper")),

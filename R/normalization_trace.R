@@ -34,19 +34,23 @@ pl_method_trace <- function(a, method, gene, barcode, info = NULL, values = NULL
   if (!is.null(values) && !identical(colnames(values), colnames(counts)))
     return(unavailable("This layer belongs to a different set or order of barcodes. Preview again."))
 
-  if (method %in% c("target_fixed", "target_median")) {
+  if (method %in% pl_depth_methods) {
     # Order statistics show exactly which one or two observations determined the median.
     mid <- unique(c((z$cells + 1L) %/% 2L, z$cells %/% 2L + 1L))
     ranked <- sort(e$totals)                                # Preserve barcode names so users can identify those rows.
     z$middle <- ranked[mid]
     z$median <- mean(z$middle)
     z$fixed <- a$run$settings$target_fixed                  # Respect custom fixed targets, including non-default ones.
-    z$target <- if (method == "target_fixed") z$fixed else z$median
+    # The square root changes only the curve. Use the active log target, even for a custom depth.
+    z$target <- switch(method, target_fixed = z$fixed, target_median = z$median, freeman_tukey = e$target)
+    if (method == "freeman_tukey" && !is.null(info$target) && !isTRUE(info$target == z$target))
+      return(unavailable("The saved target differs from the active depth. Preview again."))
     if (length(z$target) != 1L || !is.finite(z$target) || z$target <= 0)
       return(unavailable("The selected target must be positive and finite."))
     z$share <- z$y / z$n                                    # Fraction of the cell's measured RNA assigned to this gene.
     z$scaled <- z$y * (z$target / z$n)                     # Match the multiplication order in pl_expression.
-    z$value <- log1p(z$scaled)                              # Evaluate ln(1+x) accurately for small shares.
+    z$log_value <- log1p(z$scaled)                          # Same observation and depth for both curves.
+    z$value <- if (method == "freeman_tukey") pl_freeman_tukey(z$scaled) else z$log_value
   } else if (method == "scran") {
     factors <- info$scran$factors                            # Read actual fitted factors, never substitute depth.
     if (is.null(factors)) return(unavailable("Build a neighbor graph, then preview scran to estimate size factors."))
@@ -68,7 +72,7 @@ pl_method_trace <- function(a, method, gene, barcode, info = NULL, values = NULL
         return(unavailable("The clipping limit must be positive."))
       z$bounds <- c(-limit, limit)
       z$share <- z$gene_sum / z$total                      # One gene fraction shared by all cells under the model.
-      z$mu <- z$n * z$share                                 # Expected count given this cell's measured depth.
+      z$mu <- pl_shared_mean(z$y, z$n, z$share)             # Use the same arithmetic as Counts & models and PCA.
       if (z$mu == 0)
         return(unavailable("This gene has zero counts throughout. Its residual is undefined (0 / 0) and excluded from PCA."))
       z$floor <- 0                                          # No variance floor in the analytic method.

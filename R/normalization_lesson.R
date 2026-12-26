@@ -4,11 +4,18 @@ pl_method_guide <- function(method) {
   switch(method,
     target_fixed = , target_median = list(
       question = "What share of this cell’s captured RNA belongs to the gene?",
-      use = "Use a fixed target to compare runs in the same units. Use the median for a scale typical of this cohort. Both compress large counts.",
+      use = "Use a fixed target such as 10,000 to compare runs on one scale. Choose the median to put a typical cell in this sample near its original total before taking the log.",
       assumption = "Library size is a useful depth proxy. Dividing by it can hide genuine differences in total RNA per cell.",
       check = "Check whether QC moved the median. Compare markers at the same fixed target and seek external calibration for absolute RNA changes.",
       unit = "Natural log of one plus the count scaled to the chosen depth",
       paper = "Seurat log normalization", url = "https://satijalab.org/seurat/reference/normalizedata"),
+    freeman_tukey = list(
+      question = "Do the same cells stay close when we use a square root instead of a log?",
+      use = "Try this when you suspect the log is hiding differences between large counts. Keep the target and genes fixed to test the curve alone.",
+      assumption = "The cell total is a useful measure of depth. Neither curve can tell whether a high total came from biology or better capture.",
+      check = "Start with a log fit and preview this method. Compare the neighbors of a cell you know. A change tells you the curve matters, not which result is right.",
+      unit = "Freeman–Tukey square root of the scaled count, shifted to keep zero at zero",
+      paper = "Tjärnberg et al. · zero-preserving transform, §4.4", url = "https://doi.org/10.1371/journal.pcbi.1008569"),
     scran = list(
       question = "Could a few abundant genes make this cell’s total misleading?",
       use = "Try pooling when cells are sparse and a few genes dominate the total. Overlapping groups provide more observations for estimating relative size.",
@@ -25,7 +32,7 @@ pl_method_guide <- function(method) {
       paper = "Lause et al. · analytic residuals", url = "https://doi.org/10.1186/s13059-021-02451-7"),
     sct = list(
       question = "How much variation remains after modeling this gene’s relationship with depth?",
-      use = "Try SCTransform v2 on UMI data when a gene-specific variance model is useful. A fitted depth model supplies the expected count and its uncertainty.",
+      use = "Try this on UMI data when some genes fluctuate more than others at the same depth. It estimates the expected count and the spread for each gene.",
       assumption = "The v2 model constrains the depth slope and borrows information across genes. Rare genes may lack enough observations for a reliable estimate.",
       check = "Review convergence and clipped entries. This combined recipe also selects genes by residual variance, so changed neighbors cannot be attributed to normalization alone.",
       unit = "Signed deviation in fitted standard deviations, after the variance floor and clipping",
@@ -54,6 +61,18 @@ pl_method_equation <- function(z) {
         "A positive T multiplies every Euclidean distance equally, preserving the neighbor order and ties. ",
         "After logging, the slope T / (1 + T × share) is steeper at small shares. Relative distances can change, ",
         "and refitting scaling and PCA can change them further.")))
+  }
+  if (z$method == "freeman_tukey") {
+    # Compare the two curves at one common depth, including when this gene has zero counts.
+    return(tagList(
+      p("Start with ", f(z$y), " counts out of ", f(z$n), ". At a target of ", f(z$target),
+        ", the scaled count x = ", f(z$y), " ÷ ", f(z$n), " × ", f(z$target), " = ", f(z$scaled), "."),
+      p(strong("Log at this depth"), " · ln(1 + x) = ", f(z$log_value), "."),
+      p(strong("Freeman–Tukey"), " · √x + √(x + 1) − 1 = ", f(sqrt(z$scaled)), " + ",
+        f(sqrt(z$scaled + 1)), " − 1 = ", f(z$value), "."),
+      p("At zero counts the two roots add up to 1. Subtracting 1 keeps zero at zero. ",
+        "It shifts every cell equally, so the gaps between cells stay the same as in the original square-root formula."),
+      p("These numbers use different scales. A larger number here does not mean the cell made more RNA.")))
   }
   if (z$method == "scran") {
     # Compare two mean-one divisors, so the log pseudocount has the same interpretation.
@@ -111,6 +130,8 @@ pl_lesson_source <- function(x, z) {
   # Show the real production calls, leaving unfitted calls explicitly labeled as instructions.
   call <- switch(x$method,
     target_fixed = , target_median = "R/phase_math.R · pl_expression(run)\nlog1p(y * (target / n))",
+    freeman_tukey = paste("R/phase_math.R · pl_depth_layer(run, pl_freeman_tukey)",
+      "x <- y * (target / n)", "sqrt(x) + x / (sqrt(x + 1) + 1)  # Stable form of sqrt(x) + sqrt(x + 1) - 1", sep = "\n"),
     pearson = "R/norm_math.R · pl_pearson_residuals(counts, genes, theta = 100, clip = sqrt(ncol(counts)))",
     scran = paste("R/norm_math.R · pl_scran_factors(counts)",
       "cl <- scran::quickCluster(sce, min.size = 100L)",
@@ -155,9 +176,10 @@ pl_lesson_pair <- function(a, barcode) {
       tags$td(if (t$available) pl_sig(t$value, 8) else "excluded"))
   }
   tags$details(class = "pl-detail",
-    tags$summary("Compare IL7R and CD79A at this barcode"),
-    p("Input depth · ", a$expr$totals[[barcode]], ". Total measured counts · ", sum(a$expr$totals),
-      ". Choose either gene in the sidebar to trace its numbers. The analytic columns use θ = 100."),
+    tags$summary("How does normalization affect two genes in the same cell?"),
+    p("This cell has ", a$expr$totals[[barcode]], " counts across all genes. The retained cells together have ",
+      sum(a$expr$totals), ". Compare IL7R and CD79A below. Select either gene at the top to follow its calculation. ",
+      "The Pearson residuals in this example use θ = 100."),
     div(class = "pl-overflow", tags$table(class = "table table-condensed",
       tags$thead(tags$tr(lapply(c("Gene", "Observed", "Input", "Gene total", "Fixed log", "Median log", "Raw r", "Clipped r"), tags$th))),
       tags$tbody(one(ids[[1]], "IL7R"), one(ids[[2]], "CD79A")))),
@@ -215,7 +237,11 @@ pl_lesson_observation <- function(x, ns, guide) {
       if (!is.null(z$factor)) tile("Pooled factor", z$factor, "Estimated relative size, arithmetic mean one"),
       if (!is.null(z$mu)) tile("Expected", z$mu, "Model expectation in counts at this depth"),
       if (!is.null(z$target)) tile("Target", z$target, "Chosen scaling depth in counts"),
-      if (z$available) tile(if (is.null(z$residual)) "Log value" else "Clipped residual", z$value, guide$unit)),
+      # The matched log value is a reference, even when a different method is active.
+      if (z$available && z$method == "freeman_tukey")
+        tile("Log at same depth", z$log_value, "Natural log of one plus the same scaled count"),
+      if (z$available) tile(if (z$method == "freeman_tukey") "Freeman–Tukey" else
+        if (is.null(z$residual)) "Log value" else "Clipped residual", z$value, guide$unit)),
     if (!z$available) p(class = "pl-block", z$reason),
     if (x$method == "sct" && !z$available && length(x$genes)) {
       # Give an identifiable fitted feature when the selected row was outside the model.
@@ -260,7 +286,15 @@ pl_lesson_server <- function(input, output, session, ctx, shown, reference) {
          genes = if (!is.null(trial$fit)) trial$fit$genes else if (current) a$fit$genes,
          token = if (!is.null(trial$fit)) record$key else a$key)
   })
-  output$nl_body <- renderUI(pl_lesson_body(lesson(), ns))
+  output$nl_body <- renderUI({
+    if (identical(input$rp_change, "wagner"))
+      return(tagList(p("Could gene selection be hiding a group? This preset uses the median retained total, then Freeman–Tukey on every varying RNA gene, centered without division by standard deviation. Euclidean distances can give more weight to genes with large differences. For a change of transform alone choose Freeman–Tukey square root."),
+        p(class="small-muted","Use this as a sensitivity check. A change could come from several settings. ",
+          tags$a(href="https://github.com/yanailab/knn-smoothing/blob/master/knn_smooth.py",
+            target="_blank",rel="noopener","Wagner and Yan’s implementation"),
+          " also smooths the counts. This app stops before that step.")))
+    pl_lesson_body(lesson(), ns)
+  })
   pl_pool_server(input, output, session, ctx, lesson)        # A pooled fit also provides a linked factor plot.
 
   # A click in an old table must not select an ID from a previous preview or capture.

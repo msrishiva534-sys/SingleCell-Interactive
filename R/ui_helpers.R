@@ -87,7 +87,13 @@ pencil_row <- function(who, counts, features, selected = NULL, sum_text = NULL, 
 # Draw bars from hist_bins() output so the chart and its table are the same numbers.
 plot_bins <- function(bins, title = NULL, xlab = NULL, highlight = NULL, vlines = NULL,
                       fill = "#2f6f9f", ylab = "number of bags") {
-  bins$hl <- if (length(highlight)) {
+  # In Explore the named observations preserve barcode punctuation, including commas.
+  measured <- attr(bins,"measurements")
+  bins$hl <- if (length(highlight) && length(measured)) {
+    bar <- findInterval(measured[names(measured) %in% highlight],
+                        c(bins$lower,tail(bins$upper,1)),rightmost.closed=TRUE)
+    seq_len(nrow(bins)) %in% bar
+  } else if (length(highlight)) {
     vapply(strsplit(bins$members, ",", fixed = TRUE), function(m) any(highlight %in% m), logical(1))
   } else FALSE
   bins$hl <- factor(bins$hl, levels = c(FALSE, TRUE))

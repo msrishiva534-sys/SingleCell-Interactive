@@ -68,7 +68,7 @@ pl_two_ui <- function(ns) {
               div(class = "tw-graph",
                   tags$canvas(role = "img", "aria-label" = "Ruler and cell positions. Use the source rows below to select a barcode."),
                   div(class = "tw-key", span("A · cell"), span("B · projection"), span("C · mean")),
-                  div(class = "tw-hint", "Select a dot or use the source rows. Repeated clicks cycle through overlapping cells.")),
+                  div(class = "tw-hint", "Click to inspect one cell. Repeated clicks cycle through overlapping dots. Drag a box to highlight all cells inside, including ties.")),
               div(class = "tw-reader",
                   tags$label("for" = ns("tw_angle"), "Turn the ruler ", span("data-tw" = "angle")),
                   tags$input(type = "range", id = ns("tw_angle"), min = -180, max = 180, step = "any", value = 0),
@@ -90,7 +90,7 @@ pl_two_ui <- function(ns) {
           div(class = "pl-note", "Next, keep this barcode selected and inspect the full PCA. Adding genes changes the fitted direction and what counts as total variation.")))
 }
 
-pl_two_server <- function(input, output, session, active, gene, barcode, pick, source_token = NULL) {
+pl_two_server <- function(input, output, session, active, gene, barcode, pick, source_token = NULL, selections=NULL) {
   last <- reactiveVal(NULL)
   failure <- reactiveVal(NULL)
   if (!is.null(source_token)) observeEvent(source_token(), {
@@ -153,12 +153,23 @@ pl_two_server <- function(input, output, session, active, gene, barcode, pick, s
   })
   observe({
     m <- valid()
-    if (!is.null(m)) send(token = m$model$token, barcode = barcode(), gene = gene())
+    if (!is.null(m)) {
+      chosen <- if (is.function(selections$focus)) selections$focus()$ids
+      send(token=m$model$token,barcode=barcode(),gene=gene(),
+           marked=as.list(which(m$model$ids %in% chosen)-1L))
+    }
   })
   observeEvent(input$tw_pick, {
     event <- input$tw_pick
     m <- valid()
     if (is.null(m) || !identical(event$token, m$model$token)) return()
+    if (isTRUE(event$box) && is.function(selections$set_focus)) {
+      ids <- unique(as.character(unlist(event$ids,use.names=FALSE)))
+      req(all(ids %in% m$model$ids))
+      selections$set_focus(ids,paste("Two-gene PCA",paste(m$model$genes,collapse=" and ")),"two-gene",m$model$genes)
+      if (!length(ids)) showNotification("No cell centers in that box.",type="message")
+      return()
+    }
     if (length(event$barcode) == 1L && event$barcode %in% m$model$ids) pick(barcode = event$barcode)
     if (length(event$gene) == 1L && event$gene %in% m$model$genes) pick(gene = event$gene)
   })

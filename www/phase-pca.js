@@ -45,6 +45,7 @@
     }
     Shiny.setInputValue(data.webgl, webGL);
     if (el.p1Click) el.removeListener("plotly_click", el.p1Click);
+    if (el.p1Select) el.removeListener("plotly_selected", el.p1Select);
     if (el.p1Record) el.removeListener("plotly_relayout", el.p1Record);
     el.p1Click = function (event) {
       const pt = event.points && event.points[0];
@@ -60,6 +61,13 @@
         camera: l.scene ? l.scene.camera : null,
         x: l.xaxis ? l.xaxis.range.slice() : null, y: l.yaxis ? l.yaxis.range.slice() : null});
     };
+    el.p1Select = function (event) {
+      if (!event || !event.points) return;
+      // Only the first trace represents cells. The orange triangle has no barcodes.
+      const ids = event.points.filter(p => p.curveNumber === 0).map(p => p.data.customdata[p.pointNumber]);
+      if (ids.length) Shiny.setInputValue(data.input, {fit:data.id, view:data.view, field:"population", ids}, {priority:"event"});
+    };
+    el.on("plotly_selected", el.p1Select);
     el.on("plotly_click", el.p1Click);
     el.on("plotly_relayout", el.p1Record);
     el.p1Record();

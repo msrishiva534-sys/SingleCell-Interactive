@@ -65,6 +65,7 @@ pl_features_ui <- function(ns) {
   pl_layer_gate(ns, div(class = "pl-card pl-layer",
     h4(class = "pl-question", "Why does this gene enter or miss PCA?"),
     uiOutput(ns("fs_head"), class = "pl-state"),
+    uiOutput(ns("fs_marker_action")),
     pl_layer_detail(ns("fs_math"), "Show the math · observed versus expected",
       "Rebuild the pooled share, one barcode’s contribution and the gene’s rank.",
       uiOutput(ns("fs_calc")), pl_layer_actions(ns, "fs_calc"),
@@ -204,8 +205,8 @@ pl_layers_server <- function(input, output, session, active, gene, barcode, pick
     z[match(b(), z$barcode), , drop = FALSE]
   })
   median_target <- reactive(stats::median(checked()$expr$totals))
-  # A log illustration and the fitted input differ for pooled factors and both residuals.
-  separate <- reactive(isTRUE(checked()$expr$method %in% c("scran", "pearson", "sct")))
+  # Preserve the log lesson and label it separately whenever PCA used a different input.
+  separate <- reactive(!pl_or(checked()$expr$method, "target_fixed") %in% pl_log_methods)
   output$nm_head <- renderUI({
     x <- focal()
     a <- checked()
@@ -336,6 +337,7 @@ pl_layers_server <- function(input, output, session, active, gene, barcode, pick
 
   mask <- reactive(pl_layer_mask(checked()))
   # A subsequent change of normalization may keep the SCT-selected feature IDs.
+  all_varying <- reactive(identical(checked()$normalization$info$feature_rule, "all_variable"))
   sct_mask <- reactive({
     rule <- checked()$normalization$info$feature_rule
     identical(checked()$expr$method, "sct") || any(grepl("sct", rule, ignore.case = TRUE))
@@ -349,17 +351,34 @@ pl_layers_server <- function(input, output, session, active, gene, barcode, pick
     id <- g()
     pl_deviance_terms(e, id)
   })
+  output$fs_marker_action <- renderUI({
+    a <- checked()
+    if (!is.null(a$normalization))
+      return(p(class="pl-rule","To change the marker list, return to the original run in Normalize first."))
+    requested <- g() %in% a$settings$include_genes
+    tagList(actionButton(ns("fs_marker_toggle"),
+      if (requested) paste("Let rank decide for",g()) else paste("Always include",g(),"in PCA")),
+      p(class="pl-rule","To choose several genes use Feature and PCA settings. Then click Run through PCA. ",
+        "The count ranking and other selected genes stay fixed. Groups built with this marker need separate evidence to confirm their identity."))
+  })
   output$fs_head <- renderUI({
     a <- checked()
     x <- feature()
     step <- function(text, value, tip) pl_layer_jump(ns("fs_math"), text, tip, value)
     div(`data-pl-gene` = g(), `data-pl-barcode` = if (length(barcode())) barcode() else "",
       strong(g()), " · ",
-      if (!x$selected) "Outside the selected mask. Still available for marker checks."
+      if (isTRUE(x$marker_requested) && !g() %in% a[["fit"]]$genes && isTRUE(x$zero_variance))
+        "Requested, but the values do not vary across these cells. This gene cannot separate them."
+      else if (isTRUE(x$marker_added) && g() %in% a[["fit"]]$genes)
+        "Used in PCA because you requested it. Its automatic rank is unchanged."
+      else if (isTRUE(x$marker_requested) && g() %in% a[["fit"]]$genes)
+        "Already included by the automatic rule. Your request does not give it extra weight."
+      else if (!x$selected) "Outside the selected mask. Still available for marker checks."
       else if (g() %in% a[["fit"]]$genes) "Used in the full PCA."
       else if (x$zero_variance) "Excluded because its input values do not vary."
       else "Selected. No fitted PCA is available.",
-      if (sct_mask()) p("The fitted genes come from SCTransform residual variance. Count deviance below is a separate diagnostic."),
+      if (all_varying()) p("PCA uses all varying genes. Count deviance below is a separate diagnostic.")
+      else if (sct_mask()) p("The fitted genes come from SCTransform residual variance. Count deviance below is a separate diagnostic."),
       div(class = "pl-flow",
         step("Pooled share", f(x$share), "Gene counts divided by all retained RNA counts"),
         step("Deviance", f(x$deviance), "Sum of departures from the common-share model"),
@@ -411,7 +430,9 @@ pl_layers_server <- function(input, output, session, active, gene, barcode, pick
           " is ", exact(m$cutoff), ". Include eligible scores at least ", exact(m$cutoff - 1e-10), ".")
         else "There is no positive cutoff."),
       p("A gene is treated as constant when its input range is at most 16 times machine precision times its largest absolute input. This avoids dividing by numerical noise."),
-      tags$code(sprintf("features <- pl_features(expr, n = %dL)", a$settings$n)),
+      tags$code(sprintf("features <- pl_features(expr, n = %dL%s)", a$settings$n,
+        if (length(a$settings$include_genes)) paste0(", include_genes = ",
+          paste(deparse(a$settings$include_genes), collapse=" ")) else "")),
       tags$br(), tags$code(sprintf("pl_deviance_terms(expr, %s)", encodeString(g(), quote = '"'))))
   })
 
@@ -433,8 +454,14 @@ pl_layers_server <- function(input, output, session, active, gene, barcode, pick
     m <- x$rows
     div(class = "pl-note",
       strong(paste0(f(sum(m$selected)), " / ", f(nrow(m)), " genes selected. ")),
-      if (sct_mask()) p("Teal marks the genes chosen by SCTransform residual variance. The dashed line marks the separate count-deviance cutoff."),
-      "Requested ", f(a$settings$n), ". ", f(x$eligible), " have eligible scores. ",
+      if (length(a$settings$include_genes))
+        p(f(sum(m$marker_added)), " genes added by request beyond the automatic list. ",
+          f(sum(m$marker_requested & !m$gene %in% a[["fit"]]$genes)), " requested genes are outside the fit. ",
+          "The ranking and dashed line still show the automatic count rule."),
+      if (all_varying()) p("This fit uses all varying genes. The dashed cutoff shows which genes a separate count-deviance selection would keep. It did not limit this fit.")
+      else if (sct_mask()) p("Teal marks the genes selected by SCTransform residual variance plus eligible markers you requested. The dashed line marks the separate count-deviance cutoff."),
+      if (all_varying() || sct_mask()) "For comparison only, the count-deviance rule requested " else "Requested ",
+      f(a$settings$n), ". ", f(x$eligible), " have eligible scores. ",
       if (x$eligible > 0) paste0(f(sum(m$at_cutoff)), " at the cutoff of ", f(x$cutoff),
         ", including all ties. ") else "No eligible scores. ",
       if (is.null(a$normalization))
@@ -490,6 +517,11 @@ pl_layers_server <- function(input, output, session, active, gene, barcode, pick
     rows <- data.frame(ID = m$gene, Name = meta$name[key], Rank = m$rank, Share = m$share,
       Deviance = m$deviance, Selected = yes(m$selected), Flat = yes(m$zero_variance),
       MT = ifelse(is.na(meta$is_mt[key]), "?", yes(meta$is_mt[key])))
+    if (length(a$settings$include_genes)) {
+      rows$Requested <- yes(m$marker_requested)
+      rows$Added <- yes(m$marker_added)
+      rows$Fitted <- yes(m$gene %in% a[["fit"]]$genes)
+    }
     pl_layer_table(rows, ns, "fs_rank", "gene", "fs_math", a$id, decimals = 4:5)
   })
 }

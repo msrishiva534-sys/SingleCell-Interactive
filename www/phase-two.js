@@ -34,6 +34,7 @@
     let m, points, selected, w, degrees, radius, sums, kept, focus, page = 0, filtered;
     const pick = change => Shiny.setInputValue(view.dataset.pick, {token:m.token, ...change}, {priority:"event"});
     const select = id => pick({barcode:id});
+    let boxStart = null, skipClick = false, marked = new Set();
     const open = (detail, target) => {
       detail.open = true;
       detail.querySelector("summary").focus({preventScroll:true});
@@ -167,7 +168,8 @@
       const tip = w.map(v => v*(c - 12)/Math.max(...w.map(Math.abs)));
       line([c-tip[0], c+tip[1]], [c+tip[0], c-tip[1]], blue, 1.8,[6,4]);
       [-1,1].forEach(j => line([c+tip[0],c-tip[1]], [c+tip[0]-9*w[0]+j*4*w[1],c-tip[1]+9*w[1]+j*4*w[0]], blue,2));
-      for (const p of points) dotAt(xy(p),points.length > 500 ? 2.5 : 4.5,"#627a9080");
+      points.forEach((p,i) => dotAt(xy(p),points.length > 500 ? 2.5 : 4.5,
+        marked.has(i) ? "#603895" : marked.size ? "#627a902e" : "#627a9080"));
       const C = [c,c], A = selected >= 0 && xy(points[selected]), B = focus && xy(focus.foot);
       if (focus) {
         line(C,A,ink,2); line(C,B,blue,4); line(B,A,rust,3);
@@ -205,13 +207,48 @@
       return hits;
     }
     const hint = find(".tw-hint"), help = hint.textContent;
+    // Use the same coordinates as draw(). One rectangle may contain many identical points.
+    const at = e => {
+      const rect = canvas.getBoundingClientRect();
+      return [e.clientX-rect.left,e.clientY-rect.top];
+    };
+    canvas.onpointerdown = e => {
+      if (!m || e.button !== 0) return;
+      skipClick = false;
+      boxStart = at(e);
+      canvas.setPointerCapture(e.pointerId);
+    };
+    canvas.onpointercancel = () => { boxStart = null; draw(); };
+    canvas.onpointerup = e => {
+      if (!boxStart || !m) return;
+      const [x,y] = boxStart, [a,b] = at(e);
+      boxStart = null;
+      draw();
+      if (Math.hypot(a-x,b-y) < 5) return;
+      skipClick = true;
+      const c = canvas.clientWidth/2, k = (c-26)/radius;
+      const ids = m.ids.filter((id,i) => {
+        const px = c+k*points[i][0], py = c-k*points[i][1];
+        return px >= Math.min(x,a) && px <= Math.max(x,a) && py >= Math.min(y,b) && py <= Math.max(y,b);
+      });
+      pick({box:true,ids});
+    };
     canvas.onpointermove = e => {
+      if (boxStart && m) {
+        const [x,y] = boxStart, [a,b] = at(e);
+        draw();
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#60389530"; ctx.fillRect(x,y,a-x,b-y);
+        ctx.strokeStyle = "#603895"; ctx.lineWidth = 1; ctx.strokeRect(x,y,a-x,b-y);
+        return;
+      }
       const hits = nearest(e), i = hits[0];
       hint.textContent = hits.length ? m.ids[i] + " · " + pt(points[i].map(fmt)) +
         (hits.length > 1 ? " · " + hits.length + " at this position" : "") : help;
     };
     canvas.onpointerleave = () => { hint.textContent = help; };
     canvas.onclick = e => {
+      if (skipClick) { skipClick = false; return; }
       const hits = nearest(e);
       if (hits.length) select(m.ids[hits[(hits.indexOf(selected)+1) % hits.length]]);
     };
@@ -329,6 +366,7 @@
     }
     return msg => {
       if (msg.clear) {
+        marked.clear(); boxStart = null;
         view.hidden = true;
         m = points = filtered = focus = null;
         hint.textContent = help;
@@ -338,6 +376,7 @@
         return;
       }
       if (msg.model) {
+        marked.clear(); boxStart = null;
         m = msg.model;
         ["center","divisor","sd","pc"].forEach(key => { m[key] = m[key].map(Number); });
         sums = {logs:[0,0], dev:[0,0], xx:0, xy:0, yy:0, total:0};
@@ -355,6 +394,7 @@
         search.value = ""; page = 0; filtered = points.map((_,i) => i);
         view.hidden = false;
       } else if (!m || msg.token !== m.token) return;
+      if (msg.marked) marked = new Set(msg.marked);
       selected = m.ids.indexOf(msg.barcode);
       ["x","y"].forEach((key,j) => {
         el(key).textContent = key.toUpperCase() + " · " + m.genes[j];

@@ -40,9 +40,12 @@ pl_pca_body <- function(ns, a, interactive_plot) {
                                      if (d == 1) "component." else "components."),
             selectInput(ns("p1_colour"), "Colour points by", c("Selected gene · input" = "gene",
                         "Cell total · counts" = "total"), selectize = FALSE, width = "180px")),
+          p(class = "small-muted", "Each dot is a cell. Each axis scores one pattern of gene expression. Nearby dots have similar scores on these axes. Darker dots have a higher value for the chosen colour scale."),
+          p(class="small-muted",if (interactive_plot) "In 2D use Box Select or Lasso Select in the toolbar to highlight a group. In 3D drag to rotate."
+            else "Drag around several dots to highlight them. Click one to inspect it."),
           conditionalPanel(paste0("!(", canvas, ")"),
             if (interactive_plot) plotly::plotlyOutput(ns("p1_scene"), height = "365px", fill = FALSE)
-            else tagList(plotOutput(ns("p1_flat"), height = "345px", click = ns("p1_hit")),
+            else tagList(plotOutput(ns("p1_flat"), height = "345px", click = ns("p1_hit"),brush=pl_brush(ns,"p1_flat")),
                          p("Using base graphics. The optional R package plotly adds an interactive 2D toolbar."))),
           conditionalPanel(canvas, uiOutput(ns("p1_orbit"))),
           uiOutput(ns("p1_coords")),
@@ -61,11 +64,15 @@ pl_pca_body <- function(ns, a, interactive_plot) {
           h4("How much detail survives?"),
           if (d > 1) sliderInput(ns("p1_k"), "Keep the first… (PCs)", 1L, d, min(2L, d), step = 1L, width = "100%")
           else p("Keeping the only fitted component."),
-          p(class = "small-muted", "This changes the reconstruction below. The plot always shows its chosen axes."),
+          p(class = "small-muted", "Move the slider to see how much of this cell’s profile you can rebuild. The plotted axes stay fixed."),
           uiOutput(ns("p1_triangle")),
           details("Show the math · distance and variance",
             "Squares add because the fitted directions are perpendicular. The whole fit supplies the denominator.",
             uiOutput(ns("p1_geometry"))))),
+      details("Which cells are poorly represented by these PCs?",
+        "The score plot can hide differences in other genes. Each bar counts cells. Moving right means the first PCs keep a larger share of a cell’s squared distance from the average cell.",
+        actionButton(ns("p1_check_cells"),"Measure all cells"),
+        uiOutput(ns("p1_distribution"))),
       details("Inspect each component", "One row per fitted PC in decreasing variance order. Choose a PC to inspect its gene weights below. Blue bars mark the PCs kept for reconstruction.",
               uiOutput(ns("p1_components")))),
     div(class = "pl-card", id = ns("p1_weights"),
@@ -151,6 +158,13 @@ pl_input_trace <- function(a, gene, barcode) {
     return(tagList(title, p("Natural log = ln(1 + ", num(y), " × ", num(e$target),
                             " / ", num(n), ") = ", num(value), ".")))
   }
+  if (identical(e$method, "freeman_tukey")) {
+    # The score uses the transformed value. Keep the log reference out of this calculation.
+    x <- y * (e$target / n)
+    return(tagList(title,
+      p("Scaled count x = ", num(y), " × ", num(e$target), " / ", num(n), " = ", num(x), "."),
+      p("√x + √(x + 1) − 1 = ", num(sqrt(x)), " + ", num(sqrt(x + 1)), " − 1 = ", num(value), ".")))
+  }
   if (is.null(info)) return(tagList(title, p("Model parameters are unavailable for this saved fit.")))
   if (identical(e$method, "scran")) {
     factor <- info$scran$factors[[barcode]]             # Pooling supplies a mean-one divisor for this cell.
@@ -202,10 +216,10 @@ pl_pca_triangle <- function(tr, f, k) {
       tags$circle(cx = x, cy = y, r = 5, fill = "#bf502c"),
       tags$text(x = 38, y = 175, 'text-anchor' = "middle", "Mean"),
       if (radius > 0) tags$text(x = x, y = y - 10, 'text-anchor' = "middle", "Cell")),
-    div(strong("Full-space lengths"), p("Mean to cell ", strong(len(tr$total))),
+    div(strong(if (k == 1) "Keeping PC1" else paste("Keeping the first", k, "PCs")), p("Mean to cell ", strong(len(tr$total))),
         p(class = "p1-blue", "Kept ", strong(len(tr$kept))),
         p(class = "p1-rust", "Residual ", strong(len(tr$residual))))),
-    p(class = "small-muted", "The dashed line is the residual. Its length tells you how far the projection missed this cell."),
+    p(class = "small-muted", "The diagonal uses all genes in this fit. Blue shows how much distance the kept PCs capture. The dashed line shows what they miss."),
     lapply(list(list("This cell · squared distance", tr$kept, tr$total),
                 list("All cells · variance", retained, f$total_variance)), function(z) {
       pct <- if (z[[3]] > 0) max(0, min(100, 100 * z[[2]] / z[[3]])) else 0
@@ -213,7 +227,7 @@ pl_pca_triangle <- function(tr, f, k) {
           div(span(style = sprintf("width:%.6f%%", pct))))
     }),
     p(class = "small-muted", strong(pl_pca_pct(max(0, f$total_variance - retained), f$total_variance)),
-      " of variance is left out across all cells. This uses the squared residual lengths of every cell."))
+      " of variance is left out across all cells. The first bar compares squared distances for this cell alone. The second uses the sums across all cells."))
 }
 
 # The selected cell's projection here is restricted to the visible axes.
@@ -229,11 +243,13 @@ pl_pca_plot <- function(v, ns) {
   text <- htmltools::htmlEscape(rownames(v$s))
   for (j in seq_len(d)) text <- paste0(text, "<br>", colnames(v$s)[j], " ", signif(v$s[, j], 6))
   text <- paste0(text, "<br>", htmltools::htmlEscape(v$label), " ", signif(v$color, 6))
+  alpha <- v$alpha
+  if (d<3L && length(v$highlight)) alpha <- ifelse(rownames(v$s) %in% v$highlight,v$alpha,.10*v$alpha)
   p <- do.call(plotly::plot_ly, c(xyz(v$s), list(type = type, mode = "markers",
     source = ns("p1_scene"), text = text, hoverinfo = "text", customdata = rownames(v$s),
     marker = list(color = unname(v$color), colorscale = cols, cmin = min(v$color),
                   cmax = if (diff(range(v$color)) > 0) max(v$color) else min(v$color) + 1,
-                  size = v$size, opacity = v$alpha, showscale = FALSE))))
+                  size = v$size, opacity = alpha, showscale = FALSE))))
   if (!is.na(v$i)) {
     point <- unname(v$s[v$i, ])
     foot <- point
@@ -253,15 +269,18 @@ pl_pca_plot <- function(v, ns) {
     p <- plotly::layout(p, xaxis = axis(1), yaxis = y)
   }
   p <- plotly::layout(p, showlegend = FALSE, uirevision = v$view, transition = list(duration = 0),
+                      meta = list(plColour=list(label=v$label,low=signif(min(v$color),5),high=signif(max(v$color),5),
+                                                 ramp=c("#accad4","#358d95","#103f5a"))),
                       margin = list(l = if (d == 2) 54 else 12, r = 14, b = if (d < 3) 48 else 10, t = 16))
   p <- plotly::config(p, displaylogo = FALSE, responsive = TRUE, displayModeBar = TRUE,
-                      modeBarButtonsToRemove = c("select2d", "lasso2d", "sendDataToCloud"))
+                      # Plotly expects an array. The visible Save PNG action includes the scale.
+                      modeBarButtonsToRemove = c("sendDataToCloud","toImage"))
   htmlwidgets::onRender(p, "function(el, x, data) {window.plPcaScene(el, data);}",
                          data = list(id = v$id, view = v$view, input = ns("p1_pick"),
                                      webgl = ns("p1_webgl"), camera = ns("p1_camera")))
 }
 
-pl_pca_server <- function(input, output, session, active, gene, barcode, pick) {
+pl_pca_server <- function(input, output, session, active, gene, barcode, pick, selections=NULL) {
   ns <- session$ns
   interactive_plot <- nzchar(system.file(package = "plotly")) && requireNamespace("plotly", quietly = TRUE)
   output$p1_body <- renderUI({
@@ -278,7 +297,14 @@ pl_pca_server <- function(input, output, session, active, gene, barcode, pick) {
   observeEvent(input$p1_pick, {
     event <- input$p1_pick
     a <- active()
-    req(!is.null(a$fit), identical(event$fit, a$id), is.character(event$id), length(event$id) == 1L)
+    req(!is.null(a$fit), identical(event$fit, a$id))
+    if (identical(event$field,"population")) {
+      req(identical(event$view,view()$view),is.function(selections$set_focus))
+      ids <- unique(as.character(unlist(event$ids,use.names=FALSE)))
+      req(length(ids),all(ids %in% rownames(a$fit$scores)))
+      return(selections$set_focus(ids,paste("PCA",paste(colnames(view()$s),collapse=" and ")),"pca"))
+    }
+    req(is.character(event$id), length(event$id) == 1L)
     switch(event$field,
       gene = if (event$id %in% a$fit$genes) pick(gene = event$id),
       barcode = if (event$id %in% rownames(a$fit$scores)) pick(barcode = event$id),
@@ -294,6 +320,39 @@ pl_pca_server <- function(input, output, session, active, gene, barcode, pick) {
     barcode()
   })
   tr <- reactive(pl_triangle(active()$expr, fit(), cell(), k()))
+  # This optional calculation uses the fitted matrix once. Moving the slider reuses the denominators.
+  coverage <- reactiveVal(NULL)
+  observeEvent(input$p1_check_cells,{
+    a <- req(active())
+    req(a$fit)
+    if (!identical(coverage()$key,a$key))
+      withProgress(message="Measuring each cell’s distance",value=.5,
+        coverage(list(key=a$key,total=pl_pca_totals(a$expr,a$fit))))
+  })
+  fractions <- reactive({
+    z <- req(coverage())
+    req(identical(active()$key,z$key))
+    pl_pca_percent(fit(),z$total,k())
+  })
+  output$p1_distribution <- renderUI({
+    x <- fractions()
+    tagList(p("First ",k()," PCs · ",sum(!is.finite(x))," cells at the mean have no percentage. Move the slider to change the reconstruction. The fitted PCA stays fixed."),
+      p("Drag across the low end to follow cells with more detail outside these PCs. A low percentage can reflect noise or a pattern shared by few cells. Check other genes and RNA totals before deciding."),
+      plotOutput(ns("p1_fraction"),height=210,brush=pl_brush(ns,"p1_fraction","x")))
+  })
+  fraction_plot <- renderPlot({
+    x <- fractions()
+    validate(need(any(is.finite(x)),"No cell differs from the average."))
+    graphics::par(mar=c(4,4,1,1))
+    graphics::hist(x[is.finite(x)],breaks=seq(0,100,by=2),main="",col="#216e88",border="white",
+      xlab="Squared distance kept for each cell (%)",ylab="Cells",xlim=c(0,100))
+    point <- x[barcode()]
+    if (length(point) && is.finite(point)) graphics::abline(v=point,col="#c5552a",lwd=2)
+  })
+  output$p1_fraction <- pl_region_output(input,"p1_fraction",selections,fraction_plot,function() {
+    x <- fractions()
+    pl_region_points(names(x),x,label=paste("Squared distance kept by the first",k(),"PCs (%)"))
+  })
   series <- reactive({
     e <- active()$expr
     ids <- rownames(fit()$scores)
@@ -341,6 +400,7 @@ pl_pca_server <- function(input, output, session, active, gene, barcode, pick) {
     output$p1_scene <- plotly::renderPlotly({
       v <- view()
       req(!software())
+      if (is.function(selections$focus)) v$highlight <- selections$focus()$ids
       pl_pca_plot(v, ns)
     })
   } else {
@@ -349,7 +409,7 @@ pl_pca_server <- function(input, output, session, active, gene, barcode, pick) {
       v <- view()
       data.frame(id = rownames(v$s), x = v$s[, 1], y = if (ncol(v$s) > 1) v$s[, 2] else 0)
     })
-    output$p1_flat <- renderPlot({
+    flat_plot <- renderPlot({
       v <- view()
       xy <- flat()
       palette <- grDevices::colorRampPalette(c("#accad4", "#103f5a"))(100)
@@ -364,6 +424,10 @@ pl_pca_server <- function(input, output, session, active, gene, barcode, pick) {
         graphics::lines(c(0, x, x, 0), c(0, 0, y, 0), col = "#c5552a")
         graphics::points(x, y, pch = 16, col = "#da5928", cex = 1.5)
       }
+    })
+    output$p1_flat <- pl_region_output(input,"p1_flat",selections,flat_plot,function() {
+      d <- flat()
+      pl_region_points(d$id,d$x,d$y,"PCA scores")
     })
     observeEvent(input$p1_hit, {
       hit <- nearPoints(flat(), input$p1_hit, xvar = "x", yvar = "y", maxpoints = 1)
@@ -397,9 +461,14 @@ pl_pca_server <- function(input, output, session, active, gene, barcode, pick) {
       else tagList(p(strong(class = "p1-rust", rownames(s)[i]), " · ",
                     paste(colnames(s), signif(s[i, ], 5), collapse = " · ")),
                    p(class = "small-muted", strong("Visible axes only. "),
-                     if (ncol(s) > 1) paste("Orange lines connect the mean, the projection onto",
-                                            paste(head(colnames(s), -1), collapse = " and "), "and the cell.")
-                     else "One axis shows the score from the mean."),
+                     if (ncol(s) == 1) "One axis shows the score from the mean."
+                     else tagList(
+                       paste0("The orange triangle traces the distance from the average cell to this cell using ",
+                              paste(colnames(s), collapse = " and "), "."),
+                       # Reversing the axes preserves distance, but simply counting them is insufficient.
+                       if (setequal(colnames(s), pcs()[seq_len(k())]))
+                         " Its diagonal represents the same distance as the blue side on the right because both use exactly these axes."
+                       else " The blue side on the right uses a different set of axes. The lengths can differ.")),
                    if (length(overlap) > 1) tags$details(tags$summary(length(overlap), " cells share these coordinates"),
                      p(paste(rownames(s)[overlap], collapse = ", ")), p("Choose by barcode in the cell table."))))
   })

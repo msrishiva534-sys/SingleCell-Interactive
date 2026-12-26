@@ -157,7 +157,9 @@ pl_graph_server <- function(input, output, session, ctx) {
         uiOutput(ns("gr_summary")),
         pl_math(ns("gr_scree_math"), "How much variation enters this graph?",
           uiOutput(ns("gr_variance")), plotOutput(ns("gr_scree"), height = "245px")),
-        div(class = "pl-grid", plotOutput(ns("gr_hist_w"), height = 200), plotOutput(ns("gr_hist_d"), height = 200)),
+        p("Drag across a range of link values. On the left, both cells on a matching connection are highlighted. On the right, you get the cells that list a neighbor at that distance. Each cell is counted once in your selection."),
+        div(class = "pl-grid", plotOutput(ns("gr_hist_w"), height = 200,brush=pl_brush(ns,"gr_hist_w","x")),
+            plotOutput(ns("gr_hist_d"), height = 200,brush=pl_brush(ns,"gr_hist_d","x"))),
         pl_math(ns("gr_all_math"), "Show the math · local scale and weight sums", uiOutput(ns("gr_scale")))),
       div(class = "pl-card",
         h4(class = "pl-sub", "Compare with a baseline graph"),
@@ -236,13 +238,13 @@ pl_graph_server <- function(input, output, session, ctx) {
       p(class = "small-muted", "Search: ", g$search, ". Cells with a tie at the k-th distance: ", length(g$boundary_ties),
         if (length(g$boundary_ties)) paste0(" (", paste(utils::head(g$boundary_ties, 5), collapse = ", "), if (length(g$boundary_ties) > 5) ", …" else "", ")")))
   })
-  output$gr_hist_w <- renderPlot({
+  weight_hist <- renderPlot({
     g <- graph()
     graphics::par(mar = c(3.6, 3.6, 2, 1), mgp = c(2.1, .6, 0), las = 1, cex = .85)
     graphics::hist(g$G@x, breaks = 30, col = PL_SERIES[1], border = "white", main = "Symmetric edge weights",
                    xlab = "Weight (0 to 1, unitless)", ylab = "Edges, counted twice")
   })
-  output$gr_hist_d <- renderPlot({
+  distance_hist <- renderPlot({
     g <- graph()
     graphics::par(mar = c(3.6, 3.6, 2, 1), mgp = c(2.1, .6, 0), las = 1, cex = .85)
     graphics::hist(g$dist, breaks = 30, col = PL_SERIES[3], border = "white", main = "Neighbor distances",
@@ -250,6 +252,12 @@ pl_graph_server <- function(input, output, session, ctx) {
     b <- ctx$barcode()
     if (isTRUE(b %in% g$ids)) graphics::abline(v = g$dist[match(b, g$ids), ], col = PL_SERIES[2], lwd = 1.5)
   })
+  output$gr_hist_w <- pl_region_output(input,"gr_hist_w",ctx,weight_hist,
+    function() structure(list(key=graph_key()),label="Cells joined by the selected weights"),
+    function(p,event) pl_link_ids(graph(),event,FALSE))
+  output$gr_hist_d <- pl_region_output(input,"gr_hist_d",ctx,distance_hist,
+    function() structure(list(key=graph_key()),label="Cells with a neighbor at the selected distances"),
+    function(p,event) pl_link_ids(graph(),event,TRUE))
   output$gr_scale <- renderUI({
     g <- graph(); b <- cell(); i <- match(b, g$ids)
     e <- pl_graph_edges(g, i)
@@ -425,6 +433,9 @@ pl_graph_server <- function(input, output, session, ctx) {
     # Update just this input so the 2D or 3D setting is preserved.
     updateSelectInput(session, "um_colour", choices = ch, selected = sel)
   }, ignoreInit = TRUE)
+  output$um_depth <- renderUI({
+    if (identical(input$um_colour,"total")) pl_depth_key(ctx$active(),ctx$barcode())
+  })
   output$um_body <- renderUI({
     if (!maps_ready()) return(NULL)
     tagList(
@@ -434,13 +445,17 @@ pl_graph_server <- function(input, output, session, ctx) {
           # Read the initial choices without making layout rendering depend on future color changes.
           selectInput(ns("um_colour"), "Colour by", isolate(colour_choices()), selected = isolate(pl_or(input$um_colour, "cluster")), width = "220px"),
           checkboxInput(ns("um_rings"), "Ring the graph neighbors", TRUE)),
+        uiOutput(ns("um_depth")),
+        uiOutput(ns("um_clusters")),
+        p(class = "small-muted", "Each dot is the same cell in both views. PCA axes show scores for gene patterns. UMAP axes give positions on a map. ",
+          "Look for the circled matches near the selected cell. Changing colour or hiding circles leaves the matches fixed."),
         div(class = "pl-grid",
           # Leave room for the toolbar, a wrapped cluster legend and all three axes.
           div(h5(class = "pl-sub", "A · PCA scores"), pl_map_output(ns, "um_pca", "490px")),
           div(h5(class = "pl-sub", "B · UMAP coordinates"), pl_map_output(ns, "um_map", "490px"))),
         uiOutput(ns("um_webgl_note")),
-        p(class = "small-muted", "Click a dot to select its cell everywhere. Box or lasso selection highlights a group without changing any fit. ",
-          "Dragging rotates or pans the camera only. Coordinates and overlaps stay fixed."),
+        p(class = "small-muted", "Click a dot to inspect one cell. In 2D, choose Box Select or Lasso Select in the plot toolbar and drag around the cells. ",
+          "Other cells fade in both plots. The buttons above the tabs let you save, compare or analyze the selection. In 3D, drag to rotate or use the cluster list to select cells."),
         uiOutput(ns("um_focus"))),
       div(class = "pl-card",
         h4(class = "pl-sub", "Graph neighbors versus nearby map points"),
@@ -452,7 +467,8 @@ pl_graph_server <- function(input, output, session, ctx) {
           selectizeInput(ns("um_partner"), "Compare with another retained cell",
             choices = isolate(if (isTRUE(ctx$barcode() %in% graph()$ids)) partner() else graph()$ids[1L])),
           uiOutput(ns("um_calc")), actionButton(ns("um_pair_open"), "Inspect this pair in Neighbors")),
-        div(class = "pl-grid", plotOutput(ns("um_hist"), height = 210), uiOutput(ns("um_seeds")))),
+        p(class = "small-muted", "Read left to right from no matches kept (0) to all kept (1). Each blue bar counts cells with that fraction of matching IDs. The orange line marks your cell. Drag over low fractions to highlight cells whose neighbors look different on this map. Check their original neighbors before interpreting separation."),
+        div(class = "pl-grid", plotOutput(ns("um_hist"), height = 210, brush=pl_brush(ns,"um_hist","x")), uiOutput(ns("um_seeds")))),
       pl_math(ns("um_opt"), "Optimizer settings and what each control changes", uiOutput(ns("um_settings"))),
       uiOutput(ns("um_check")))
   })
@@ -519,9 +535,12 @@ pl_graph_server <- function(input, output, session, ctx) {
     u <- current_map(); x <- local_rows(); g <- graph()
     tot <- sum(u$shared); links <- length(g$idx)
     tagList(
-      p(strong(cell()), " · ", strong(x$shared), " of its ", g$k, " graph neighbors are also among its ", g$k,
-        " nearest points in the ", u$dims, "D map. Local overlap = ", x$shared, " / ", g$k, " = ",
+      # Use the current graph and map lists, including any reduction in k for a small dataset.
+      p(strong(cell()), " · ", sprintf("Of this cell’s %d closest matches before drawing the map, %d are also among its %d closest dots on the %dD map.",
+                                      g$k, x$shared, g$k, u$dims),
+        " Local overlap = ", x$shared, " / ", g$k, " = ",
         pl_value(x$shared / g$k, "Share of graph neighbors kept nearby in the map", ns("um_math"), digits = 4), "."),
+      p("The table lists graph neighbors found using ", g$settings$npcs, " PCs. A nearby dot alone cannot confirm cell type."),
       p("Across all cells: ", fmt(tot), " / ", fmt(links), " links = ", strong(pl_pct(tot, links)), ". ",
         "Cells with no neighbors in common = ", fmt(sum(u$shared == 0)), ". This is one fit. Compare seeds below before generalizing."))
   })
@@ -568,13 +587,17 @@ pl_graph_server <- function(input, output, session, ctx) {
     pair(compared())                                           # Reuse both exact IDs for the high-dimensional gaps.
     updateTabsetPanel(session, "pill", selected = "Neighbors")
   })
-  output$um_hist <- renderPlot({
+  overlap_hist <- renderPlot({
     u <- current_map(); g <- graph()
     graphics::par(mar = c(3.6, 3.6, 2, 1), mgp = c(2.1, .6, 0), las = 1, cex = .85)
     graphics::hist(u$shared / g$k, breaks = seq(-0.5, g$k + 0.5) / g$k, col = PL_SERIES[1], border = "white",
                    main = sprintf("Local overlap across %s cells", fmt(length(u$ids))), xlab = "Shared IDs / k", ylab = "Cells")
     b <- ctx$barcode()
     if (isTRUE(b %in% g$ids)) graphics::abline(v = u$shared[[b]] / g$k, col = PL_SERIES[2], lwd = 2)
+  })
+  output$um_hist <- pl_region_output(input,"um_hist",ctx,overlap_hist,function() {
+    u <- current_map()
+    pl_region_points(u$ids,u$shared[u$ids]/graph()$k,label=paste0(dims(),"D UMAP neighbor overlap"))
   })
   output$um_seeds <- renderUI({
     g <- graph(); s <- seeds()
@@ -652,6 +675,35 @@ pl_graph_server <- function(input, output, session, ctx) {
     p <- reg$get(key)
     sprintf("Resolution %s · seed %s · %s groups", s$resolution, s$seed, if (is.null(p)) "?" else length(p$sizes))
   }
+  # Select the recorded membership, including any cells overlapping on the screen.
+  # Each menu value includes the partition key so a late click cannot select a new C1.
+  cluster_menu <- reactive({
+    p <- part()
+    if (is.null(p)) return(NULL)
+    n <- table(as.character(p$membership))
+    ids <- names(n)
+    ids <- ids[order(suppressWarnings(as.integer(sub("^C","",ids))),ids)]
+    data.frame(cluster=ids,value=paste0(active_part(),"/",ids),
+               label=paste(ids,"·",as.integer(n[ids]),"cells"))
+  })
+  output$um_clusters <- renderUI({
+    tab <- cluster_menu()
+    if (is.null(tab)) return(NULL)
+    div(class="pl-line",
+        selectizeInput(ns("um_groups"),"Select whole Leiden clusters",setNames(tab$value,tab$label),
+                       multiple=TRUE,options=list(placeholder="Choose one or more clusters")),
+        actionButton(ns("um_highlight"),"Highlight clusters"))
+  })
+  observeEvent(input$um_highlight,{
+    tab <- cluster_menu()
+    selected <- input$um_groups
+    if (!length(selected) || !all(selected %in% tab$value))
+      return(showNotification("Choose clusters from the current list.",type="message"))
+    chosen <- tab$cluster[tab$value %in% selected]
+    labels <- part()$membership
+    ctx$set_focus(names(labels)[labels %in% chosen],
+      paste("Leiden",paste(chosen,collapse=", "),"·",part_label(active_part())),"cluster")
+  })
   output$cl_status <- renderUI({
     if (is.null(graph())) return(span(class = "pl-block", "Waiting for the neighbor graph · build it on the Neighbors tab."))
     # Report a failed fit rather than treating it as a partition that was never requested.
