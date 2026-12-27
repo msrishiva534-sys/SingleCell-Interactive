@@ -46,11 +46,46 @@ run <- function() {
   stopifnot(app$get_js(part("order",".value")) == "file",
             app$get_js(part("raw",".checked")), !app$get_js(part("stencil",".checked")),
             grepl("Raw counts",read("methodTitle")), app$get_js(part("spread",".hidden")))
+  # Verify the key against the actual filtered PBMC matrix. The 13,863 displayed genes
+  # are not the 33,538 genes contributing to each depth.
+  check_axes <- function(mode, flat=FALSE) {
+    keys <- read("axes")
+    ordered_gene <- mode %in% c("genes", "both")
+    ordered_cell <- mode %in% c("cells", "both")
+    genes <- if (ordered_gene) "total UMIs across 1,064 displayed cells" else "Gene groups 1–8 · file order"
+    cells <- if (ordered_cell) "total UMIs across all 33,538 measured genes" else "Cell groups 1–8 · file order"
+    for (msg in c(genes,cells, if (mode!="file") "Equal totals keep file order",
+                  if (flat) "cells down" else "numbered axes")) {
+      if (!grepl(msg, keys, fixed=TRUE)) stop("Missing order explanation ",msg,". Saw ",keys)
+      if (!grepl(msg,app$get_js(part("canvas",".getAttribute('aria-label')")),fixed=TRUE))
+        stop("Missing order in the accessible map description ",msg)
+    }
+    stopifnot(grepl("Equal totals",keys,fixed=TRUE)==(mode!="file"))
+  }
+  change("order","both")
+  check_axes("both")
+  for (mode in c("genes","cells","both","file")) {
+    change("order",mode)
+    check_axes(mode)
+    change("view","map")
+    check_axes(mode,TRUE)
+    change("view","relief")
+  }
+  cat("PASS order notes for both axes and both map views, with the measured depth denominator\n")
   change("order","both")
   change("col","8")
   change("row","8")
   app$run_js(part("slice", ".open=true"))
   expect("Cell group 7", function() read("interval"))
+  stopifnot(grepl("Left to right",read("sliceGuide"),fixed=TRUE),
+            grepl("33,538 measured genes",read("sliceGuide"),fixed=TRUE),
+            grepl("1,064 displayed cells",read("sliceGuide"),fixed=TRUE))
+  change("order","genes")
+  stopifnot(grepl("file order",read("sliceGuide"),fixed=TRUE),
+            !grepl("33,538 measured genes",read("sliceGuide"),fixed=TRUE))
+  change("order","both")
+  change("col","8")
+  change("row","8")
   # This last interval starts at cell group 7, even with group 8 selected.
   # Independent Hermite midpoint from the three unscaled, measured block means.
   raw <- c(4.0704822101443, 5.18843008213374, 7.31759971522339)
@@ -225,6 +260,7 @@ run <- function() {
   change("view","variation")
   for (mode in c("both","genes","cells","file")) {
     change("order",mode)
+    check_axes(mode)
     stopifnot(grepl("reference variance",read("finding")), app$get_js(part("spread",".hidden")))
   }
   change("order","both")
@@ -242,6 +278,18 @@ run <- function() {
   action("nl_terrain")
   expect("Experimental preview.",timeout=300)
   expect("scTerrain",function() read("methodTitle"))
+  check_axes("both")
+  stopifnot(grepl("Left to right",read("gapGuide"),fixed=TRUE),
+            grepl("33,538 measured genes",read("gapGuide"),fixed=TRUE),
+            grepl("1,064 displayed cells",read("gapGuide"),fixed=TRUE),
+            grepl("Top to bottom",read("fitGuide"),fixed=TRUE))
+  for (mode in c("cells","file","genes","both")) {
+    change("order",mode)
+    check_axes(mode)
+    desc <- app$get_js(part("gapPlot",".getAttribute('aria-label')"))
+    stopifnot(grepl("33,538 measured genes",desc,fixed=TRUE)==(mode %in% c("cells","both")),
+              grepl("1,064 displayed cells",desc,fixed=TRUE)==(mode %in% c("genes","both")))
+  }
   stopifnot(app$get_js(part("method",".value"))=="Terrain", app$get_js(part("order",".value"))=="both",
             app$get_js(part("fixedPanel",".hidden")), !app$get_js(part("fitPanel",".hidden")),
             grepl("shared count scale",read("legend"),fixed=TRUE))
@@ -298,6 +346,7 @@ run <- function() {
   stopifnot(grepl("Cell group 4, gene group 8",read("fitTitle"),fixed=TRUE))
   change("view","relief")
   change("movement","movement")
+  check_axes("both")
   stopifnot(grepl("0.6932",read("finding"),fixed=TRUE), app$get_js(part("row",".value"))=="4")
   change("movement","fitted")
   app$run_js(part("slice",".open=true"))
@@ -345,8 +394,25 @@ run <- function() {
   expect("verified UMI counts")
   action("nl_start")
   expect("80 cells")
+  change("order","both")
+  stopifnot(grepl("80 displayed cells",read("axes"),fixed=TRUE),
+            !grepl("33,538 measured genes",read("axes"),fixed=TRUE))
+  change("order","file")
   expect("confirmed UMI")
   stopifnot(!nzchar(read("bars")), !grepl("1,064 cells",view(),fixed=TRUE))
+  # Check the independently saved layer using the original input order.
+  action("fit")
+  expect("Ready ·", function() app$get_js("document.getElementById('explore-fit_status').innerText"), 120)
+  expect("Inspect fitted stencil", function() app$get_js("document.getElementById('explore-nl_fitted').innerText"))
+  action("nl_fit")
+  expect("eligible genes present in the saved layer")
+  stopifnot(app$get_js(part("method",".value"))=="Active",app$get_js(part("order",".value"))=="both")
+  for (mode in c("file","cells","genes","both")) {
+    change("order",mode)
+    stopifnot(grepl("80 displayed cells",read("axes"),fixed=TRUE)==(mode %in% c("genes","both")),
+              grepl("measured genes",read("axes"),fixed=TRUE)==(mode %in% c("cells","both")))
+  }
+  cat("PASS order and membership notes for an actual saved layer\n")
   action("np_try")
   expect("LYZ", function() app$get_js("document.getElementById('explore-np_chart').innerText"))
   app$set_inputs("explore-target_fixed"=5000)

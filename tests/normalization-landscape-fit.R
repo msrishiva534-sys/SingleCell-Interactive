@@ -30,7 +30,18 @@ inspect <- function(active, expected, label) {
   means <- unlist(lapply(r,function(i) vapply(c,function(k)
     mean(as.matrix(expect[k,i,drop=FALSE])),numeric(1))))
   stopifnot(length(means)==64L,max(abs(means-z$orders$both$values$Active))<1e-9)
+  # Each range is checked against the actual sampled cells and overlapping genes, including ties.
+  stopifnot(identical(z$measured, nrow(y)),z$n == 128L, z$n < z$eligible)
+  check_ranges <- function(v, idx, shown) {
+    expect <- unlist(lapply(idx,function(k) range(v[k])),use.names=FALSE)
+    stopifnot(identical(as.numeric(expect),as.numeric(unlist(shown))))
+  }
+  check_ranges(Matrix::colSums(y),r,z$orders$both$depth)
+  check_ranges(Matrix::rowSums(y[ids,,drop=FALSE]),c,z$orders$both$totals)
   html <- as.character(pl_landscape_view(z))
+  msg <- paste0("Showing 128 sampled from ",format(z$eligible,big.mark=",",trim=TRUE)," eligible cells")
+  if (!grepl(msg,html,fixed=TRUE)) stop("The size message must say ", msg)
+  stopifnot(grepl("eligible genes present in the saved layer",html,fixed=TRUE))
   stopifnot(grepl("Fitted",html,fixed=TRUE), !grepl(colnames(y)[1],html,fixed=TRUE),
             !grepl(rownames(y)[1],html,fixed=TRUE))
   cat("PASS saved", label, "matches all 64 blocks on", z$genes, "available genes\n")

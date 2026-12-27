@@ -758,13 +758,19 @@
       for (const [key, button] of Object.entries(bars))
         button.setAttribute("aria-pressed", String(compare && method === key));
       set("percent", ui.cut.value + "%");
-      const cells = ["both","cells"].includes(order) ? "low to high cell total" : "file order";
-      const genes = ["both","genes"].includes(order) ? "low to high gene total" : "file order";
-      set("axes", "Across · " + b + " gene groups (" + genes + "). Down · " + b + " cell groups (" + cells + "). " +
-        (movement ? "Height is the average absolute change from " + from + " in counts per stack." :
-          variation ? "Each point compares variation with a shuffle." :
-          "Each dot is an average for one group of cells and one group of genes. Zeros count.") +
-        " Select a block on the plot or use the group numbers below.");
+      // Label the exact raw-count ranks. Cell depth includes genes hidden by the display filter.
+      const countUnit = data.technical ? "UMIs" : "counts";
+      const genes = ["both","genes"].includes(order) ?
+        "total " + countUnit + " across " + count(data.n) + " displayed cells, low to high" : "file order";
+      const cells = ["both","cells"].includes(order) ?
+        "total " + countUnit + " across all " + count(data.measured) + " measured genes, low to high" : "file order";
+      const tie = order === "file" ? "" : " Equal totals keep file order and can span multiple groups.";
+      set("geneOrder", "Gene groups 1–" + b + " · " + genes + ".");
+      set("cellOrder", "Cell groups 1–" + b + " · " + cells + ".");
+      set("readOrder", (flat ? "Read genes across and cells down." : "Follow the numbered axes from 1 to " + b + " as you rotate.") + tie);
+      set("heightKey", movement ? "Height is the average absolute change from " + from + " in counts per stack." :
+        variation ? "Height compares observed variation with a shuffle." :
+        "Each block averages one group of cells and one group of genes, including zero counts.");
       const change = movement || !compare ? layers[0].heights : risk ? m.contribution[method] :
         signed ? layers[1].heights.map(Math.abs) :
           layers[0].heights.map((v,i) => Math.abs(v - layers[1].heights[i]));
@@ -814,6 +820,7 @@
       const unitsY = movement ? "mean absolute count change" : variation ? "ratio to shuffled variance" :
         !compare ? "mean raw count" : method === "Equal" ? "mean share (0 to 1)" :
         signed ? "mean signed residual" : fittedCounts ? "mean fitted count" : "mean transformed height";
+      const lineOrder = "Fix gene group " + (j+1) + " of " + b + " (" + genes + "). Left to right, cell groups 1–" + b + " · " + cells + "." + tie;
       set("sliceTitle", "Follow gene group " + (j+1) + " across cell groups");
       if (ui.slice.open && active) {
         const values = m.cells.map((_,r) => active.values[r*b+j]);
@@ -821,8 +828,7 @@
         const coefficients = cubics(values)[start];
         const fmt = v => String(+v.toPrecision(8));
         const powers = ["","t","t²","t³"];
-        set("sliceGuide", thisLayer + " · gene group " + (j+1) + ". Read the marked line from the surface left to right here. " +
-          "Across · cell group. Up · " + unitsY + " in original units. The dots are block values. " +
+        set("sliceGuide", thisLayer + " · " + lineOrder + " Up · " + unitsY + " in original units. The dots are block values. " +
           "The curve estimates heights between groups." +
           (fittedCounts && shown.length === 2 ? " Orange dashes show raw counts. The solid teal line and the equation use the fitted counts." : ""));
         set("interval", "Cell group " + (start+1) + " starts the shaded interval at t = 0 (height " +
@@ -840,7 +846,7 @@
         const delta = countGaps(m,b,j,method);
         const fmt = v => (v>0 ? "+" : "") + number(v);
         set("gapTitle","Change along gene group " + (j+1));
-        set("gapGuide","Fitted minus raw, in counts per stack. Above zero means the fitted surface rose.");
+        set("gapGuide",lineOrder + " Fitted minus raw, in counts per stack. Above zero means the fitted count is higher.");
         set("gapReadout","Cell group " + (i+1) + "  ·  " + fmt(delta[i]) + " counts");
         ui.gapPlot.setAttribute("aria-label",ui.gapTitle.textContent+". "+ui.gapGuide.textContent+" "+
           delta.map((v,k) => "Cell group "+(k+1)+" "+fmt(v)).join(". "));
@@ -883,10 +889,10 @@
           " · " + r.above + " blocks in " + r.groups + " " + island;
       }).join("   /   ");
       set("islands", empty ? "No measurable movement above 10⁻¹² counts. No islands." :
-        lines && shown.length ? summary + ". Dark dots meet the cutoff." +
+        lines && shown.length ? summary + ". Count from the tallest down, including ties at the cutoff. Dark dots meet it." +
         (movement ? " Only changes above 10⁻¹² counts can join an island." : "") +
         (flat ? "" : " Pale lines on the floor trace the contours above.") : "");
-      ui.canvas.setAttribute("aria-label", ui.axes.textContent + (canArrange ? " " + ui.spacing.textContent : "") + " " + ui.legend.textContent + " " + ui.islands.textContent);
+      ui.canvas.setAttribute("aria-label", [ui.geneOrder,ui.cellOrder,ui.readOrder,ui.heightKey].map(el => el.textContent).join(" ") + (canArrange ? " " + ui.spacing.textContent : "") + " " + ui.legend.textContent + " " + ui.islands.textContent);
       set("methodTitle", variation ? "Where is there extra variation?" : thisLayer);
       let formula = formulas[method];
       if (method === "Active") formula = formulas[data.active] ||
@@ -929,7 +935,7 @@
         const asShare = value => number(10000*value) + " per 10,000";
         set("fitTitle",block);
         set("fitGuide","Mean counts per cell and gene" + (method === "TerrainLog" ? " before the log step" : "") +
-          ". All three bars start at zero and use the same scale.");
+          ". Top to bottom, observed, gene-only, then scTerrain. All three bars start at zero and use the same scale.");
         for (const [key,value] of [["rawBar",obs],["baseBar",base],["fitBar",fitted]]) {
           set(key+"Label",fitNumber(value));
           ui[key].style.width = (100*value/peak) + "%";
@@ -954,7 +960,7 @@
           movement ? "How much moved in each direction?" : "Why can the surfaces overlap?");
         set("splitBasis", "From " + (fromGene ? "gene-only" : "observed") + " to " +
           (method === "GeneFit" ? "gene-only" : "scTerrain") + ". " +
-          "Each side adds the shifts in one direction and divides by all " +
+          "Left shows decreases and right shows increases. Each side adds the shifts in one direction and divides by all " +
           count(m.cells[i]*m.genes[j]) + " stacks here.");
         set("higherLabel", "Up " + number(up));
         set("lowerLabel", "Down " + number(down));
@@ -975,7 +981,7 @@
         const selected = m.cells[i]*m.genes[j];
         const totalZeros = selected - m.detected[k];
         set("zeroBasis",count(totalZeros) + " of " + count(selected) + " stacks here recorded zero. " +
-          "Each bar shows the share of that fit’s counts assigned to those stacks, from 0% to 100%.");
+          "Gene-only above, scTerrain below. Each bar shows the share of that fit’s counts assigned to those stacks, from 0% to 100%.");
         const zeroBars = [["zeroBase", v.geneZero[k], base], ["zeroFit", v.givenZero[k], fitted]];
         const parts = zeroBars.map(([key,zeroAmount,total]) => {
           const value = assignedPercent(zeroAmount,total);

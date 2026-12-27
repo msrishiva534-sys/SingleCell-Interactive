@@ -7,6 +7,11 @@
 .pl-landscape [hidden] { display: none !important }
 .pl-landscape .nl-main { display: grid; grid-template-columns: minmax(0,1fr) minmax(276px,32%); gap: 18px }
 .pl-landscape .nl-figure { min-width: 0 }
+.pl-landscape .nl-order-key { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr));
+  gap: 3px 16px; padding: 10px 14px; border-left: 3px solid #117269; margin: 8px 0 6px;
+  background: #eef6f5; color: #183f4b; overflow-wrap: anywhere }
+.pl-landscape .nl-order-key strong { font-weight: 600 }
+.pl-landscape .nl-order-key span { grid-column: 1 / -1; color: #34545e; font-size: 13px }
 .pl-landscape canvas { width: 100%; height: 375px; display: block; background: #fbfcfa; border-radius: 9px }
 .pl-landscape .nl-tools { display: flex; flex-wrap: wrap; gap: 10px 17px; align-items: center; margin: 10px 0 }
 .pl-landscape .nl-tools label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px;
