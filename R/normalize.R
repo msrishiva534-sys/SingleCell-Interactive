@@ -7,6 +7,7 @@
 # Normalized values are no longer observed molecule counts.
 
 make_branch <- function(counts, retained, amy_example = FALSE) {
+  if (!amy_example && identical(retained, colnames(counts))) return(counts)
   out <- counts[, retained, drop = FALSE]
   if (amy_example) {
     if (!"Amy" %in% colnames(out)) {

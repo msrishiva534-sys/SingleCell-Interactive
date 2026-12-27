@@ -22,8 +22,10 @@ run_pipeline <- function(data, settings = default_settings(), run_id = NULL, par
     tot <- Matrix::colSums(data$counts)
     cand <- cand[tot[cand] >= s$min_candidate_total]
   }
-  cand_counts <- data$counts[, cand, drop = FALSE]
+  cand_counts <- if (identical(cand, colnames(data$counts))) data$counts else
+    data$counts[, cand, drop = FALSE]
   metrics <- qc_metrics(cand_counts, data$features$is_mt, top_k = s$top_k)
+  rm(cand_counts)
   limits <- qc_limits(metrics, s$nmads)
   flags <- qc_flags(metrics, limits, s$mt_pct_min)
   review <- review_cells(flags, data$labels, s$overrides)

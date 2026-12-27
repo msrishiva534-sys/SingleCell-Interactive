@@ -7,6 +7,7 @@ If a method changes the cells in a group, how would we know whether the differen
 Run these checks from the project root with the pinned setup and test libraries available. The browser test requires local Chrome. The drawing test uses Node.js with its standard library.
 
 ```sh
+Rscript --vanilla tests/normalization-large-mex.R
 Rscript --vanilla tests/normalization-landscape.R
 Rscript --vanilla tests/normalization-landscape-fit.R
 Rscript --vanilla tests/scterrain.R
@@ -16,6 +17,16 @@ Rscript --vanilla tests/e2e/test-landscape.R
 ```
 
 [Read one real example](NORMALIZATION-LANDSCAPE.md). The checks compare fixed formulas, finite sampling, active fitted layers, held-cell predictions, conservation, movement at individual positions, allocation to observed zeros and all four display orders. They exercise cancellation, invalid inputs, layer toggles, the relation between a contour and its 3D surface, and whether the same selection survives a view change. The renderer checks the same shape at four widths and seven separation settings. The browser changes the spacing control by sending a range input event. It verifies that the plot changes height while the count difference and selected position stay fixed. Correct calculations alone cannot establish biological accuracy.
+
+### What does a large import preserve?
+
+The reader expects Matrix Market coordinate files marked `integer general` or `real general` with whole counts. The [Matrix Market specification](https://math.nist.gov/MatrixMarket/formats.html) permits symmetric files to store a single triangle. Reading one as general can change a column total from seven to four. The test checks rejection of these unsupported headers.
+
+A compressed test file has 1,000,000 entries, one antibody row and three empty barcode columns. The test checks every position, including stored zeros, before selecting the 999 RNA rows. It verifies that splitting a column across batches or changing the input order gives identical counts. It also checks rejected duplicate coordinates, truncated files, invalid dimensions, negative values and fractional counts.
+
+For a MEX file with at least one million entries, the reader checks 250,000 entries at a time. When the file lists each barcode in turn with increasing feature rows, it can store one offset per barcode. Otherwise it reads the file again with the general reader, which can require more memory. QC counts the entries in a column as detected genes only when all stored counts are strictly positive. Explicit zeros trigger the direct positive-count check.
+
+The upload request limit is 2 GiB. A compressed file can occupy much more memory after loading. An unfiltered barcode file includes empty droplets. Supply the matching called barcodes before interpreting the retained cells. The preview reports how many of those cells it uses. A successful import does not establish that the sampled view represents every population.
 
 ## What kind of evidence do I need?
 

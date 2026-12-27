@@ -37,15 +37,15 @@ open_checked <- function(path, field) {
   }
 }
 
-# Stream a MatrixMarket coordinate file. scan() is fast enough for millions of entries.
-read_mtx_triplets <- function(path) {
+# Use the compact path for large files in column-major order, as in 10x MEX.
+read_mtx_triplets <- function(path, packed = FALSE, chunk = 250000L) {
   con <- open_checked(path, "matrix")
   on.exit(close(con))
   fail <- function(e) import_error("matrix", sprintf("could not read '%s': %s", basename(path), conditionMessage(e)))
   as_error <- function(w) stop(conditionMessage(w))
   header <- tryCatch(withCallingHandlers(readLines(con, n = 1, warn = FALSE), warning = as_error), error = fail)
-  if (!length(header) || !grepl("^%%MatrixMarket\\s+matrix\\s+coordinate", header, ignore.case = TRUE)) {
-    import_error("matrix header", "first line is not a MatrixMarket coordinate header.",
+  if (!length(header) || !grepl("^%%MatrixMarket\\s+matrix\\s+coordinate\\s+(integer|real)\\s+general\\s*$", header, ignore.case = TRUE)) {
+    import_error("matrix header", "export a general MatrixMarket coordinate file with whole counts (integer or real header). A symmetric file may store only half the entries.",
                  "%%MatrixMarket matrix coordinate integer general")
   }
   repeat {
@@ -54,15 +54,88 @@ read_mtx_triplets <- function(path) {
     if (!grepl("^%", line) && nzchar(trimws(line))) break
   }
   dims <- suppressWarnings(as.numeric(strsplit(trimws(line), "\\s+")[[1]]))
-  if (length(dims) != 3 || anyNA(dims)) import_error("matrix dimensions", "size line must be 'rows cols entries'.", line)
-  trip <- tryCatch(
+  if (length(dims) != 3L || any(!is.finite(dims)) || any(dims != floor(dims)) ||
+      any(dims[1:2] < 1) || dims[3] < 0 || any(dims > .Machine$integer.max) ||
+      dims[2] == .Machine$integer.max)
+    import_error("matrix dimensions", "expected positive whole dimensions and a nonnegative entry count within the sparse matrix limit.", line)
+  batch <- function(n) tryCatch(
     withCallingHandlers(
-      scan(con, what = list(i = 0, j = 0, x = 0), quiet = TRUE, multi.line = FALSE,
+      scan(con, what = list(i = 0, j = 0, x = 0), nmax = n, quiet = TRUE, multi.line = FALSE,
            na.strings = c("NA", "")),
       warning = as_error),
     error = function(e) import_error("matrix entries",
                                      sprintf("could not parse 'row col value' entries: %s", conditionMessage(e))))
-  list(dims = dims, i = trip$i, j = trip$j, x = trip$x)
+  if (packed && dims[3] >= 1e6) {
+    result <- read_mtx_ordered(batch, dims, chunk)
+    if (!is.null(result)) return(result)
+    # A legal but unordered file takes the general path, from the original header.
+    return(read_mtx_triplets(path))
+  }
+  c(list(dims = dims), batch(0L))
+}
+
+check_mtx_size <- function(seen, dims, lower_bound = FALSE) {
+  if (seen != dims[3]) {
+    import_error("matrix entries", sprintf("header declares %s entries but the file has %s%s.",
+                                           format(dims[3], big.mark = ","), if (lower_bound) "at least " else "",
+                                           format(seen, big.mark = ",")))
+  }
+}
+
+check_mtx_block <- function(mtx, dims, previous = 0) {
+  i <- mtx$i
+  j <- mtx$j
+  x <- mtx$x
+  entry <- function(k) sprintf("entry %d is '%s %s %s'.", previous + k, format(i[k]), format(j[k]), format(x[k]))
+  if (anyNA(i) || anyNA(j)) import_error("matrix coordinates", "non-numeric coordinate.", entry(which(is.na(i) | is.na(j))[1]))
+  oob <- which(i < 1 | i > dims[1] | j < 1 | j > dims[2] | i != round(i) | j != round(j))
+  if (length(oob)) {
+    import_error("matrix coordinates", sprintf("coordinate outside the declared %d x %d matrix.", dims[1], dims[2]),
+                 entry(oob[1]))
+  }
+  check_raw_values(x, previous = previous)
+  invisible(NULL)
+}
+
+# Store each barcode's first position, even if a column spans multiple batches.
+# Strict lexicographic order proves uniqueness without a matrix-wide hash table.
+# Build slots from verified entries, never allocating from an unchecked header.
+read_mtx_ordered <- function(batch, dims, chunk) {
+  indices <- values <- columns <- starts <- list()
+  seen <- last_i <- last_j <- 0
+  repeat {
+    part <- batch(chunk)
+    n <- length(part$x)
+    if (!n) break
+    if (seen + n > dims[3]) check_mtx_size(seen + n, dims, lower_bound = TRUE)
+    check_mtx_block(part, dims, seen)
+    i <- as.integer(part$i)
+    j <- as.integer(part$j)
+    if (j[1] < last_j || is.unsorted(j)) return(NULL)
+    change <- c(j[1] != last_j, diff(j) != 0L)
+    rows <- c(i[1] - last_i, diff(i))
+    repeated <- which(!change & rows == 0L)
+    if (length(repeated)) {
+      pos <- repeated[1]
+      import_error("matrix coordinates", "repeated (row, col) coordinate; each square may appear only once.",
+                   sprintf("entry %d is '%d %d %s'.", seen + pos, i[pos], j[pos], format(part$x[pos])))
+    }
+    if (any(!change & rows < 0L)) return(NULL)
+    last_i <- i[n]
+    last_j <- j[n]
+    k <- length(indices) + 1L
+    indices[[k]] <- i - 1L
+    values[[k]] <- part$x
+    columns[[k]] <- j[change]
+    starts[[k]] <- seen + which(change)
+    seen <- seen + n
+  }
+  check_mtx_size(seen, dims)
+  x <- unlist(values, use.names = FALSE)
+  rm(values)
+  list(dims = dims, x = x, i = unlist(indices, use.names = FALSE),
+       columns = unlist(columns, use.names = FALSE),
+       lengths = as.integer(diff(c(unlist(starts, use.names = FALSE), seen + 1))))
 }
 
 find_file <- function(dir, candidates) {
@@ -83,16 +156,16 @@ check_unique <- function(ids, field) {
   }
 }
 
-check_raw_values <- function(x, field = "matrix values") {
+check_raw_values <- function(x, field = "matrix values", previous = 0) {
   bad <- which(!is.finite(x))
   if (length(bad)) import_error(field, "non-finite value (NaN/Inf/NA) found; raw UMI counts must be finite.",
-                                sprintf("entry %d is %s.", bad[1], format(x[bad[1]])))
+                                sprintf("entry %d is %s.", previous + bad[1], format(x[bad[1]])))
   bad <- which(x < 0)
   if (length(bad)) import_error(field, "negative value found; raw UMI counts cannot be negative.",
-                                sprintf("entry %d is %s.", bad[1], format(x[bad[1]])))
+                                sprintf("entry %d is %s.", previous + bad[1], format(x[bad[1]])))
   bad <- which(x != round(x))
   if (length(bad)) import_error(field, "fractional value found; raw UMI counts are whole numbers. Was this matrix already normalized or corrected?",
-                                sprintf("entry %d is %s.", bad[1], format(x[bad[1]])))
+                                sprintf("entry %d is %s.", previous + bad[1], format(x[bad[1]])))
 }
 
 # 10x Matrix Market folder (v3: features.tsv.gz; v2: genes.tsv).
@@ -109,28 +182,17 @@ read_counts_mex <- function(dir, mt_ids = NULL, gene_expression_only = TRUE) {
                  "a 10x folder holds matrix.mtx.gz, features.tsv.gz and barcodes.tsv.gz.")
   }
 
-  mtx <- read_mtx_triplets(mtx_path)
+  mtx <- read_mtx_triplets(mtx_path, packed = TRUE)
   dims <- mtx$dims
-  i <- mtx$i
-  j <- mtx$j
-  x <- mtx$x
-  entry <- function(k) sprintf("entry %d is '%s %s %s'.", k, format(i[k]), format(j[k]), format(x[k]))
-  if (length(x) != dims[3]) {
-    import_error("matrix entries", sprintf("header declares %s entries but the file has %s.",
-                                           format(dims[3], big.mark = ","), format(length(x), big.mark = ",")))
+  if (is.null(mtx$columns)) {
+    check_mtx_size(length(mtx$x), dims)
+    check_mtx_block(mtx, dims)
+    dup <- anyDuplicated(mtx$i + (mtx$j - 1) * dims[1])
+    if (dup) {
+      import_error("matrix coordinates", "repeated (row, col) coordinate; each square may appear only once.",
+                   sprintf("entry %d is '%s %s %s'.", dup, format(mtx$i[dup]), format(mtx$j[dup]), format(mtx$x[dup])))
+    }
   }
-  if (anyNA(i) || anyNA(j)) import_error("matrix coordinates", "non-numeric coordinate.", entry(which(is.na(i) | is.na(j))[1]))
-  oob <- which(i < 1 | i > dims[1] | j < 1 | j > dims[2] | i != round(i) | j != round(j))
-  if (length(oob)) {
-    import_error("matrix coordinates", sprintf("coordinate outside the declared %d x %d matrix.", dims[1], dims[2]),
-                 entry(oob[1]))
-  }
-  dup <- anyDuplicated(i + (j - 1) * dims[1])
-  if (dup) {
-    import_error("matrix coordinates", "repeated (row, col) coordinate; each square may appear only once.",
-                 entry(dup))
-  }
-  check_raw_values(x)
 
   flines <- read_lines_checked(feat_path, "features")
   flines <- flines[nzchar(flines)]
@@ -154,11 +216,22 @@ read_counts_mex <- function(dir, mt_ids = NULL, gene_expression_only = TRUE) {
   }
   check_unique(barcodes, "barcode")
 
-  counts <- Matrix::sparseMatrix(i = i, j = j, x = x, dims = dims[1:2],
-                                 dimnames = list(features$feature_id, barcodes))
-  counts <- methods::as(counts, "CsparseMatrix")
-
-  if (gene_expression_only) {
+  labels <- list(features$feature_id, barcodes)
+  if (!is.null(mtx$columns)) {
+    # Allocate column pointers only after checking both ID files against the header.
+    if (!requireNamespace("Matrix", quietly = TRUE)) stop("Install the Matrix package to read sparse counts.")
+    p <- integer(dims[2] + 1)
+    p[mtx$columns + 1L] <- mtx$lengths
+    counts <- methods::new("dgCMatrix", Dim = as.integer(dims[1:2]), Dimnames = labels,
+                           i = mtx$i, p = cumsum(p), x = mtx$x)
+    methods::validObject(counts)
+  } else {
+    counts <- Matrix::sparseMatrix(i = mtx$i, j = mtx$j, x = mtx$x,
+                                   dims = dims[1:2], dimnames = labels)
+    counts <- methods::as(counts, "CsparseMatrix")
+  }
+  rm(mtx)
+  if (gene_expression_only && any(features$type != "Gene Expression")) {
     keep <- features$type == "Gene Expression"
     counts <- counts[keep, , drop = FALSE]
     features <- features[keep, , drop = FALSE]

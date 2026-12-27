@@ -8,7 +8,10 @@
 
 qc_metrics <- function(counts, is_mt, top_k = 5) {
   totals <- Matrix::colSums(counts)
-  genes <- Matrix::colSums(counts > 0)
+  # A positive compressed column already records the number of detected genes.
+  # Explicit zeros may occur in MEX files or after correction.
+  genes <- if (inherits(counts, "dgCMatrix") && (!length(counts@x) || min(counts@x) > 0))
+    diff(counts@p) else Matrix::colSums(counts > 0)
   mt_known <- !all(is.na(is_mt))
   mt <- if (mt_known) Matrix::colSums(counts[which(is_mt %in% TRUE), , drop = FALSE]) else rep(NA_real_, ncol(counts))
   # Sum of the k largest entries; zeros fill the open places if fewer than k genes.
