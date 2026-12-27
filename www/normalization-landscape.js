@@ -196,8 +196,12 @@
     const show = layers.filter(v => v.on);
     const signed = show.some(v => v.residual);
     const small = w < 460;
+    const lift = !flat && show.length === 2 ? (opts.lift ?? Number(!!opts.stacked)) : 0;
+    const stacked = lift === 1, apart = lift > 0;
     const vertical = flat && w < 490 && show.length > 1;
-    const h = flat ? (vertical ? 540 : 340) : (small ? 330 : 375);
+    const compact = small ? 330 : 375;
+    const expanded = Math.max(470, Math.min(590, Math.round(345+w*.31)));
+    const h = flat ? (vertical ? 540 : 340) : Math.round(compact+(expanded-compact)*lift);
     const ratio = Math.min(3, window.devicePixelRatio || 1);
     canvas.style.height = h + "px";
     canvas.width = Math.round(ratio*w);
@@ -254,27 +258,51 @@
     const sin = Math.sin(angle), cos = Math.cos(angle);
     const pad = small ? 45 : 61;
     const width = (w - 2*pad) / (cos + Math.abs(sin));
-    const extent = h * (small ? .21 : .27);
+    // A second zero plane is a display translation, independent of counts and
+    // the selected point. Identical surfaces must be exact vertical translates.
+    const gap = small ? 43 : 51;
+    const windowHeight = (h - 88 - lift*(gap+6)) / (1+lift);
+    const extent = lift*windowHeight*.32 + (1-lift)*compact*(small ? .21 : .27);
     const depth = extent / (cos + Math.abs(sin));
-    const floor = h - 54 - extent/2;
-    const rise = (h - 88 - extent) / (signed ? 2 : 1);
-    const zero = signed ? floor - rise : floor;
+    const frames = new Map(layers.map(layer => {
+      const lifted = apart && layer === layers[1];
+      const floor = h - 54 - extent/2 - (lifted ? lift*(windowHeight + gap) : 0);
+      const split = signed && (!stacked || layer.residual);
+      const rise = (windowHeight - extent) / (split ? 2 : 1);
+      return [layer,{floor, rise, zero:split ? floor - rise : floor}];
+    }));
     function project(x, y, z, layer) {
+      const {zero,rise} = frames.get(layer);
       const j = x/n - .5, i = y/n - .5;
       return [w/2 + width*(j*cos + i*sin),
               zero + depth*(i*cos - j*sin) - rise*f(z)/f(limit(layer))];
     }
-    const base = (x, y) => {
-      const p = project(x, y, 0, layers[0]);
+    const base = (x, y, layer = layers[0]) => {
+      const {floor,zero} = frames.get(layer);
+      const p = project(x, y, 0, layer);
       return [p[0], p[1] + floor - zero];
     };
     function ruler(layer, right) {
+      const {floor,rise,zero} = frames.get(layer);
       const side = right ? 1 : -1, x = right ? w-6 : 6;
       const align = right ? "right" : "left";
-      const color = signed ? layer.color : ink;
-      const title = signed ? (right ? "Raw ÷ mean" : "Residual") :
+      const color = signed || apart ? layer.color : ink;
+      const title = signed ? (layer.residual ? "Residual" : "Raw ÷ mean") :
         (layer.movement ? "Mean |shift|" : layer.absolute ? "Mean count" : layers.length === 1 ? "Variance ÷ shuffle" : "Height ÷ mean");
-      label(title, x, 12, color, align, true, small ? 11 : 12);
+      if (stacked) {
+        const top = floor + extent/2 - windowHeight - 23;
+        const name = layer === layers[0] ? "Raw counts" :
+          layer.absolute ? layer.title + " fit" : "Stencil";
+        const unit = layer.residual ? "signed residual" : layer.absolute ? "mean count" : "height ÷ mean";
+        const value = (layer.absolute ? fitNumber : number)(layer.heights[pin]) +
+          (layer.residual || layer.absolute ? "" : "×");
+        label(name, 12, top, layer.color, "left", true, small ? 13 : 15);
+        label(unit, w/2, top, ink, "center", false, small ? 10.5 : 12);
+        label(value, w-12, top, layer.color, "right", true, small ? 12 : 14);
+      } else {
+        const caption = apart ? layer.title + (layer.absolute ? " · counts" : " ÷ mean") : title;
+        label(caption, x, 12, color, align, true, small ? 11 : 12);
+      }
       const start = layer.residual ? -1 : 0;
       const pos = right ? w-pad+5 : pad-5;
       stroke([[pos,zero-rise], [pos,zero-start*rise]], "#92aba9");
@@ -311,19 +339,33 @@
       c.restore();
     }
     if (!flat) {
-      for (let k = 0; k <= n; k++) {
-        stroke([base(0,k), base(n,k)], "#d5e5e1");
-        stroke([base(k,0), base(k,n)], "#d5e5e1");
-      }
-      if (signed) {
-        const plane = [[0,0],[0,n],[n,n],[n,0]].map(p => project(...p, 0, layers[0]));
-        stroke(plane, "#839b9a", 1, "#ccdedc44");
+      const floors = apart ? layers : [layers[0]];
+      for (const layer of floors) {
+        const footing = (x,y) => base(x,y,layer);
+        const tint = layer.color === rawColor ? "#fdf6ef" : "#ecf6f4";
+        if (stacked) stroke([[0,0],[0,n],[n,n],[n,0]].map(p=>footing(...p)),null,0,tint);
+        for (let k = 0; k <= n; k++) {
+          const grid = stacked ? layer.color+"25" : apart ? layer.color+"19" : "#d5e5e1";
+          stroke([footing(0,k), footing(n,k)],grid,.8);
+          stroke([footing(k,0), footing(k,n)],grid,.8);
+        }
+        if (signed && (!stacked || layer.residual)) {
+          const plane = [[0,0],[0,n],[n,n],[n,0]].map(p => project(...p, 0, layer));
+          stroke(plane, "#839b9a", 1, "#ccdedc44");
+        }
       }
       axis(base(0,n), base(n,n), 1, "Genes");
       const near = sin > 0 ? 0 : n;
       axis(base(near,0), base(near,n), sin > 0 ? 1 : -1, "Cells");
-      ruler(signed ? layers[1] : show[0], false);
-      if (signed && layers[0].on) ruler(layers[0], true);
+      if (stacked) {
+        for (const layer of layers) ruler(layer, false);
+      } else if (apart) {
+        ruler(layers[0],false);
+        ruler(layers[1],true);
+      } else {
+        ruler(signed ? layers[1] : show[0], false);
+        if (signed && layers[0].on) ruler(layers[0], true);
+      }
     }
 
     for (const [index, layer] of show.entries()) {
@@ -343,7 +385,7 @@
       const segments = lines && level.above ? contours(mesh.map(f),q,f(level.cut)) : [];
       const lineColor = color === rawColor ? "#733414" : "#0e3656";
       if (!flat) {
-        for (const segment of segments) stroke(segment.map(p => base(...p)),lineColor+"8a",1.5);
+        for (const segment of segments) stroke(segment.map(p => base(...p, layer)),lineColor+"8a",1.5);
       }
       const order = heights.map((_,k) => k).sort((a,b1) =>
         (Math.floor(a/b)-Math.floor(b1/b))*cos - (a%b-b1%b)*sin);
@@ -370,19 +412,35 @@
           c.globalAlpha = .05 + .85*Math.abs(f(heights[k])/f(limit(layer)));
           c.fillRect(p[0]-size/2, p[1]-size/2, size, size);
           c.restore();
-        } else {
+        } else if (show.length === 1) {
           stroke([pos(j,i,0),p], tone + "3a", .8);
         }
       }
       if (!flat) {
         const points3d = mesh.map((_,k) => node(k));
+        const wire = show.length === 2 && !apart && layer === layers[0];
+        const overlay = show.length === 2 && !apart;
         triangles(q,(a,b,c) => {
-          const tone = mesh[a]+mesh[b]+mesh[c] < 0 ? lowColor : color;
-          stroke([points3d[a],points3d[b],points3d[c]], null, 0, tone + "36");
+          const mean = (mesh[a]+mesh[b]+mesh[c])/3;
+          const tone = mean < 0 ? lowColor : color;
+          const shade = Math.min(1, Math.abs(f(mean) / f(limit(layer))));
+          const alpha = apart ? Math.round(40+(stacked ? 104 : 63)*shade).toString(16) :
+            wire ? "08" : overlay ? "45" : "36";
+          stroke([points3d[a],points3d[b],points3d[c]], null, 0, tone + alpha);
         });
         for (let i=0; i<q; i+=steps) {
-          stroke(points3d.slice(i*q,(i+1)*q),color+"bd",1.05);
-          stroke(Array.from({length:q},(_,j) => points3d[j*q+i]),color+"cc",1.15);
+          const line = color + (apart ? "b0" : overlay ? "89" : "bd");
+          stroke(points3d.slice(i*q,(i+1)*q),line,1);
+          stroke(Array.from({length:q},(_,j) => points3d[j*q+i]),line,1.1);
+        }
+        if (apart && !opts.slice) {
+          stroke(column,"#ffffffef",5.5);
+          stroke(column,color,3.1);
+          const here = cell(pin);
+          const foot = base(pin%b,Math.floor(pin/b),layer);
+          c.setLineDash([3,4]);
+          stroke([here,foot],color+"aa",1.35);
+          c.setLineDash([]);
         }
       }
       if (lines) {
@@ -392,7 +450,7 @@
           stroke(path, lineColor, 2);
         }
       }
-      if (opts.slice && layer === show[show.length-1]) {
+      if (opts.slice && (apart || layer === show[show.length-1])) {
         stroke(column, "#fff", 5);
         stroke(column, sliceColor, 2.8);
         const start = Math.min(Math.floor(pin/b),b-2)*steps;
@@ -405,7 +463,7 @@
           dot(cell(k), false, high ? ink : tone);
         }
       }
-      if (vectors && (flat || layer === show[show.length-1])) {
+      if (vectors && (flat || apart || layer === show[show.length-1])) {
         const grad = gradients(heights, b, f);
         const maxSlope = Math.max(...grad.map(x => x.size));
         // Lift the endpoints onto the same triangle as the drawn surface.
@@ -457,7 +515,7 @@
     }
     // A broad orange line can sit directly under the fitted surface. Redraw its
     // dashed outline for the selected gene group, so an overlap remains visible.
-    if (!flat && show.length === 2 && layers[0].absolute) {
+    if (!apart && !flat && show.length === 2 && layers[0].absolute) {
       const j = pin % b;
       const spine = l => sample(Array.from({length:b}, (_,i) => l.values[i*b+j]))
         .map((v,i) => project(j,i/steps,v,l));
@@ -548,6 +606,57 @@
     label("Cell group",(x(0)+x(n))/2,h-12,"center");
   }
 
+  // A signed cross-section on its own linear ruler. The distance between
+  // display planes and the 3D height transform never enter the difference.
+  function countGaps(m, b, col, method) {
+    return m.cells.map((_,row) => {
+      const idx = row*b + col;
+      const delta = m.values[method][idx] - m.raw[idx];
+      return Math.abs(delta) <= movementTolerance ? 0 : delta;
+    });
+  }
+  function drawGap(canvas, values, selected) {
+    const w = canvas.clientWidth, h = 152;
+    if (!w) return;
+    const ratio = Math.min(3, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w*ratio);
+    canvas.height = Math.round(h*ratio);
+    const c = canvas.getContext("2d");
+    c.scale(ratio,ratio);
+    const high = Math.max(...values.map(Math.abs));
+    const top = high ? Math.ceil(10*high/10**Math.floor(Math.log10(high))) *
+      10**(Math.floor(Math.log10(high))-1) : 0;
+    const fmt = t => top && (top < .001 || top >= 1000) ? t.toExponential(1) : String(+t.toPrecision(2));
+    const term = fmt(top);
+    c.font = "11px -apple-system, Arial, sans-serif";
+    c.textBaseline = "middle";
+    const x0 = Math.ceil(c.measureText("−"+term).width)+10;
+    const step = (w-8-x0)/values.length;
+    const mid = 59, rise = 45;
+    c.fillStyle = "#fff1be";
+    c.fillRect(x0+step*selected+1,4,step-2,125);
+    c.textAlign = "right";
+    for (const a of (top ? [-1,0,1] : [0])) {
+      const y = mid-a*rise;
+      c.fillStyle = a ? "#cfdddf" : "#55727d";
+      c.fillRect(x0, y-.5, w-x0-6, 1);
+      c.fillStyle = ink;
+      c.fillText(a===0 ? "0" : (a===1 ? "+" : "−")+term,x0-5,y);
+    }
+    const width = Math.min(26,step*.59);
+    c.textAlign = "center";
+    values.forEach((v,k) => {
+      const x = x0+step*(k+.5);
+      c.fillStyle = v > 0 ? normColor : lowColor;
+      if (v && top) c.fillRect(x-width/2,mid,width,-v/top*rise);
+      c.font = (k===selected ? "bold " : "")+"11px -apple-system, Arial, sans-serif";
+      c.fillStyle = ink;
+      c.fillText(k+1,x,120);
+    });
+    c.font = "600 11px -apple-system, Arial, sans-serif";
+    c.fillText("Cell group",(w+x0)/2,141);
+  }
+
   function mount(root) {
     const data = JSON.parse(root.dataset.landscape);
     const b = data.b;
@@ -603,6 +712,21 @@
       const signed = method.startsWith("Pearson") || (method === "Active" && data.signed);
       const layers = surfaces(data, order, method, variation, on("raw"), on("stencil"), +ui.cut.value/100, movement);
       const shown = layers.filter(x => x.on);
+      const canArrange = !flat && shown.length === 2;
+      const space = +ui.lift.value/100;
+      // Signed residuals use a different ruler. Only the two explicit layouts apply.
+      const lift = canArrange ? (signed && space>0 ? 1 : space) : 0;
+      const stacked = lift>0;
+      hide(ui.arrange,!canArrange);
+      hide(ui.lift,signed);
+      ui.lift.setAttribute("aria-valuetext", !lift ? "True overlay" : lift===1 ? "Stacked" : ui.lift.value+" percent of display separation");
+      ui.stack.setAttribute("aria-pressed",String(lift===1));
+      ui.overlay.setAttribute("aria-pressed",String(lift===0));
+      set("spacing",stacked ? (signed ? "Separate rulers for raw counts and residuals." : "Slide the surfaces apart. The gap is for viewing only.") :
+        signed ? "The two rulers have different units." :
+        fittedCounts ? "Shared zero. Similar heights can hide one another." : "Both surfaces start at the same zero.");
+      const plotGap = fittedCounts && canArrange;
+      if (ui.gap) hide(ui.gap, !plotGap);
       if (data.technical) {
         const partition = data.spread[method];
         hide(ui.spread, !compare || !partition);
@@ -712,16 +836,28 @@
           values.map(number).join(", ") + (observed.length ? ". Observed " + observed.map(number).join(", ") : ""));
         drawSlice(ui.profile,values,i,start,active.color,pair,observed);
       }
+      if (plotGap && ui.gap) {
+        const delta = countGaps(m,b,j,method);
+        const fmt = v => (v>0 ? "+" : "") + number(v);
+        set("gapTitle","Change along gene group " + (j+1));
+        set("gapGuide","Fitted minus raw, in counts per stack. Above zero means the fitted surface rose.");
+        set("gapReadout","Cell group " + (i+1) + "  ·  " + fmt(delta[i]) + " counts");
+        ui.gapPlot.setAttribute("aria-label",ui.gapTitle.textContent+". "+ui.gapGuide.textContent+" "+
+          delta.map((v,k) => "Cell group "+(k+1)+" "+fmt(v)).join(". "));
+        drawGap(ui.gapPlot,delta,i);
+      }
       hits = draw(ui.canvas, layers, {
-        b, flat, pin:k, pair, lines, slice:ui.slice.open, vectors:on("vectors"), linear:on("linear"),
+        b, flat, lift, pin:k, pair, lines, slice:ui.slice.open, vectors:on("vectors"), linear:on("linear"),
         angle: Number(ui.angle.value) * Math.PI/180
       });
       const units = movement ? "Teal height measures individual movement. Zero means all the estimates match the " + from + "." : variation ? "1× matches the expected variance under shuffling." :
         fittedCounts ? ((on("raw") ? "Orange · recorded molecules. " : "") +
           (compare ? "Teal · estimated molecules at the same cell totals. " : "") +
-          "One shared count scale." + (!flat && shown.length === 2 ?
+          "One shared count scale." + (stacked ?
+          " Both yellow dots mark the same block. The bold curves follow gene group " + (j+1) + "." : !flat && shown.length === 2 ?
           " The orange ring and yellow dot follow the same group. They overlap when the estimates are close." : "")) :
         signed && compare ? (flat ? "Purple marks negative residuals. Each layer uses its own color scale." :
+          stacked ? "The top ruler shows signed residuals. Purple means below expectation. The lower ruler shows raw height divided by its mean." :
           "Left ruler · signed residuals. Purple means below expectation." +
             (on("raw") ? " Right ruler · raw height divided by its mean. The scales differ." : "")) :
           "Each height is divided by its own layer’s mean. 2× means twice that average.";
@@ -736,8 +872,9 @@
           absolute:layers[0].absolute})) + ". " : "";
       const scale = on("linear") ? "Linear scale." : "Large heights are compressed for visibility.";
       const arrows = on("vectors") && active ?
-        " Arrows show uphill direction on " + (flat ? "each map." : "the " + active.title.toLowerCase() + " layer.") : "";
-      const surface = flat ? "Tiles show block values. " : "Dots mark block values. The curved surface estimates the gaps. ";
+        " Arrows show uphill direction on " + (flat ? "each map." : stacked ? "both layers." : "the " + active.title.toLowerCase() + " layer.") : "";
+      const surface = flat ? "Tiles show block values. " : stacked ?
+        "Dots are group means. Curves interpolate between them. " : "Dots mark block values. The curved surface estimates the gaps. ";
       set("legend", !shown.length ? "Both layers are hidden." : surface + ramp + units + " " + scale + arrows);
       const summary = shown.map(z => {
         const r = z.level;
@@ -749,7 +886,7 @@
         lines && shown.length ? summary + ". Dark dots meet the cutoff." +
         (movement ? " Only changes above 10⁻¹² counts can join an island." : "") +
         (flat ? "" : " Pale lines on the floor trace the contours above.") : "");
-      ui.canvas.setAttribute("aria-label", ui.axes.textContent + " " + ui.legend.textContent + " " + ui.islands.textContent);
+      ui.canvas.setAttribute("aria-label", ui.axes.textContent + (canArrange ? " " + ui.spacing.textContent : "") + " " + ui.legend.textContent + " " + ui.islands.textContent);
       set("methodTitle", variation ? "Where is there extra variation?" : thisLayer);
       let formula = formulas[method];
       if (method === "Active") formula = formulas[data.active] ||
@@ -892,6 +1029,8 @@
       update(e.target === ui.order || (e.target === ui.method && !data.terrain));
     });
     root.addEventListener("input", e => { if (e.target.type === "range") update(); });
+    ui.stack.addEventListener("click", () => { ui.lift.value = "100"; update(); });
+    ui.overlay.addEventListener("click", () => { ui.lift.value = "0"; update(); });
     ui.find.addEventListener("click", () => update(true));
     if (ui.mapFocus) ui.mapFocus.addEventListener("click", () => {
       if (ui.movement.value !== "fitted" && ui.method.value === "Terrain") {

@@ -146,6 +146,10 @@ run <- function() {
   })()")
   for (height in c("Log10k", "Pearson100")) {
     change("method",height)
+    stopifnot(app$get_js(part("lift",".hidden"))==startsWith(height,"Pearson"))
+    click("overlay")
+    stopifnot(contour_gap() < 1e-6)
+    click("stack")
     stopifnot(contour_gap() < 1e-6)
     click("linear")
     stopifnot(contour_gap() < 1e-6)
@@ -241,8 +245,29 @@ run <- function() {
   stopifnot(app$get_js(part("method",".value"))=="Terrain", app$get_js(part("order",".value"))=="both",
             app$get_js(part("fixedPanel",".hidden")), !app$get_js(part("fitPanel",".hidden")),
             grepl("shared count scale",read("legend"),fixed=TRUE))
+  stopifnot(!app$get_js(part("arrange",".hidden")),
+            grepl("Gene-only",read("fitIntro"),fixed=TRUE),
+            app$get_js(part("stack",".getAttribute('aria-pressed')"))=="true",
+            app$get_js(part("lift",".value"))=="100")
   change("row","4")
   change("col","8")
+  expect("-0.02213",function() read("gapReadout"))
+  expect("gene group 8",function() read("gapTitle"))
+  # The slider must redraw while moving, and never refit or change the pinned square.
+  height <- function() app$get_js(part("canvas",".height"))
+  stacked_height <- height()
+  pinned <- c(read("gapReadout"),read("fitEffect"),read("rawBarLabel"),read("fitBarLabel"))
+  click("overlay")
+  overlay_height <- height()
+  stopifnot(overlay_height<stacked_height,app$get_js(part("lift",".value"))=="0",
+            app$get_js(part("overlay",".getAttribute('aria-pressed')"))=="true")
+  app$run_js(sprintf("{const knob=%s;knob.value='37';knob.dispatchEvent(new Event('input',{bubbles:true}));}",part("lift","")))
+  stopifnot(height()>overlay_height, height()<stacked_height,
+            grepl("37 percent",app$get_js(part("lift",".getAttribute('aria-valuetext')")),fixed=TRUE),
+            app$get_js(part("stack",".getAttribute('aria-pressed')"))=="false",
+            app$get_js(part("overlay",".getAttribute('aria-pressed')"))=="false")
+  click("stack")
+  stopifnot(height()==stacked_height,identical(pinned,c(read("gapReadout"),read("fitEffect"),read("rawBarLabel"),read("fitBarLabel"))))
   stopifnot(grepl("Cell group 4, gene group 8",read("fitTitle"),fixed=TRUE),
             abs(as.numeric(read("rawBarLabel"))-3.170098)<.001,
             abs(as.numeric(read("baseBarLabel"))-3.148421)<.001,
@@ -269,6 +294,7 @@ run <- function() {
   expect("7.976%",function() read("zeroFitLabel"))
   app$run_js(part("zeroPanel",".open=false"))
   change("view","map")
+  stopifnot(app$get_js(part("gap",".hidden")),app$get_js(part("arrange",".hidden")))
   stopifnot(grepl("Cell group 4, gene group 8",read("fitTitle"),fixed=TRUE))
   change("view","relief")
   change("movement","movement")
@@ -277,6 +303,7 @@ run <- function() {
   app$run_js(part("slice",".open=true"))
   expect("Orange dashes",function() read("sliceGuide"))
   click("raw")
+  stopifnot(app$get_js(part("gap",".hidden")),app$get_js(part("arrange",".hidden")))
   stopifnot(!grepl("Orange",read("legend")),grepl("scTerrain",read("sliceGuide")))
   click("stencil")
   stopifnot(grepl("hidden",read("legend")))

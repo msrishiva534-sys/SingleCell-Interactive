@@ -85,3 +85,21 @@
 .pl-landscape .nl-shifts span { display: block; height: 100%; background: #007267 }
 .pl-landscape .nl-shifts [data-nl="lowerShift"] { background: #714e90; margin-left: auto }
 .pl-landscape .nl-pivot { text-align: center; font-size: 12px; margin-top: 3px }
+.pl-landscape .nl-separate { display: flex; align-items: center; gap: 6px 14px;
+  flex-wrap: wrap; margin: 0 0 8px; color: #36545e; line-height: 1.35; font-size: .94em }
+.pl-landscape .nl-separate > span { flex: 1 1 188px; min-width: 0 }
+.pl-landscape .nl-switch { display: inline-flex; align-items: stretch; border: 1px solid #b3c6c6;
+  border-radius: 8px; padding: 2px; background: #f3f7f7 }
+.pl-landscape .nl-switch input[type="range"] { margin: auto 6px; width: clamp(72px,12cqw,130px);
+  accent-color: #14585b; height: 30px; cursor: ew-resize }
+.pl-landscape .nl-switch button { border: none; border-radius: 6px; background: transparent;
+  color: #204655; padding: 6px 12px; font-weight: 600; font-size: 13px; min-height: 30px }
+.pl-landscape .nl-switch button:hover { background: #dfebea }
+.pl-landscape .nl-switch button[aria-pressed="true"] { background: #184955; color: #fff }
+.pl-landscape .nl-gap { margin-top: 16px; border-top: 1px solid #d8e4e4; padding-top: 12px; color: #193e52 }
+.pl-landscape .nl-gap p { margin: 4px 0 8px; font-size: .92em }
+.pl-landscape .nl-gap canvas { height: 152px; background: transparent }
+.pl-landscape .nl-gap [data-nl="gapReadout"] { font-weight: 600 }
+@media (pointer: coarse) {
+  .pl-landscape .nl-switch button { min-height: 44px }
+}

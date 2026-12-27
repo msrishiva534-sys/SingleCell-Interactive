@@ -15,7 +15,7 @@ node tests/normalization-landscape-renderer.js
 Rscript --vanilla tests/e2e/test-landscape.R
 ```
 
-[Read one real example](NORMALIZATION-LANDSCAPE.md). The checks compare fixed formulas, finite sampling, active fitted layers, held-cell predictions, conservation, movement at individual positions, allocation to observed zeros and all four display orders. They exercise cancellation, invalid inputs, layer toggles, the relation between a contour and its 3D surface, and whether the same selection survives a view change. Correct calculations alone cannot establish biological accuracy.
+[Read one real example](NORMALIZATION-LANDSCAPE.md). The checks compare fixed formulas, finite sampling, active fitted layers, held-cell predictions, conservation, movement at individual positions, allocation to observed zeros and all four display orders. They exercise cancellation, invalid inputs, layer toggles, the relation between a contour and its 3D surface, and whether the same selection survives a view change. The renderer checks the same shape at four widths and seven separation settings. The browser changes the spacing control by sending a range input event. It verifies that the plot changes height while the count difference and selected position stay fixed. Correct calculations alone cannot establish biological accuracy.
 
 ## What kind of evidence do I need?
 
