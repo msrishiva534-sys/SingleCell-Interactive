@@ -26,6 +26,8 @@ ui <- navbarPage(
     tags$link(rel = "stylesheet", href = "pca.css"),
     tags$link(rel = "stylesheet", href = "phase.css"),
     tags$link(rel = "stylesheet", href = "explore-next.css"),
+    tags$link(rel = "stylesheet", href = "normalization-landscape.css"),
+    tags$script(src = "normalization-landscape.js", defer = NA),
     tags$script(src = "phase.js", defer = NA),
     tags$script(src = "pca.js", defer = NA),
     tags$script(src = "explore-next.js", defer = NA),

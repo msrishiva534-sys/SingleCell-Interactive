@@ -2,6 +2,21 @@
 
 If a method changes the cells in a group, how would we know whether the difference was real or a mistake in the code? Start with a case where the answer should stay the same. Then change just one decision.
 
+## Recheck the 0.4 development preview
+
+Run these checks from the project root with the pinned setup and test libraries available. The browser test requires local Chrome. The drawing test uses Node.js with its standard library.
+
+```sh
+Rscript --vanilla tests/normalization-landscape.R
+Rscript --vanilla tests/normalization-landscape-fit.R
+Rscript --vanilla tests/scterrain.R
+Rscript --vanilla tests/normalization-landscape-session.R
+node tests/normalization-landscape-renderer.js
+Rscript --vanilla tests/e2e/test-landscape.R
+```
+
+[Read one real example](NORMALIZATION-LANDSCAPE.md). The checks compare fixed formulas, finite sampling, active fitted layers, held-cell predictions, conservation, movement at individual positions, allocation to observed zeros and all four display orders. They exercise cancellation, invalid inputs, layer toggles, the relation between a contour and its 3D surface, and whether the same selection survives a view change. Correct calculations alone cannot establish biological accuracy.
+
 ## What kind of evidence do I need?
 
 | Question | What we checked | What that can tell you |

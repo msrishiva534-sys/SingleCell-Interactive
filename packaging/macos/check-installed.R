@@ -35,4 +35,29 @@ Sys.setenv(http_proxy = blocked, https_proxy = blocked,
            NO_PROXY = "127.0.0.1,localhost", no_proxy = "127.0.0.1,localhost")
 Sys.unsetenv("SCI_RELEASE_DIR")
 worker(TRUE)
+# Check the bundled files and the worker's quantitative answer on observed UMI data.
+stopifnot(all(file.exists(c("www/normalization-landscape.js", "www/normalization-landscape.css"))))
+blood <- read_counts_mex("data/examples/pbmc1k_v3/filtered_feature_bc_matrix")
+blood$labels <- blank_labels(blood$barcodes)
+blood$features$is_mt <- startsWith(blood$features$name, "MT-")
+case <- run_pipeline(blood, list(top_k = 20L, target_fixed = 10000, input_mode = "filtered",
+                                 units = "umi", correction = "no"))
+z <- pl_landscape(case)
+stopifnot(z$technical, z$n == 1064L, z$genes == 13863L, z$total == 8607417,
+          abs(z$risk[["Log10k"]] - 0.156698451309) < 1e-8,
+          z$orders$both$detected[1] == 1017L, z$orders$both$detected[9] == 1247L,
+          all(vapply(z$orders, function(a)
+            abs(sum(a$contribution$Log10k) - z$risk[["Log10k"]]) < 1e-8, logical(1))))
+cat("PASS packaged raw landscape, log target example and technical estimate\n")
+# Exercise all six held groups without turning a preview into a saved analysis.
+stencil <- pl_landscape(case, cap=96L, terrain=TRUE)
+preview <- stencil$orders$both
+stopifnot(stencil$n == 96L, identical(stencil$terrain$version, "scTerrain 0.2 experimental"),
+          length(stencil$terrain$alpha) == 6L, all(stencil$terrain$alpha >= 0 & stencil$terrain$alpha <= 1),
+          isTRUE(stencil$terrain$zeroMass > 0 & stencil$terrain$zeroMass < 1),
+          length(preview$values$Terrain) == 64L, all(is.finite(preview$values$Terrain)),
+          all(preview$values$Terrain >= 0), any(preview$fit$movement > 0),
+          all(preview$fit$movement+1e-11 >= abs(preview$values$Terrain-preview$raw)),
+          all(preview$fit$mapMovement+1e-11 >= abs(preview$values$Terrain-preview$values$GeneFit)))
+cat("PASS packaged scTerrain fitted and observed surfaces in the private library\n")
 cat("PASS", plan$mode, "worker, completion marker and local verification\n")

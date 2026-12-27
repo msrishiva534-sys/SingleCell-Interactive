@@ -9,6 +9,7 @@
 | What did we measure in one cell? | [Trace one count back to the file](WALKTHROUGHS.md). Compare two cells before changing anything. |
 | Did we lose a real population during filtering? | [Inspect the quality limits](QC-GRAPH-REVIEW.md) and [compare against independently sorted cells](INDEPENDENT-VALIDATION.md). |
 | Why does this gene look higher in one cell? | [Compare a count, its share of the total and the count we expected](RESEARCH-GUIDE.md). |
+| Which stacks moved when I fitted a normalization? | [See a raw and fitted surface in the 0.4 development version](NORMALIZATION-LANDSCAPE.md). |
 | Would the same cells group together after another normalization? | [Change one decision and follow the same cells](RESEARCH-ROADMAP.md). |
 | Did a marker drive the grouping, or would we find these cells without it? | [Include a marker](RESEARCH-ROADMAP.md#keep-a-marker-in-pca), [leave one gene out](PHASE3A-WITHHOLDING.md) or [leave a panel out](PHASE3B-PANELS.md). |
 | Will the group survive if we measure less RNA? | [Repeat the analysis after random molecule loss](RESEARCH-SENSITIVITY.md). |

@@ -4,6 +4,8 @@ You might see more counts for a marker in one cell than another. Before giving t
 
 Start with [your own data](#opening-your-own-data) or [a built-in example](#how-much-of-one-cell-does-the-plot-show). For a paper-and-pencil introduction, choose **Learn** in the top menu. Each bag represents one cell. Each pencil represents one recorded count. Change a quality rule and see which bags remain. The **PCA** tab in the top menu uses classroom data. Use **PCA inside Explore my data** for real cells.
 
+To inspect the same counts across normalization methods, [start with the original 3D surface](NORMALIZATION-LANDSCAPE.md). The 0.4 development version can show the fitted stencil and how much estimated RNA goes to recorded zeros.
+
 ## Opening your own data
 
 1. In **Explore my data**, open one capture. Use the three files in the 10x `filtered_feature_bc_matrix/` folder together (`matrix.mtx.gz`, `features.tsv.gz`, `barcodes.tsv.gz`) or upload one ZIP containing them. Older `genes.tsv` files also work.

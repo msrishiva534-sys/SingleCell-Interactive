@@ -55,6 +55,12 @@ We detected twice as many LYZ counts in cell 25. We also captured about twice as
 
 The **Try LYZ** buttons just pick a gene and two cells for you in this example. The same comparison works with your own genes, including genes left out of PCA.
 
+## Where does a fitted normalization change the counts?
+
+In the 0.4 development version, open **Explore my data → Normalize** and choose **Inspect raw counts**. Follow the 3D surface into a contour or a single cut. **Fit scTerrain · experimental** adds a fitted surface using the same count ruler. Compare it with the raw counts and the gene-only estimate. The preview leaves your analysis unchanged. [Walk through one block of real blood cells](docs/NORMALIZATION-LANDSCAPE.md).
+
+The download links above still point to the published 0.3.0 release.
+
 ## How do I investigate a group on my map?
 
 After PCA, open **Neighbors → Build graph, maps and clusters**. In **UMAP**, switch **Colour by** to **Total counts**. If a whole region is dark blue, you captured more RNA there. Check whether the pattern follows a cell type, a sample or both.

@@ -109,7 +109,7 @@ exploreUI <- function(id) {
             p("Select a row to follow its barcode. The ZIP includes every retained row with aliases by default. Enable real barcodes under Compare & export to copy or save the current page with IDs."),
             DT::DTOutput(ns("g_table"))),
           shiny::tabPanel("Artifacts", pl_artifacts_ui(ns)),
-          shiny::tabPanel("Normalize", pl_norm_cells_ui(ns)),
+          shiny::tabPanel("Normalize", pl_landscape_ui(ns), pl_norm_cells_ui(ns)),
           shiny::tabPanel("Counts & models", pl_models_ui(ns)),
           shiny::tabPanel("Select features", pl_screen_ui(ns), pl_features_ui(ns)),
           shiny::tabPanel("Two-gene PCA", pl_two_ui(ns)),
@@ -823,6 +823,7 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
     }
     ctx$normalization <- pl_normalization_session(input, session, ctx, phase, annot, set_rule, revoke)
     pl_norm_cells_server(input, output, session, ctx, gene_label)
+    pl_landscape_server(input, output, session, ctx)
     # Only a user-supplied, ID-checked sheet can provide new metadata for a capture.
     ctx$study_input <- data
     ctx$study_meta <- pl_research_de_server(input, output, session, ctx)

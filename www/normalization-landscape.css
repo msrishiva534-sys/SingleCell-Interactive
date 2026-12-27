@@ -1,0 +1,87 @@
+/* Scoped to Normalize. The fitted two-cell comparison keeps its existing styles. */
+.pl-landscape { margin: 12px 0 18px; container-type: inline-size }
+.pl-landscape h3 { margin: 0 0 8px; font-size: 1.25em; font-weight: 650; color: #193e52 }
+.pl-landscape h4 { margin: 10px 0 6px; font-size: 1.08em; font-weight: 650; color: #193e52 }
+.pl-landscape p { margin: 8px 0; line-height: 1.47 }
+.pl-landscape .nl-work { margin-top: 14px; color: #233e4d; font-size: 14px }
+.pl-landscape [hidden] { display: none !important }
+.pl-landscape .nl-main { display: grid; grid-template-columns: minmax(0,1fr) minmax(276px,32%); gap: 18px }
+.pl-landscape .nl-figure { min-width: 0 }
+.pl-landscape canvas { width: 100%; height: 375px; display: block; background: #fbfcfa; border-radius: 9px }
+.pl-landscape .nl-tools { display: flex; flex-wrap: wrap; gap: 10px 17px; align-items: center; margin: 10px 0 }
+.pl-landscape .nl-tools label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  margin: 0; min-height: 34px; min-width: 0; font-weight: 550; color: #274353 }
+.pl-landscape .nl-tools select { color: #203f50; font-size: 14px; padding: 6px 7px; max-width: 100%;
+  background: #fff; border-radius: 6px; border: 1px solid #9eafb7; font-weight: 400 }
+.pl-landscape .nl-check input { width: 16px; height: 16px; margin: 0; accent-color: #13596c }
+.pl-landscape .nl-tools .nl-raw { color: #a44712 }
+.pl-landscape .nl-tools .nl-raw input { accent-color: #ad490f }
+.pl-landscape .nl-tools .nl-stencil { color: #00675e }
+.pl-landscape .nl-tools .nl-stencil input { accent-color: #007267 }
+.pl-landscape .nl-tools input[type="range"] { width: 102px; margin: 0; accent-color: #13596c }
+.pl-landscape .nl-tools output { display: inline-block; padding: 0; color: inherit; min-width: 34px }
+.pl-landscape .nl-tools strong { font-size: .98em }
+.pl-landscape .nl-interpret p { font-size: .96em }
+.pl-landscape .nl-reading { color: #163a4a; background: #eef5f5; padding: 10px; border-radius: 8px }
+.pl-landscape .nl-caution { color: #774607; background: #fff5df; padding: 10px 12px; border-radius: 8px }
+.pl-landscape .nl-bars { display: grid; gap: 2px; margin: 12px 0 7px }
+.pl-landscape .nl-bars button { padding: 7px 5px; color: #254858; border-radius: 6px; font-size: 13px;
+  background: transparent; border: none; display: grid; grid-template-columns: 102px minmax(32px,1fr) 80px;
+  gap: 9px; align-items: center; width: 100%; text-align: left }
+.pl-landscape .nl-bars button > span:last-child { text-align: right }
+.pl-landscape .nl-bars button:hover { background: #f3f6f7 }
+.pl-landscape .nl-bars button[aria-pressed="true"] { color: #07514e; background: #e1f2ed; font-weight: 650 }
+.pl-landscape .nl-track { height: 8px; border-radius: 3px; overflow: hidden; background: #dce5eb }
+.pl-landscape .nl-track span { display: block; height: 100%; background: #517a92 }
+.pl-landscape .nl-bars [aria-pressed="true"] .nl-track span { background: #007267 }
+.pl-landscape .nl-work :focus-visible { outline: 2px solid #155e85; outline-offset: 2px }
+.pl-landscape .nl-block { border-top: 1px solid #d6e2e6; border-bottom: 1px solid #d6e2e6;
+  margin: 12px 0; padding: 5px 0 }
+.pl-landscape .nl-work details { margin: 10px 0 }
+.pl-landscape .nl-work summary { color: #185069; font-weight: 600; line-height: 1.45 }
+.pl-landscape .nl-slice[open] summary { color: #9b2169 }
+.pl-landscape .nl-slice canvas { height: 208px }
+.pl-landscape .nl-slice code { display: block; padding: 8px 10px; color: #173b45;
+  white-space: normal; overflow-wrap: anywhere; background: #e3edf1; font-variant-numeric: tabular-nums }
+.pl-landscape .nl-slice [data-nl="midpoint"] { font-variant-numeric: tabular-nums }
+.pl-landscape .nl-work .small-muted { color: #4c626f; font-size: .92em }
+@container (max-width: 795px) {
+  .pl-landscape .nl-main { grid-template-columns: minmax(0,1fr); gap: 6px }
+}
+@container (max-width: 355px) {
+  .pl-landscape .nl-bars button { grid-template-columns: 1fr auto }
+  .pl-landscape .nl-track { grid-column: 1 / 3; grid-row: 2 }
+}
+@media (pointer: coarse) {
+  .pl-landscape .nl-tools label, .pl-landscape .nl-bars button { min-height: 44px }
+}
+.pl-landscape .nl-variance { max-width: 660px; padding: 10px 0; font-variant-numeric: tabular-nums }
+.pl-landscape .nl-spread-row { display: grid; grid-template-columns: 70px minmax(0,1fr) auto;
+  gap: 10px; align-items: center; margin: 8px 0 }
+.pl-landscape .nl-spread-row > div { display: flex; height: 15px; background: #edf3f4 }
+.pl-landscape .nl-spread-row > span:last-child { min-width: 80px; text-align: right; overflow-wrap: anywhere }
+.pl-landscape .nl-spread-row [data-nl="original"] { background: #586e79 }
+.pl-landscape .nl-spread-row [data-nl="centers"] { background: #007267 }
+.pl-landscape .nl-spread-row [data-nl="added"] { background: #c75b24 }
+.pl-landscape .nl-estimates { font-variant-numeric: tabular-nums }
+.pl-landscape .nl-fit-row { display: grid; grid-template-columns: minmax(0,1fr) auto;
+  gap: 5px 10px; margin: 12px 0; color: #174252 }
+.pl-landscape .nl-fit-row > span:nth-child(2) { font-weight: 600; text-align: right }
+.pl-landscape .nl-fit-row .nl-length { grid-column: 1 / -1; height: 9px; background: #e5edef }
+.pl-landscape .nl-length > span { display: block; height: 100%; background: #637195 }
+.pl-landscape .nl-length > [data-nl="rawBar"] { background: #ad490f }
+.pl-landscape .nl-length > [data-nl="fitBar"], .pl-landscape .nl-length > [data-nl="zeroFit"] { background: #007267 }
+.pl-landscape [data-nl="mapFocus"] { max-width: 100%; white-space: normal }
+.pl-landscape .nl-main > * { min-width: 0; overflow-wrap: anywhere }
+.pl-landscape .nl-tools > label { max-width: 100% }
+.pl-landscape .nl-diverge > div:first-child { display: flex; justify-content: space-between; gap: 8px }
+.pl-landscape .nl-diverge [data-nl="lowerLabel"] { color: #644280 }
+.pl-landscape .nl-diverge [data-nl="higherLabel"] { color: #00675e }
+.pl-landscape .nl-shifts { display: grid; grid-template-columns: 1fr 1fr; margin-top: 4px }
+.pl-landscape .nl-shifts > div { height: 14px; background: #edf3f4 }
+.pl-landscape .nl-shifts > div:first-child { position: relative }
+.pl-landscape .nl-shifts > div:first-child::after { content: ""; position: absolute;
+  width: 1px; height: 20px; top: -3px; right: 0; background: #274353 }
+.pl-landscape .nl-shifts span { display: block; height: 100%; background: #007267 }
+.pl-landscape .nl-shifts [data-nl="lowerShift"] { background: #714e90; margin-left: auto }
+.pl-landscape .nl-pivot { text-align: center; font-size: 12px; margin-top: 3px }

@@ -28,6 +28,11 @@ You can [keep a marker in PCA](RESEARCH-ROADMAP.md#keep-a-marker-in-pca) on any 
 
 [Follow a population](POPULATIONS.md) from a plot, cell-type screen or original gene count into a separate analysis. Compare the same cells before and after Harmony. [Study other genes in those cells](RESEARCH-DE.md) with Wilcoxon ranks or MAST, or compare paired populations within donors. Use Save PNG for figures.
 
+## Normalization preview in development
+
+- [x] [Follow the observed and fitted count surfaces](NORMALIZATION-LANDSCAPE.md). Check the same blocks in 3D and from above, quantify movement including zeros, and separate gene-only estimation from the experimental scTerrain map.
+- [ ] Demonstrate a consistent improvement in independent biological measurements before recommending automatic normalization. The preview does not adopt a method.
+
 ## Open research and release decisions
 
 - [ ] Replicate the QC and marker-sensitivity findings in independent donors and chemistries, using a separate measurement of cell quality, before recommending changes to the defaults.
