@@ -88,7 +88,8 @@ echo "$list"
 grep -qx 'basic 95 0' <<<"$list"
 groups=basic
 if [ "${2:---basic}" = --full ]; then
-  grep -qx 'extra 151 0' <<<"$list"
+  # Full verifies 250 pinned packages, of which 94 are basic.
+  grep -qx 'extra 156 0' <<<"$list"
   grep -qx 'models 2 0' <<<"$list"
   grep -qx 'python 2 0' <<<"$list"
   grep -qx 'demos 3 0' <<<"$list"
