@@ -2,13 +2,23 @@
 
 In v0.5.0, try the first example with **Basic** setup and the bundled blood cells. Open **Explore my data → Load PBMC 1k (all genes) → Normalize**. Expand **Normalization Advisor** if it is closed. The first three answers describe the goal, sample and comparison. **Not sure** is a valid answer. Changing an answer never fits or adopts a model. The Advisor suggests comparisons to try. The questionnaire has not been prospectively validated.
 
-[See the illustrated release](releases/v0.5.0.md) · [Compare maps](#reading-the-stencils) · [Check the arithmetic](#from-one-entry-to-one-block) · [Preview your own choice](#trying-your-own-method) · [Reveal an archived result](#an-example-where-the-shortlist-missed)
+[See the illustrated release](releases/v0.5.0.md) · [Suggested methods to compare](#suggested-methods-to-compare) · [Compare maps](#reading-the-stencils) · [Check the arithmetic](#from-one-entry-to-one-block) · [Preview your own choice](#trying-your-own-method) · [Reveal an archived result](#when-a-different-gene-ranking-scored-higher)
 
 ## A live comparison
 
 **First, check which cells you kept.** Open **Quality control** before interpreting the suggestions. The blood example starts with 1,222 called cells. The default checks retain 1,064. The Advisor reads the original counts for those cells. Opening the tab is optional because the checks run when you load the example.
 
 Quality control flags unusual RNA totals, numbers of detected genes, shares of RNA concentrated in the most abundant genes and mitochondrial RNA shares. Flagged cells start excluded. A genuine population can naturally have little RNA. Select a dot and read **Every check for the selected barcode** to see what triggered a flag. Under **Review this barcode manually**, record a reason and choose **Keep**, **Exclude** or **Use QC decision**. A cell with zero total counts cannot be kept. If you change the retained cells, review the updated sample summary before comparing methods.
+
+### Suggested methods to compare
+
+When the Advisor can suggest a comparison, it gives you one starting setting and up to two alternatives. In this blood sample, choosing **The main cell populations** gives you three options under **Choose a setting to explore**.
+
+- **Log 10,000** is the starting point.
+- **Log 1,000** gives a smaller gap between the log values for zero and one count at the same cell total. The original counts stay the same.
+- **Pearson θ = 100** lets you compare each count with the number expected for that gene at the cell’s RNA total.
+
+You decide which settings to preview. Use **Try another method** to explore other options, such as scran or SCTransform v2. [See where their results appear](#trying-your-own-method).
 
 Return to **Normalize → Normalization Advisor → My sample**. Leave the original QC decisions in place to reproduce the numbers below.
 
@@ -111,13 +121,13 @@ In **Normalize**, choose **Cells expressing a gene or pathway**, search for **GP
 
 **Add to Always include** edits the existing sidebar draft. Click **Run through PCA** and rebuild neighbors to fit the change. Remove the gene under **Feature and PCA settings** to return to ranking alone. A marker you force into grouping cannot independently confirm the result. The small panel has unknown upstream correction history, so use the 1k example for normalization advice.
 
-## An example where the shortlist missed
+## When a different gene ranking scored higher
 
 In **Normalize**, choose **Try the research example**. Select **Main cell populations → MS_3 → Opposite health status**. Read the profile and suggested settings, then click **Reveal benchmark results**. Under simulated half depth, the starting log 10,000 scored 0.5218 macro-F1. Pearson θ = 100 scored 0.5608, while changing its gene ranking as well reached 0.5773. Both Pearson rows use the same θ. Changing the gene ranking accounts for the 0.0165 gap, which exceeds the historical 0.01 tolerance. The table follows the corrected v0.3.0 eligibility list. Pearson θ = 10 was a teaching control, so it is excluded. The row labeled **Pearson θ = 100 + new gene ranking** changes the features as well as the transformation relative to the log baseline. Changing examples hides the outcomes again.
 
 Choose **A small population → Zhengmix4uneq → Simulated rarity**. With half the molecules removed, Freeman–Tukey recovered 86.5% of target cells and had an adjusted Rand index of 0.722. Pearson recovered 54.8% and had higher overall cluster agreement of 0.927. Recall alone cannot quantify false positives.
 
-The six files under `data/advisor` contain aggregate benchmark results and count summaries. They include coded public donor and health-group labels. The blood benchmark (GSE345981) used protein-gated labels offline and eight donors across repeated reference and loss conditions. The sorted mixtures reuse a single donor. The CD19 table is a separate descriptive example (GSE166489). These saved results do not measure performance on the open capture. The candidate lists were revised after outcomes were inspected. No prospective validation of this questionnaire has been established.
+The six files under `data/advisor` contain aggregate benchmark results and count summaries. They include coded public donor and health-group labels. The blood benchmark (GSE345981) used protein-gated labels offline and eight donors across repeated reference and loss conditions. The sorted mixtures reuse a single donor. The CD19 table is a separate descriptive example (GSE166489). These saved results do not measure performance on the open capture. The suggested methods were revised after the results were known. No prospective validation of this questionnaire has been established.
 
 ## Reproducibility and scope
 

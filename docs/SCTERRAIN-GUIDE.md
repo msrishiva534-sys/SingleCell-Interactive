@@ -29,7 +29,7 @@ A reproducible sample uses at most 1,536 retained cells with two or more molecul
 
 ## Evidence and limits
 
-Earlier tests of six settings excluded median log and SCTransform. In 57 captures across nine studies, a two-setting shortlist built directly from squared slopes and connected contours included the best protein association in 17 captures. Always comparing log at 10,000 with log at 100,000 did so in 41. Training with shape features and holding out each study in turn yielded 37. These retrospective counts motivate using the map to explain a difference. They do not validate the present seven-setting rule.
+Earlier tests of six settings excluded median log and SCTransform. Across 57 captures from nine studies, a rule based on squared slopes and connected contours suggested two settings to compare for each capture. In 17 captures, one of those settings had the highest RNA–protein association score. Always comparing log at 10,000 with log at 100,000 included the highest-scoring setting in 41 captures. A model trained with shape features and tested on one held-out study at a time did so in 37. These retrospective counts motivate using the map to explain a difference. They do not validate the present seven-setting rule.
 
 In a test on a subset of the six-setting measurement rule, four of ten captures switched from the reference. Those four improved on both measures over 12 imposed loss trials. Repeated trials reuse the same cells. The new median setting needs independent replication. The guide cannot test every batch effect, contamination, cell type, or downstream task. Check the candidate against the reference in an independent sample before adopting it.
 
