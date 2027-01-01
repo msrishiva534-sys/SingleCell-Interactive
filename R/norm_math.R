@@ -211,6 +211,8 @@ pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, t
     info$detail <- paste("Target", format(target, big.mark = ","), "· zero counts stay zero.")
   } else if (change == "scran") {
     sf <- pl_scran_factors(counts, seed = seed)         # Never substitute a library factor when pooling fails.
+    if (!identical(names(sf$factors), colnames(counts)) || any(!is.finite(sf$factors) | sf$factors <= 0))
+      stop("scran needs a positive, finite factor for every retained cell in order. No layer was made.")
     values <- counts                                   # Preserve the sparse pattern and the original count matrix.
     divisor <- rep.int(unname(sf$factors), diff(counts@p)) # Repeat a cell's factor for its stored entries.
     values@x <- log1p(counts@x / divisor)              # The pooled factors already have mean one.
@@ -234,7 +236,10 @@ pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, t
     info$detail <- "Features ranked by Pearson residual variance. PCA uses log expression."
   } else if (change == "sct") {
     if (!requireNamespace("sctransform", quietly = TRUE)) stop("SCTransform needs the sctransform package.")
-    eligible <- sum(Matrix::rowSums(counts > 0) >= 5L) # Match the explicit detection filter in the package call.
+    detected <- Matrix::rowSums(counts > 0)
+    eligible <- sum(detected >= 5L)                    # Match the explicit detection filter in the package call.
+    if (frozen_sct && !all(base_genes %in% names(detected)[detected >= 5L]))
+      stop("Some frozen genes lack modeled residuals. SCTransform requires five or more detections. Use Complete workflows to let the gene list change.")
     pl_residual_budget(counts, eligible, 3)             # Reserve residuals and temporary copies before vst.
     vst <- pl_with_seed(seed, sctransform::vst(counts, vst.flavor = "v2", min_cells = 5L,
                                                verbosity = 0, n_genes = min(2000L, nrow(counts))))
@@ -304,11 +309,37 @@ pl_trial_layer <- function(counts, base_genes, change, value, n_genes, target, t
 
 # Compare one trial against the applied graph. Scores-only callers (offline scripts
 # predating Phase 2A) can still build an explicitly detached reference.
+# Shared preflight for the picker and the actual worker. Include sparse copies,
+# graph, PCA scores/loadings and, for residuals, the dense retained layer.
+pl_preview_mib <- function(counts, rows, fit_pcs, k, residuals = FALSE) {
+  cells <- as.double(ncol(counts))
+  dense <- if (residuals) 24 * cells * rows else 0
+  extra <- dense + 160 * cells * k + 16 * (cells + rows) * fit_pcs
+  pl_sparse_mib(counts) + extra / 2^20
+}
+
+# A draft identifies a target as well as a transform. Keep the ordinary sidebar
+# and median paths unchanged, including when two targets have the same value.
+pl_preview_spec <- function(draft) {
+  switch(draft,
+    log1k = list(method = "target_fixed", fixed = 1000),
+    log10k = list(method = "target_fixed", fixed = 10000),
+    FT10k = list(method = "freeman_tukey", fixed = 10000),
+    list(method = draft))
+}
+
 pl_representation <- function(counts, baseline_scores, change, value = NULL, n_genes = 2000L,
                               npcs = ncol(baseline_scores), k = 15L, target = 10000, scale = TRUE,
                               theta = 100, seed = 42L, markers = character(), features = NULL,
                               baseline_graph = NULL, baseline_genes = NULL, keep_fit = FALSE,
-                              include_genes = NULL) {
+                              include_genes = NULL, fixed_target = NULL) {
+  if (!is.null(fixed_target)) {
+    if (!isTRUE((change == "target_fixed" && fixed_target %in% c(1000,10000)) ||
+                (change == "freeman_tukey" && fixed_target == 10000)))
+      stop("Choose a supported fixed preview target.")
+    if (change == "target_fixed") value <- fixed_target
+    target <- fixed_target
+  }
   ids <- colnames(counts)                               # Matrix columns define the meaning of neighbor indices.
   pl_check_ids(ids, "barcodes")
   pl_check_ids(rownames(counts), "feature IDs")
@@ -340,13 +371,8 @@ pl_representation <- function(counts, baseline_scores, change, value = NULL, n_g
   # A retained preview may cross a process boundary while the current analysis remains live.
   retain <- isTRUE(keep_fit) && mode %in% c("normalization", "recipe")
   if (retain) {
-    cells <- as.double(length(ids))                     # Use double arithmetic for large shape products.
     rows <- switch(change, wagner = nrow(counts), sct = min(as.double(n_genes) + length(include_genes), nrow(counts)), length(baseline_genes))
-    # Sparse counts and log copies are already budgeted by pl_sparse_mib. Residuals need dense copies.
-    dense <- if (change %in% c("pearson", "sct")) 24 * cells * rows else 0
-    # Include a graph, score and loading buffers in addition to the numerical layer.
-    extra <- dense + 160 * cells * ref$k + 16 * (cells + rows) * fit_pcs
-    peak <- pl_sparse_mib(counts) + extra / 2^20
+    peak <- pl_preview_mib(counts, rows, fit_pcs, ref$k, change %in% c("pearson", "sct"))
     if (peak > pl_memory_limit()) stop(sprintf(
       "Retaining this preview needs about %.1f MiB, above the %.1f MiB limit. Fit fewer genes or cells.",
       peak, pl_memory_limit()))
@@ -386,6 +412,7 @@ pl_representation <- function(counts, baseline_scores, change, value = NULL, n_g
     genes <- fit$genes                                  # Report the features actually used after removing constants.
     layer <- input$layer
     info <- input$info
+    info$fixed_target <- fixed_target
     # Distinguish the requested fit rank from both the returned rank and graph subset.
     info$pca <- list(solver = fit$solver, dropped = fit$dropped, requested = fit_pcs,
                      fitted = ncol(fit$scores), seed = seed)

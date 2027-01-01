@@ -32,14 +32,21 @@ pl_adopt_preview <- function(parent, graph, trial, title) {
   r <- parent$run
   expr <- parent$expr
   log_method <- method %in% pl_log_methods
-  # A transform-only comparison must still use the reference depth it was fitted with.
-  if (method == "freeman_tukey" && !isTRUE(trial$target == expr$target))
+  fixed <- trial$info$fixed_target
+  if (!is.null(fixed) && (!isTRUE(trial$target == fixed) ||
+      !(method == "target_fixed" && fixed %in% c(1000,10000) ||
+        method == "freeman_tukey" && fixed == 10000 && isTRUE(trial$info$target == fixed))))
+    stop("The fixed target does not match the preview. Preview again.")
+  if (method == "target_fixed" && is.null(fixed) && !isTRUE(trial$target == r$settings$target_fixed))
+    stop("The sidebar target has changed. Preview again.")
+  if (method == "freeman_tukey" && is.null(fixed) && !isTRUE(trial$target == expr$target))
     stop("The reference depth has changed. Preview Freeman–Tukey again.")
-  if (log_method || preset) {
+  if (log_method || preset || !is.null(fixed)) {
+    if (!is.null(fixed)) r$settings$target_fixed <- fixed
     r$settings$target_rule <- if (method == "target_median" || preset) "median" else "fixed"
     r$target <- trial$target                             # This target was calculated on the retained layer.
     r$id <- run_hash(r$settings)                         # Match the existing QC run's identity rule.
-    expr$log <- if (preset) pl_expression(r)$log else trial$values                             # The full log matrix includes non-PCA marker genes.
+    expr$log <- if (log_method) trial$values else pl_expression(r)$log                             # The full log matrix includes non-PCA marker genes.
     expr$target <- r$target
   }
   expr$method <- if (preset) "freeman_tukey" else method                                  # Distinguish the PCA input from the teaching log layer.
@@ -51,6 +58,7 @@ pl_adopt_preview <- function(parent, graph, trial, title) {
   step <- list(method = method, name = title, target = if (method %in% pl_depth_methods || preset) r$target,
                graph_settings = graph$settings)
   # Replay needs the starting graph. Save the actual preset graph separately for reporting.
+  if (!is.null(fixed)) step$fixed_target <- fixed
   if (preset) step$adopted_graph_settings <- g$settings
   # Preserve the chronological recipe without retaining previous matrices inside each fit.
   meta <- c(step, list(layer = trial$layer, info = info, versions = trial$versions,
@@ -81,7 +89,7 @@ pl_adopt_preview <- function(parent, graph, trial, title) {
     if (method == "sct")
       a$features$marker_added <- a$features$selected & a$features$gene %in% info$marker_added
   }
-  if (log_method || preset) a$features$zero_variance <- unname(pl_moments(Matrix::t(expr$log))$sd == 0)
+  if (log_method || preset || !is.null(fixed)) a$features$zero_variance <- unname(pl_moments(Matrix::t(expr$log))$sd == 0)
   a
 }
 
@@ -132,7 +140,7 @@ pl_normalization_session <- function(input, session, ctx, phase, annot, set_rule
   }, priority = -5)
 
   resume <- function(saved) {
-    set_rule(saved$fit$run$settings$target_rule)        # Keep sidebar target, run and log trace synchronized.
+    set_rule(saved$fit$run$settings$target_rule, saved$fit$run$settings$target_fixed)        # Keep sidebar target, run and log trace synchronized.
     phase$resume_fit(saved$fit, saved$state)            # Includes manual QC, pins, locked fit and prior decision.
     waiting(saved)                                      # Graph restoration follows the controller's identity check.
   }
@@ -160,7 +168,7 @@ pl_normalization_session <- function(input, session, ctx, phase, annot, set_rule
       stop("Retaining this run and its history exceeds the memory limit. Return to an earlier run or reduce the fit.")
     # Finish validation before publishing. Roll back a synchronous dispatch failure as one operation.
     tryCatch({
-      set_rule(a$run$settings$target_rule)
+      set_rule(a$run$settings$target_rule, a$run$settings$target_fixed)
       phase$use_fit(a)
       graph$use_preview(trial$trial_graph, a$key, saved$graph)
       review_for(saved, switching = TRUE)

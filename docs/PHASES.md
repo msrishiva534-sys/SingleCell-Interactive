@@ -28,7 +28,9 @@ You can [keep a marker in PCA](RESEARCH-ROADMAP.md#keep-a-marker-in-pca) on any 
 
 [Follow a population](POPULATIONS.md) from a plot, cell-type screen or original gene count into a separate analysis. Compare the same cells before and after Harmony. [Study other genes in those cells](RESEARCH-DE.md) with Wilcoxon ranks or MAST, or compare paired populations within donors. Use Save PNG for figures.
 
-## Normalization preview in development
+## Normalization Advisor and preview comparisons in v0.5.0
+
+- [x] [Inspect the retained RNA matrix and compare stencils](NORMALIZATION-ADVISOR.md) using the existing normalization previews. Keep the experimental fit behind the Advanced research tools switch.
 
 - [x] [Follow the observed and fitted count surfaces](NORMALIZATION-LANDSCAPE.md). Check the same blocks in 3D and from above, quantify movement including zeros, and separate gene-only estimation from the experimental scTerrain map.
 - [ ] Demonstrate a consistent improvement in independent biological measurements before recommending automatic normalization. The preview does not adopt a method.

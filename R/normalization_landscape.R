@@ -8,8 +8,8 @@ pl_landscape_reference <- function(depth, p, N) {
   (N / (N - 1)) * p * (1 - p) * (mean(depth) - stats::var(depth) / N)
 }
 
-pl_landscape_scale <- function(q, name) {
-  switch(name, Log1k = log1p(1e3 * q), Log10k = log1p(1e4 * q),
+pl_landscape_scale <- function(q, name, target = NULL) {
+  switch(name, Median = log1p(target * q), Log1k = log1p(1e3 * q), Log10k = log1p(1e4 * q),
          Log100k = log1p(1e5 * q), FT = pl_freeman_tukey(1e4 * q),
          stop("Unknown height scale."))
 }
@@ -54,8 +54,8 @@ pl_landscape_pairs <- function(x, d) {
   list(pos = pos, x = counts[keep], d = depth[keep], index = match(key, key[keep]))
 }
 
-pl_landscape_positive <- function(x, pairs, name) {
-  f <- function(q) pl_landscape_scale(q, name)
+pl_landscape_positive <- function(x, pairs, name, target = NULL) {
+  f <- function(q) pl_landscape_scale(q, name, target)
   before <- after <- square <- matrix(0, nrow(x), ncol(x))
   before[pairs$pos] <- f(pairs$x / pairs$d)[pairs$index]
   # A single molecule either survives or disappears.
@@ -76,13 +76,17 @@ pl_landscape_positive <- function(x, pairs, name) {
 
 # Holding the observed pooled gene fractions fixed makes the unclipped residual affine
 # in H. Integrate the finite distribution only if part of its support could be clipped.
-pl_landscape_pearson <- function(x, d, p, theta, technical) {
+pl_landscape_pearson <- function(x, d, p, theta, technical, explain = FALSE) {
   m <- floor(d / 2)
   clip <- sqrt(length(d))
   bound <- function(v) pmin(pmax(v, -clip), clip)
-  mu <- outer(d, p)
-  before <- bound((x - mu) / sqrt(mu + mu^2 / theta))
-  if (!technical) return(list(before = before))
+  # Match the analytic normalization exactly. For a share such as 1/49,
+  # multiplying back by 49 can otherwise give a spurious nonzero residual.
+  mu <- t(pl_shared_mean(t(x), d, p))
+  unbounded <- (x - mu) / sqrt(mu + mu^2 / theta)
+  before <- bound(unbounded)
+  clipped <- if (explain) abs(unbounded) > clip
+  if (!technical) return(list(before = before, clipped = clipped))
   mu <- outer(m, p)
   den <- sqrt(mu + mu^2 / theta)
   q <- x / d
@@ -98,7 +102,7 @@ pl_landscape_pearson <- function(x, d, p, theta, technical) {
     after[cross] <- result$first
     square[cross] <- result$second
   }
-  list(before = before, after = after, square = square)
+  list(before = before, after = after, square = square, clipped = clipped)
 }
 
 # The between-treatment fraction is gap^2 / [2*(variance0+variance1) + gap^2].
@@ -180,7 +184,7 @@ pl_landscape_sample <- function(x, cap, seed) {
 
 
 pl_landscape_prepare <- function(run, active = NULL, demo = FALSE, cap = 1536L, seed = 20261226L,
-                                 terrain = FALSE) {
+                                 terrain = FALSE, guide = NULL, keep_index = FALSE) {
   reason <- pl_landscape_check(run, demo)
   input <- run$branch
   if (!identical(unname(run$retained), colnames(input))) stop("The retained barcode order changed. Review QC.")
@@ -193,7 +197,16 @@ pl_landscape_prepare <- function(run, active = NULL, demo = FALSE, cap = 1536L, 
   threshold <- if (n >= 5L && sum(sample$detected >= 5L) >= 2L) 5L else 1L
   if (threshold == 1L) reason <- "Too few genes occur in five or more cells. Only the observed shapes are shown."
   ids <- which(sample$detected >= threshold)
+  instructions <- NULL
+  if (!is.null(guide)) {
+    if (terrain || !is.null(active)) stop("Use the observed count layer for the comparison.")
+    if (!is.null(reason)) stop("The guide needs confirmed UMI counts in called cells. ", reason)
+    spec <- pl_terrain_guide_design(guide,run,sample,ids)
+    ids <- spec$ids
+    instructions <- spec$opt
+  }
   fitted <- NULL
+  terms <- NULL
   signed <- FALSE
   if (!is.null(active)) {
     if (!identical(active$expr$counts, input)) stop("The count matrix for the active fit changed.")
@@ -207,6 +220,33 @@ pl_landscape_prepare <- function(run, active = NULL, demo = FALSE, cap = 1536L, 
         (112 + 24 * as.double(length(ids)) * n / 2^20 + pl_sparse_mib(sample$x)) > pl_memory_limit())
       stop("The fitted surface exceeds the memory budget. Inspect the observed counts instead.")
     fitted <- fitted[rownames(input)[ids], sample$use, drop = FALSE]
+    # Keep only matched numeric parameters for explaining a saved value. The
+    # selected cell's depth is unchanged by sampling. Model parameters and
+    # clipping always come from the full fit, never from the display sample.
+    info <- active$normalization$info
+    if (identical(active$expr$method, "scran") && !is.null(info$scran$factors)) {
+      sf <- info$scran$factors
+      if (!identical(names(sf),colnames(input)) || any(!is.finite(sf) | sf <= 0))
+        stop("The saved scran factors do not match these cells.")
+      terms <- list(factor=unname(sf[sample$use]))
+    }
+    if (identical(active$expr$method, "sct") && !is.null(info$model_pars_fit)) {
+      co <- info$model_pars_fit
+      if (!all(rownames(fitted) %in% rownames(co)) ||
+          !all(c("(Intercept)","log_umi","theta") %in% colnames(co)))
+        stop("The saved SCTransform parameters do not match these genes.")
+      co <- co[rownames(fitted),,drop=FALSE]
+      terms <- list(gene=list(intercept=unname(co[,"(Intercept)"]), slope=unname(co[,"log_umi"]),
+        inverseTheta=unname(1 / co[,"theta"])),
+        fit=list(floor=unname(info$set_min_var), medianFloor=identical(info$min_variance,"umi_median"),
+                 limits=unname(info$clip)))
+    }
+    if (identical(active$expr$method, "pearson") && length(info$theta) && length(info$clip)) {
+      # Formula stencils use the sampled cells. A saved analytic layer used the
+      # original retained cells, including any omitted by the display cap.
+      terms <- list(gene=list(geneTotal=as.numeric(Matrix::rowSums(input))[ids]),
+        fit=list(fullTotal=sum(input), limits=c(-info$clip,info$clip)))
+    }
     dimnames(fitted) <- NULL
   }
   G <- length(ids)
@@ -219,16 +259,24 @@ pl_landscape_prepare <- function(run, active = NULL, demo = FALSE, cap = 1536L, 
     if (pl_sparse_mib(sample$x) + 96 + 256 * nrow(input) / 2^20 > pl_memory_limit())
       stop("The fitted preview exceeds the memory budget. Try a smaller count panel.")
   }
-  # Only the experimental fit needs genes below the display threshold. The
-  # other stencils get measured totals and the displayed subset as before.
-  x <- if (terrain) sample$x else sample$x[ids,,drop = FALSE]
+  # Fitted stencils need the complete library. The other formulas use the original totals.
+  refit <- isTRUE(instructions$sct)
+  x <- if (terrain || refit) sample$x else sample$x[ids,,drop = FALSE]
   dimnames(x) <- NULL
-  list(x = x, d = d, totals = totals[ids], fitted = fitted, display = if (terrain) ids,
+  panel <- list(x = x, d = d, totals = totals[ids], fitted = fitted, terms = terms, display = if (terrain) ids,
+       guide = instructions, sct_ids = if (refit) ids,
        info = list(n = n, genes = G, total = N, eligible = sample$eligible, seed = seed,
                    retained = ncol(input), measured = nrow(input), threshold = threshold,
                    signed = signed, technical = is.null(reason), reason = reason,
                    active = if (!is.null(active)) active$expr$method,
                    target = active$expr$target, theta = active$normalization$info$theta))
+  # Numeric permutations stay in the Shiny session. Never serialize these
+  # pointers, source IDs or the imported matrix into a map or worker payload.
+  if (isTRUE(keep_index) && !terrain && is.null(guide)) {
+    panel$index <- list(cells=as.integer(sample$use), genes=as.integer(ids),
+                        cell_order=order(d,seq_along(d)), gene_order=order(totals[ids],seq_along(ids)))
+  }
+  panel
 }
 
 pl_landscape <- function(run, active = NULL, demo = FALSE, cap = 1536L, seed = 20261226L,
@@ -314,8 +362,35 @@ pl_landscape_compute <- function(panel) {
   rows <- lapply(c(FALSE, TRUE), function(sort) pl_landscape_groups(d, b, sort))
   cols <- lapply(c(FALSE, TRUE), function(sort) pl_landscape_groups(totals, b, sort))
   keys <- matrix(c("file", "cells", "genes", "both"), 2L)
-  methods <- pl_landscape_methods
-  # Only summaries will reach the browser. Save paired aggregations for all four orders.
+  guided <- !is.null(panel$guide)
+  if (!is.null(panel$sct_ids)) {
+    fitted <- pl_terrain_guide_sct(panel$x,panel$sct_ids)
+    panel$x <- panel$x[panel$sct_ids,,drop=FALSE]
+    panel$info$active <- "sct"
+    panel$info$signed <- TRUE
+  }
+  methods <- c(pl_landscape_methods, if (guided) "Median")
+  if (guided) {
+    effects <- matrix(0,G,length(methods),dimnames=list(NULL,methods))
+    scores <- NULL
+    if (panel$guide$goal=="assay") {
+      candidates <- c(methods,if (!is.null(fitted)) "Active")
+      scores <- matrix(0,G,length(candidates),dimnames=list(NULL,candidates))
+    }
+  }
+  # The ordinary viewer and Advisor show the arithmetic for a block. Keep an
+  # anonymous illustration using the smallest cell total already reported for
+  # each band. Read one column at a time, never the full dense matrix.
+  explain <- !custom && !guided
+  saved <- explain && !is.null(fitted)
+  signed_methods <- methods[startsWith(methods,"Pearson")]
+  signed_layers <- c(signed_methods, if (saved && panel$info$signed) "Active")
+  if (explain) {
+    # Display positions only. Ties keep the file order, as in pl_landscape_groups.
+    cell_pos <- list(seq_len(n),rank(d,ties.method="first"))
+    gene_order <- list(seq_len(G),order(totals,seq_len(G)))
+  }
+  # Save summaries for all four orders. The example carries positions without identifiers.
   maps <- lapply(as.vector(keys), function(key) new.env(parent = emptyenv()))
   names(maps) <- as.vector(keys)
   exposure <- function(v, group) unname(lapply(split(v, group), range))
@@ -325,6 +400,34 @@ pl_landscape_compute <- function(panel) {
     z$geneCount <- tabulate(cols[[j]], b)
     z$depth <- exposure(d, rows[[i]])
     z$totals <- exposure(totals, cols[[j]])
+    if (explain) {
+      z$example <- z$genePosition <- z$geneTotal <- matrix(0, b, b)
+      z$cellPosition <- integer(b)
+      selected <- integer(b)
+      gene_pos <- split(seq_len(G),cols[[j]][gene_order[[j]]])
+      for (r in seq_len(b)) {
+        first <- which(rows[[i]] == r & d == z$depth[[r]][1L])[1L]
+        z$cellPosition[r] <- cell_pos[[i]][first]
+        selected[r] <- first
+        column <- as.numeric(panel$x[,first])[gene_order[[j]]]
+        for (g in seq_len(b)) {
+          values <- column[gene_pos[[g]]]
+          # Prefer a one-count example. For other blocks use the first maximum.
+          pick <- match(1,values,nomatch=which.max(values))
+          z$example[r,g] <- values[pick]
+          z$genePosition[r,g] <- gene_pos[[g]][pick]
+          z$geneTotal[r,g] <- totals[gene_order[[j]][z$genePosition[r,g]]]
+        }
+      }
+      if (saved) {
+        # One anonymous fitted entry per block, at exactly the illustrated raw position.
+        ci <- rep(selected,each=b)
+        gi <- gene_order[[j]][as.numeric(t(z$genePosition))]
+        z$saved <- c(list(value=as.numeric(fitted[cbind(gi,ci)]),
+                          factor=panel$terms$factor[ci]),
+                     lapply(panel$terms$gene, function(v) v[gi]), panel$terms$fit)
+      }
+    }
   }
   if (custom) {
     panel$info$terrain <- pl_landscape_terrain(panel, maps, keys, rows, cols, b)
@@ -335,6 +438,7 @@ pl_landscape_compute <- function(panel) {
     spread <- stats::setNames(lapply(c("Equal", methods), function(k) numeric(3)), c("Equal", methods))
     m <- floor(d / 2)
   }
+  median_target <- if (guided) stats::median(d)
   choose_block <- max(1L, floor(90000 / n))
   # Column slicing a transposed sparse matrix only touches the requested genes.
   by_gene <- Matrix::t(panel$x)
@@ -358,10 +462,12 @@ pl_landscape_compute <- function(panel) {
       for (i in 1:2) add(name, rowsum(mat, rows[[i]]), i)
     }
     group_sum("raw", x)
-    group_sum("single", 1.0 * (x == 1))
+    single <- x == 1
+    group_sum("single", 1.0 * single)
     group_sum("detected", 1.0 * (x > 0))
     share <- x / d
     group_sum("Equal", share)
+    if (explain) group_sum("oneEqual", share * single)
     if (technical) {
       added <- share * (1-share) * ((d-m)/(m*(d-1)))
       spread$Equal <- spread$Equal + pl_landscape_spread(share, share, added) / G
@@ -384,17 +490,50 @@ pl_landscape_compute <- function(panel) {
     if (!is.null(fitted)) {
       values <- as.matrix(fitted[k,,drop=FALSE])
       if (any(!is.finite(values))) stop("The fitted layer contains invalid values.")
-      group_sum("Active", t(values))
+      layer <- t(values)
+      group_sum("Active", layer)
+      if (saved) {
+        group_sum("oneActive", layer * single)
+        if (panel$info$signed) {
+          group_sum("zeroActive", layer * (x == 0))
+          group_sum("positiveActive", pmax(layer,0))
+          group_sum("negativeActive", pmin(layer,0))
+          group_sum("aboveActive", 1.0 * (layer > 0))
+          group_sum("belowActive", 1.0 * (layer < 0))
+        }
+      }
+      if (guided && !is.null(scores)) scores[k,"Active"] <- pl_terrain_guide_association(t(values),panel$guide)
     }
     if (technical) pairs <- pl_landscape_pairs(x, d)
     for (name in methods) {
       moments <- if (startsWith(name, "Pearson")) {
-        pl_landscape_pearson(x, d, p, if (name == "Pearson10") 10 else 100, technical)
-      } else if (technical) pl_landscape_positive(x, pairs, name)
+        pl_landscape_pearson(x, d, p, if (name == "Pearson10") 10 else 100, technical, explain)
+      } else if (technical) pl_landscape_positive(x, pairs, name, median_target)
       else list(before = pl_landscape_scale(x / d, name))
       group_sum(name, moments$before)
+      if (explain) {
+        group_sum(paste0("one",name), moments$before * single)
+        if (name %in% signed_methods) {
+          # Use the same clipped values as the surface. Keep both signs so
+          # cancellation stays visible even when the mean is almost zero.
+          residual <- moments$before
+          group_sum(paste0("zero",name), residual * (x == 0))
+          group_sum(paste0("positive",name), pmax(residual,0))
+          group_sum(paste0("negative",name), pmin(residual,0))
+          group_sum(paste0("clipped",name), moments$clipped * 1.0)
+          # Both the spread and clipping preserve the sign at either theta.
+          if (name == signed_methods[1L]) {
+            group_sum("above", 1.0 * (residual > 0))
+            group_sum("below", 1.0 * (residual < 0))
+          }
+        }
+      }
       if (technical) {
         effect <- pl_landscape_effect(moments)
+        if (guided) {
+          effects[k,name] <- 100*effect$gene
+          if (!is.null(scores)) scores[k,name] <- pl_terrain_guide_association(moments$before,panel$guide)
+        }
         spread[[name]] <- spread[[name]] + pl_landscape_spread(
           moments$before, moments$after, moments$square - moments$after^2) / G
         risk[name] <- risk[name] + 100 * sum(effect$gene) / G
@@ -419,6 +558,22 @@ pl_landscape_compute <- function(panel) {
     if (technical && any(abs(vapply(parts, sum, numeric(1)) - risk) > 1e-8))
       stop("Block contributions do not reproduce the overall sensitivity.")
     list(cells = z$cellCount, genes = z$geneCount, depth = z$depth, totals = z$totals,
+         # Use the unrounded sums and a single example count per block.
+         # The small example is separate from the calculation over all cells.
+         saved = if (saved) z$saved,
+         sums = if (explain) layers(c("raw", "Equal", methods, if (saved) "Active"), divisor = 1),
+         onesSum = if (explain) layers(c("Equal",methods,if (saved) "Active"), "one", divisor = 1),
+         zerosSum = if (explain) layers(signed_layers, "zero", divisor = 1),
+         positiveSum = if (explain) layers(signed_layers, "positive", divisor = 1),
+         negativeSum = if (explain) layers(signed_layers, "negative", divisor = 1),
+         aboveActive = if (saved && panel$info$signed) flat(z$aboveActive),
+         belowActive = if (saved && panel$info$signed) flat(z$belowActive),
+         clipped = if (explain) layers(signed_methods, "clipped", divisor = 1),
+         above = if (explain) flat(z$above), below = if (explain) flat(z$below),
+         geneTotal = if (explain) flat(z$geneTotal),
+         example = if (explain) flat(z$example),
+         cellPosition = if (explain) z$cellPosition,
+         genePosition = if (explain) flat(z$genePosition),
          raw = flat(z$raw / area), single = flat(z$single), detected = flat(z$detected),
          variance = mean_by_gene(z$variance), deviation = mean_by_gene(z$deviation),
          reference = mean_by_gene(z$reference),
@@ -430,6 +585,10 @@ pl_landscape_compute <- function(panel) {
   })
   if (technical && !all(is.finite(unlist(spread))))
     stop("Could not verify the forecast of gene variance.")
+  if (guided) {
+    panel$info$guide <- pl_terrain_guide_summary(panel$guide,effects,scores,cols[[2]],d)
+    if (any(abs(unlist(panel$info$guide$all$loss)-risk)>1e-8)) stop("Guide and map disagree.")
+  }
   c(panel$info, list(b = b, risk = if (technical) risk,
                      spread = if (technical) lapply(spread, as.list), orders = output))
 }

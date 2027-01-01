@@ -42,7 +42,27 @@ blood$labels <- blank_labels(blood$barcodes)
 blood$features$is_mt <- startsWith(blood$features$name, "MT-")
 case <- run_pipeline(blood, list(top_k = 20L, target_fixed = 10000, input_mode = "filtered",
                                  units = "umi", correction = "no"))
-z <- pl_landscape(case)
+# Verify the released questionnaire, fixtures and trace with the bundled R.
+stopifnot(file.exists("www/normalization-advisor.css"))
+profile <- pl_advisor_profile(case$raw, case$retained, pl_identity(blood)$hash)
+route <- pl_advisor_route("major", "mixed", "within")
+stopifnot(profile$n == 1064L, profile$g == 33538L, profile$depth[2] == 7069,
+          identical(route$choices, c("log10k", "log1k", "pearson")))
+archive <- pl_example_case("major", "MS_3", "opposite", NULL, NULL)
+miss <- pl_example_reveal(archive)$conditions[[2]]
+stopifnot(!miss$near, miss$top == "Pearson100_var", miss$picked == "Pearson100",
+          !any(miss$data$method == "Pearson10"), abs(miss$gap - .01648073) < 1e-7)
+cat("PASS packaged Normalization Advisor and archived benchmark reveal\n")
+panel <- pl_landscape_prepare(case, keep_index = TRUE)
+index <- panel$index
+panel$index <- NULL
+z <- pl_landscape_compute(panel)
+entry <- pl_map_entry(case, z, index, "both", 8L, "Log1k")
+stopifnot(entry$count == 1, entry$cell_total == 1588, entry$total == 402103,
+          length(entry$columns) == 133L, length(entry$rows) == 1732L,
+          case$raw[entry$gene, entry$barcode] == entry$count,
+          sum(entry$cell_sums) == entry$total, sum(entry$gene_sums) == entry$total)
+cat("PASS packaged raw entry, cell total and complete 133 by 1732 block\n")
 stopifnot(z$technical, z$n == 1064L, z$genes == 13863L, z$total == 8607417,
           abs(z$risk[["Log10k"]] - 0.156698451309) < 1e-8,
           z$orders$both$detected[1] == 1017L, z$orders$both$detected[9] == 1247L,

@@ -89,3 +89,89 @@ table.calc tr.rank5 td { background: var(--mint); }
 .verdict-flag { color: var(--warn-ink); font-weight: 700; }
 .small-muted { color: var(--muted); font-size: .85rem; }
 .well { background: #fbfcfd; }
+
+/* Local teaching tabs. Their panels stay outside all analysis controls. */
+.pl-why {
+  border: 1px solid #c9e1dc; border-radius: 10px; margin: 10px 0 14px;
+  background: #f1f8f6; color: #224555; font-size: 14px; line-height: 1.48;
+  min-width: 0; max-width: 100%; overflow-wrap: anywhere;
+}
+.pl-why [role=tablist] {
+  display: flex; padding: 0 10px; gap: 8px; border-radius: 10px 10px 0 0;
+  background: #fff; border-bottom: 1px solid #c9e1dc;
+}
+.pl-why [role=tab] {
+  flex: 0 1 auto; min-width: 0; min-height: 44px; padding: 7px 9px;
+  border: 0; border-bottom: 3px solid transparent; background: transparent;
+  color: #335466; font: inherit; font-weight: 600; line-height: 1.25;
+  white-space: normal; cursor: pointer;
+}
+.pl-why [role=tab]:hover { color: #065e57; background: #eff7f5; }
+.pl-why [role=tab][aria-selected=true] { border-color: #107366; color: #075d55; }
+.pl-why [role=tabpanel] { padding: 11px 16px; }
+.pl-why [role=tabpanel][hidden] { display: none; }
+.pl-why [role=tab]:focus-visible, .pl-why [role=tabpanel]:focus-visible {
+  outline: 2px solid #155982; outline-offset: -3px;
+}
+.pl-why p { margin: 0; }
+.pl-why p + p { margin-top: 6px; }
+.pl-why strong { color: #103e4c; font-weight: 650; }
+.pl-why [id$="_check_panel"] strong {
+  display: inline-block; margin-right: .4em; color: #075d55;
+}
+.pl-why [id$="_check_panel"] p:first-child strong { color: #84410c; }
+.pl-explore .pl-run-purpose { color: #355669; margin: 8px 0 0; font-size: 14px; }
+@media (max-width: 540px) {
+  .pl-why [role=tablist] { padding: 0 4px; gap: 2px; }
+  .pl-why [role=tab] { flex: 1; padding: 7px 4px; }
+  .pl-why [role=tabpanel] { padding: 10px 12px; }
+  .pl-why [id$="_check_panel"] strong { display: block; }
+}
+
+/* Keep invented teaching numbers separate from the selected cell's fitted values. */
+.pl-explore .pl-method-intuition { margin: 10px 0; overflow-wrap: anywhere; }
+.pl-explore .pl-method-intuition ol, .pl-explore .pl-method-intuition ul { padding-left: 1.45em; margin: 8px 0; }
+.pl-explore .pl-method-intuition li { margin-bottom: 5px; }
+.pl-explore .pl-intuition-example { border-left: 3px solid var(--teal); padding: 10px 13px; margin: 8px 0;
+  background: var(--mint); font-variant-numeric: tabular-nums; }
+.pl-explore .pl-intuition-example p { margin: 5px 0 0; }
+.pl-explore .pl-pool-example { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:8px 15px; margin:9px 0; }
+.pl-explore .pl-pool-example table { width:100%; background:white; border-collapse:collapse; text-align:center; }
+.pl-explore .pl-pool-example :is(th,td) { padding:4px; text-align:center; border-bottom:1px solid #d4e3e8; }
+.pl-explore .pl-pool-example tr > th:first-child { text-align:left; padding-left:9px; }
+.pl-explore .pl-pool-example tr > :nth-child(3) { background:#fff3d4; }
+.pl-explore .pl-pool-in { display:inline-grid; place-items:center; width:1.55em; height:1.55em; border-radius:50%; font-weight:700; color:#fff; background:#13756b; }
+.pl-explore .pl-pool-focus { color:#122e40; background:#ffd456; border:1px solid #745514; }
+.pl-explore .pl-pool-out { color:#52697a; }
+.pl-explore .pl-pool-rule li { margin-bottom:5px; }
+.pl-explore .pl-nl-trace { margin:10px 0; padding:8px 12px; background:white; border:1px solid #c8dce2; border-radius:6px; min-width:0; }
+.pl-explore .pl-nl-trace summary { cursor:pointer; font-weight:600; color:#114e68; }
+.pl-explore :is(.pl-method-intuition, .pl-nl-trace, .nl-fit-examples, #explore-pool_detail) summary { display:list-item; list-style:disclosure-closed inside; cursor:pointer; }
+.pl-explore :is(.pl-method-intuition, .pl-nl-trace, .nl-fit-examples, #explore-pool_detail)[open] > summary,
+.pl-explore :is(.pl-method-intuition, .pl-nl-trace, #explore-pool_detail) details[open] > summary { list-style-type:disclosure-open; }
+.pl-explore .pl-matrix-source { background:#e6f3ee; padding:7px 10px; border-left:3px solid #198071; margin:8px 0; }
+.pl-explore .pl-matrix-source p { margin:0; }
+.pl-explore .pl-nl-trace details, .pl-explore #explore-pool_math details { margin:9px 0; min-width:0; }
+.pl-explore :is(.pl-nl-trace, .pl-matrix-source, #explore-pool_math) { overflow-wrap:anywhere; }
+.pl-explore :is(.pl-nl-trace, #explore-pool_math) :is(.datatables, .dataTables_wrapper) { max-width:100%; min-width:0; overflow:auto; }
+.pl-explore :is(.pl-nl-trace, #explore-pool_math) table.dataTable { white-space:nowrap; }
+.pl-explore .pl-pool-rule ol { padding-left:1.4em; }
+.pl-explore .pl-pool-rule, .pl-explore .pl-intuition-example details { margin:9px 0; }
+.pl-explore .pl-pool-rule summary, .pl-explore .pl-intuition-example summary { cursor:pointer; color:#075373; font-weight:600; }
+.pl-explore .nl-preview-note a { text-decoration: underline; font-weight: 600; }
+.pl-explore .nl-preview-note { scroll-margin-top: 68px; }
+.pl-explore .nl-preview-note p { margin: 4px 0 0; }
+.pl-explore .pl-preview-status:not(:empty) { margin: 6px 0; }
+.pl-explore .pl-preview-status > .pl-tag { font-size: .94em; line-height: 1.45; }
+
+/* Compare the same biological question from both sides, one selected method at a time. */
+.pl-explore .pl-biology-cases { display:flex; flex-wrap:wrap; gap:7px 10px;
+  margin:10px 0; color:#18364a; font-size:.96em; line-height:1.46; }
+.pl-explore .pl-biology-cases > div { flex:1 1 255px; min-width:0; padding:9px 12px; border-radius:6px; }
+.pl-explore .pl-biology-cases .pl-case-help { background:#e8f6f3; border-left:3px solid #208578; }
+.pl-explore .pl-biology-cases .pl-case-help strong { color:#075d54; }
+.pl-explore .pl-biology-cases .pl-case-caution { background:#fff3e2; border-left:3px solid #c57723; }
+.pl-explore .pl-biology-cases .pl-case-caution strong { color:#844008; }
+.pl-explore .pl-biology-cases p { margin:3px 0 0; overflow-wrap:anywhere; }
+.pl-explore .pl-biology-cases .pl-case-check { flex:0 0 100%; margin:0; }
+.pl-explore .pl-biology-cases .pl-case-source { flex:0 0 100%; color:#526978; font-size:.92em; }

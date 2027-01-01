@@ -45,6 +45,9 @@ check("real overlapping windows match scuttle's sparse equation rows and right-h
   groups <- split(ids, pool$clusters[ids])                # Keep original column order within every precluster.
   errors <- numeric()                                     # Track every right-hand side, including wraparound.
   inspected <- character()
+  profiles <- list()
+  group_factor <- setNames(numeric(length(ids)),ids)
+  equation_count <- 0L
   for (cluster in groups) {
     y <- e$counts[, cluster, drop = FALSE]                # Only this precluster informs the reference.
     lib <- Matrix::colSums(y)
@@ -56,6 +59,20 @@ check("real overlapping windows match scuttle's sparse equation rows and right-h
     sizes <- pool$sizes[pool$sizes <= length(cluster)]
     system <- getFromNamespace(".create_linear_system", "scuttle")(
       scaled[keep, , drop = FALSE], average[keep], circle, sizes)
+    # Verify the whole solve once, only in the test. Compare all membership
+    # equations, not just the two illustrative rows visible for one barcode.
+    n <- length(cluster)
+    n_pools <- n * length(sizes)
+    design <- system$design
+    stopifnot(nrow(design)==n_pools+n,ncol(design)==n,
+      all(Matrix::rowSums(design[seq_len(n_pools),,drop=FALSE])==rep(sizes,each=n)),
+      all(Matrix::colSums(design[seq_len(n_pools),,drop=FALSE])==sum(sizes)))
+    weights <- Matrix::diag(design[n_pools+seq_len(n),,drop=FALSE])
+    stopifnot(max(abs(system$output[n_pools+seq_len(n)]-weights/sum(average[keep])))<1e-14)
+    solution <- as.numeric(Matrix::qr.coef(Matrix::qr(design),system$output))
+    group_factor[cluster] <- solution * lib
+    profiles[[length(profiles)+1L]] <- average
+    equation_count <- equation_count+n_pools
     # Exercise a wrap across the circular boundary and the largest factor discrepancy in this group.
     extreme <- which.max(abs(log(pool$factors[cluster] / (lib / mean(depth)))))
     for (cell in unique(cluster[c(circle[1], extreme)])) {
@@ -63,6 +80,16 @@ check("real overlapping windows match scuttle's sparse equation rows and right-h
       x <- pl_pool_trace(e, pool, feature, cell)
       stopifnot(length(x$windows) == 2L, x$eligible == sum(keep),
                 length(intersect(x$windows[[1]]$ids, x$windows[[2]]$ids)) == 20L)
+      # Every displayed starting range, including wraparound, recovers
+      # exactly the package's list of windows containing this cell.
+      starts <- pl_pool_starts(x)[["Start positions including this cell"]]
+      for (h in seq_along(sizes)) {
+        ranges <- strsplit(starts[h],", ",fixed=TRUE)[[1]]
+        take <- unlist(lapply(strsplit(ranges,"–",fixed=TRUE),function(ab)
+          seq.int(as.integer(ab[1]),as.integer(ab[2]))))
+        actual <- which(as.numeric(design[(h-1L)*n+seq_len(n),match(cell,cluster)])==1)
+        stopifnot(setequal(take,actual),length(take)==sizes[h])
+      }
       for (w in x$windows) {
         actual <- cluster[as.numeric(system$design[w$row, ]) == 1]
         err <- abs(w$rhs - system$output[w$row])
@@ -73,6 +100,23 @@ check("real overlapping windows match scuttle's sparse equation rows and right-h
       inspected <- c(inspected, cell)
     }
   }
+  # Recreate the group calibration against the richest reference and the
+  # final mean-one centering without using the package rescaling helper.
+  reference <- profiles[[which.max(vapply(profiles,function(x) sum(x>0),integer(1)))]]
+  for (j in seq_along(groups)) {
+    current <- profiles[[j]]
+    left <- sum(current)
+    right <- sum(reference)
+    use <- (current/left+reference/right)/2 * ((left+right)/2) >= 0.1
+    scale <- median(current[use]/reference[use],na.rm=TRUE)
+    if (!is.finite(scale) || scale <= 0) scale <- sum(current[use])/sum(reference[use])
+    group_factor[groups[[j]]] <- group_factor[groups[[j]]]*scale
+  }
+  verified <- group_factor / mean(group_factor)
+  error <- max(abs(verified - pool$factors[ids]))
+  stopifnot(is.finite(error),error<1e-10)
+  cat(sprintf("  %d pool equations plus %d weak constraints, %d centered factors, maximum error %.3g\n",
+              equation_count,length(ids),length(verified),error))
   stopifnot(barcode %in% inspected)                       # Preserve coverage of the original regression cell.
   cat(sprintf("  %d windows across %d preclusters, max equation discrepancy %.3g\n",
               length(errors), length(groups), max(errors)))
@@ -94,6 +138,50 @@ check("unverified or missing scuttle metadata preserves fitted logs without inve
     stopifnot(grepl("Pooled log", html, fixed = TRUE), grepl(x$reason, html, fixed = TRUE),
               !grepl("Reconstructed", html, fixed = TRUE))
   }
+})
+
+check("rank, circle, imported positions, shares and median genes trace to the selected matrix", {
+  raw <- e$counts[, rev(ids), drop=FALSE]
+  saved <- list(gene=gene, barcode=barcode, a=list(run=list(raw=raw), expr=e), info=list(scran=pool))
+  v <- pl_pool_trace(e,pool,gene,barcode)
+  members <- pl_pool_members(saved,v)
+  g <- pl_pool_genes(v,saved)
+  peers <- which(pool$clusters[ids]==pool$clusters[barcode])
+  sorted <- peers[order(depth[peers],peers)]
+  circle <- getFromNamespace(".generateSphere","scuttle")(depth[peers])[seq_along(peers)]
+  stopifnot(identical(ids[peers[circle]],v$ring$Barcode),identical(ids[sorted][v$ring$Rank],v$ring$Barcode),
+            v$rank==match(barcode,ids[sorted]),v$position==match(barcode,ids[peers[circle]]),
+            members$Barcode[1]==barcode,is.numeric(members$Share),members$Pools[1]=="AB",sum(members$Pools=="AB")==20,
+            sum(members$Pools=="A")==1,sum(members$Pools=="B")==1,
+            identical(colnames(raw)[members[["Imported column"]]],members$Barcode),
+            identical(colnames(e$counts)[members[["Input column"]]],members$Barcode),
+            all(members[["Imported count"]]==as.numeric(raw[gene,members$Barcode])),
+            g$Gene[1]==gene, sum(g$Used=="Yes")==v$eligible,
+            abs(sum(as.numeric(members$Share))/nrow(members)*v$mean_depth-v$gene_ref)<1e-12)
+  matrix <- e$counts[,peers,drop=FALSE]
+  ref <- Matrix::rowMeans(Matrix::t(Matrix::t(matrix)/depth[peers]))*mean(depth[peers])
+  stopifnot(max(abs(g$Reference-ref[g$Gene]))<1e-12)
+  for (i in 1:2) {
+    w <- v$windows[[i]]
+    key <- c("A","B")[i]
+    all_sums <- Matrix::rowSums(Matrix::t(Matrix::t(matrix[,w$ids,drop=FALSE])/depth[w$ids]))
+    ratios <- all_sums[ref>=v$cutoff] / ref[ref>=v$cutoff]
+    ranked <- sort(ratios,method="radix")
+    stopifnot(abs(mean(w$middle$Ratio)-median(ratios))<1e-12,
+              all(w$middle$Gene==names(ranked)[w$middle$Rank]),
+              max(abs(g[[paste(key,"sum")]]-all_sums[g$Gene]))<1e-12,
+              identical(is.na(g[[paste(key,"ratio")]]),g$Used=="No"),
+              all(g[[paste(key,"rank")]][match(w$middle$Gene,g$Gene)]==w$middle$Rank))
+  }
+  html <- gsub("[[:space:]]+"," ",as.character(pl_pool_calculation(saved,pl_pool_points(e,pool),v,identity)))
+  stopifnot(grepl("Imported RNA matrix",html),grepl("Saved size factor",html),
+            grepl("share 20 cells",html),grepl(pl_layer_exact(v$scran_log),html,fixed=TRUE))
+  mismatched <- e
+  mismatched$totals[1] <- mismatched$totals[1]+1
+  stopifnot(grepl("totals do not match",tryCatch(pl_pool_points(mismatched,pool),error=conditionMessage)))
+  shuffled <- pool
+  shuffled$clusters <- rev(pool$clusters)
+  stopifnot(!length(pl_pool_trace(e,shuffled,gene,barcode)$windows))
 })
 
 check("invalid factors stop the trace and unavailable pool evidence stays unavailable", {

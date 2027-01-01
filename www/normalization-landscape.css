@@ -108,3 +108,32 @@
 @media (pointer: coarse) {
   .pl-landscape .nl-switch button { min-height: 44px }
 }
+
+/* Every selector stays local to the read-only normalization guide. */
+.pl-landscape .nl-guide-input { border:1px solid #c5dce0; border-radius:10px; padding:14px 16px; margin:12px 0; background:#f6fafb }
+.pl-landscape .nl-guide-head,.pl-landscape .nl-guide-files { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 16px }
+.pl-landscape .nl-guide-intent,.pl-landscape .nl-guide-files>.form-group { flex:1 1 260px; min-width:0 }
+.pl-landscape .nl-guide-head .form-group,.pl-landscape .nl-guide-files .form-group { margin-bottom:0 }
+.pl-landscape .nl-guide-head .btn { min-height:36px; margin:0 }
+.pl-landscape .nl-guide-input summary { color:#245571;cursor:pointer;font-weight:600;margin-top:10px }
+.pl-landscape .nl-guide-result { margin:12px 0 16px }
+.pl-landscape .nl-guide-verdict { padding:14px 18px; background:#ebf6f2; border-left:4px solid #007267;border-radius:0 8px 8px 0 }
+.pl-landscape .nl-guide-kicker { font-size:11px; font-weight:700; letter-spacing:.09em; color:#145d57 }
+.pl-landscape .nl-guide-verdict h4 { font-size:18px; margin-top:5px }
+.pl-landscape .nl-guide-scroll { overflow-x:auto }
+.pl-landscape .nl-guide-scroll table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums }
+.pl-landscape .nl-guide-scroll :is(td,th) { text-align:right; vertical-align:middle; border-bottom:1px solid #d9e6e7; padding:6px 10px;white-space:nowrap }
+.pl-landscape .nl-guide-scroll :is(td,th):first-child { text-align:left }
+.pl-landscape .nl-guide-scroll th { color:#315568;background:#f3f7f8 }
+.pl-landscape .nl-guide-pick { background:#ddf1e9; font-weight:650 }
+.pl-landscape .nl-guide-ref { background:#f1f6fb }
+.pl-landscape .nl-method-link { color:#105576; border:0; padding:3px 0; background:none;font:inherit;font-weight:600;cursor:pointer }
+.pl-landscape .nl-method-link[aria-pressed=true],.pl-landscape .nl-method-link:hover { text-decoration:underline;text-underline-offset:3px }
+.pl-landscape .nl-guide-trace { display:flex; align-items:center; flex-wrap:wrap;gap:10px; background:#fff6df; border-left:4px solid #d49612; padding:10px 14px;scroll-margin-top:90px }
+.pl-landscape .nl-guide-trace p { flex:1 1 310px;margin:0 }
+
+.pl-landscape .nl-guide-files .input-group-btn .btn,
+.pl-landscape .nl-guide-files .btn-file { white-space:nowrap; overflow-wrap:normal; word-break:normal }
+.pl-landscape .nl-guide-files .input-group { width:100% }
+.pl-landscape .nl-guide-files .shiny-file-input-progress { margin-bottom:0 }
+.pl-landscape .nl-guide-files { align-items:flex-start }

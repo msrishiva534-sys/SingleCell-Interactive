@@ -1,15 +1,18 @@
 # What would you like to learn from your cells?
 
-[Install or update the app](../README.md) · [Open a matrix](WALKTHROUGHS.md#opening-your-own-data) · [Manage storage](SETUP.md#review-storage-and-uninstall-on-a-mac) · [Check the results](TESTING.md)
+[Install or update the app](../README.md) · [See v0.5.0 in pictures](releases/v0.5.0.md) · [Open a matrix](WALKTHROUGHS.md#opening-your-own-data) · [Manage storage](SETUP.md#review-storage-and-uninstall-on-a-mac) · [Check the results](TESTING.md)
 
 ## Start with a biological question
+
+At the start of each step, **Why this step?** explains the decision in front of you. Use **Assumptions & checks** for a way to challenge the reasoning. Switching explanations leaves your analysis and selections in place.
 
 | I want to know… | Where to look |
 |---|---|
 | What did we measure in one cell? | [Trace one count back to the file](WALKTHROUGHS.md). Compare two cells before changing anything. |
 | Did we lose a real population during filtering? | [Inspect the quality limits](QC-GRAPH-REVIEW.md) and [compare against independently sorted cells](INDEPENDENT-VALIDATION.md). |
 | Why does this gene look higher in one cell? | [Compare a count, its share of the total and the count we expected](RESEARCH-GUIDE.md). |
-| Which stacks moved when I fitted a normalization? | [See a raw and fitted surface in the 0.4 development version](NORMALIZATION-LANDSCAPE.md). |
+| Which normalization should I try first? | [Answer three questions and compare the suggested stencils with raw counts](NORMALIZATION-ADVISOR.md). |
+| How does the experimental fit change the count surface? | [Turn on Advanced research tools and follow a region in 3D](NORMALIZATION-LANDSCAPE.md). |
 | Would the same cells group together after another normalization? | [Change one decision and follow the same cells](RESEARCH-ROADMAP.md). |
 | Did a marker drive the grouping, or would we find these cells without it? | [Include a marker](RESEARCH-ROADMAP.md#keep-a-marker-in-pca), [leave one gene out](PHASE3A-WITHHOLDING.md) or [leave a panel out](PHASE3B-PANELS.md). |
 | Will the group survive if we measure less RNA? | [Repeat the analysis after random molecule loss](RESEARCH-SENSITIVITY.md). |
@@ -40,6 +43,6 @@ A **barcode** is the column ID that lets you find the same cell again within a c
 
 ## Which checks are current?
 
-[Testing for v0.3.0](TESTING.md) separates checks of the software from evidence for a biological conclusion. The [project checklist](PHASES.md) records earlier milestones and open questions.
+[Testing for v0.5.0](TESTING.md) separates checks of the software from evidence for a biological conclusion. The [project checklist](PHASES.md) records earlier milestones and open questions.
 
 The [first import checks](VALIDATION.md), [original implementation notes](IMPLEMENTATION.md), [Windows acceptance report](TEST-REPORT.md) and [earlier Mac setup checks](LOCAL-RELEASE.md) document specific runs. Their package counts, controls and example results can differ from the current version. For current installation instructions use [Setup](SETUP.md).

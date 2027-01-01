@@ -64,3 +64,37 @@
   }
   if (document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();
 }());
+
+// Switch the explanation only. The analysis controls and Shiny tab never move.
+(function () {
+  "use strict";
+  const selector = ".pl-why [role=tab]";
+  function select(tab) {
+    for (const choice of tab.parentElement.querySelectorAll("[role=tab]")) {
+      const active = choice === tab;
+      choice.tabIndex = active ? 0 : -1;
+      choice.setAttribute("aria-selected", String(active));
+      document.getElementById(choice.getAttribute("aria-controls")).hidden = !active;
+    }
+  }
+  document.addEventListener("click", event => {
+    const tab = event.target.closest(selector);
+    if (tab) select(tab);
+  });
+  document.addEventListener("keydown", event => {
+    const tab = event.target.closest(selector);
+    if (!tab || event.altKey || event.metaKey || event.ctrlKey) return;
+    const list = tab.parentElement;
+    let next;
+    switch (event.key) {
+      case "ArrowRight": next = tab.nextElementSibling || list.firstElementChild; break;
+      case "ArrowLeft": next = tab.previousElementSibling || list.lastElementChild; break;
+      case "Home": next = list.firstElementChild; break;
+      case "End": next = list.lastElementChild; break;
+      default: return;
+    }
+    event.preventDefault();
+    select(next);
+    next.focus({preventScroll:true});
+  });
+}());

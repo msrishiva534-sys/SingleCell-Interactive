@@ -50,12 +50,12 @@ learnUI <- function(id, data) {
     shiny::mainPanel(width = 9,
       shiny::uiOutput(ns("context")),
       shiny::tabsetPanel(id = ns("pill"), type = "pills",
-        shiny::tabPanel("1 Matrix", lesson_matrix_ui(ns)),
-        shiny::tabPanel("2 Quality control", lesson_qc_ui(ns)),
-        shiny::tabPanel("3 Background & doublets", lesson_bg_ui(ns)),
-        shiny::tabPanel("4 Review", lesson_review_ui(ns)),
-        shiny::tabPanel("5 Expression", lesson_expr_ui(ns)),
-        shiny::tabPanel("6 Compare & export", lesson_compare_ui(ns))
+        shiny::tabPanel("1 Matrix", pl_step_motivation(ns, "class_matrix"), lesson_matrix_ui(ns)),
+        shiny::tabPanel("2 Quality control", pl_step_motivation(ns, "class_qc"), lesson_qc_ui(ns)),
+        shiny::tabPanel("3 Background & doublets", pl_step_motivation(ns, "class_artifacts"), lesson_bg_ui(ns)),
+        shiny::tabPanel("4 Review", pl_step_motivation(ns, "class_review"), lesson_review_ui(ns)),
+        shiny::tabPanel("5 Expression", pl_step_motivation(ns, "class_expression"), lesson_expr_ui(ns)),
+        shiny::tabPanel("6 Compare & export", pl_step_motivation(ns, "class_export"), lesson_compare_ui(ns))
       )
     )
   )

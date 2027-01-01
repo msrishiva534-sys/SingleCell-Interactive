@@ -6,11 +6,12 @@
 
 pl_job_files <- c("phase_math.R", "phase_run.R", "graph_math.R", "norm_math.R", "annotate_math.R",
                   "annotate_backends.R", "artifact_math.R",
-                  "scterrain.R", "normalization_landscape.R", "normalization_overlap.R", "withhold_refit.R", "withhold_study.R",
+                  "scterrain.R", "normalization_guide.R", "normalization_landscape.R", "normalization_overlap.R", "withhold_refit.R", "withhold_study.R",
                   "panel_controls.R", "panel_study.R", "curve_study.R",
                   "pipeline.R", "qc.R", "review.R", "normalize.R", "import.R",
                   "normalization_populations.R", "research_sensitivity.R",
-                  "research_de_math.R", "research_mast.R", "research_compare_math.R", "harmony_math.R")
+                  "research_de_math.R", "research_mast.R", "research_compare_math.R", "harmony_math.R",
+                  "normalization_advisor.R")
 
 # Function evaluated in the child. It sources the numerical files only.
 pl_job_child <- function(project, files, libs, fun, args, limit) {

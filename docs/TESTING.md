@@ -2,11 +2,24 @@
 
 If a method changes the cells in a group, how would we know whether the difference was real or a mistake in the code? Start with a case where the answer should stay the same. Then change just one decision.
 
-## Recheck the 0.4 development preview
+## Recheck the v0.5.0 Normalization Advisor
+
+The [Advisor walkthrough](NORMALIZATION-ADVISOR.md) separates the live workflow from the saved benchmark. The browser test checks the raw profile, linked stencils, visibility of advanced controls, explicit preview and rollback, gene inclusion, and score reveal. The surface and sensitivity tests opt in to the advanced tools. The upload math test writes three new synthetic count files, checks unequal block sizes and compares every displayed block with direct calculations. The teaching navigation test visits all 16 Explore steps, the separate scTerrain explanation, six classroom steps and both PCA lessons.
+
+The preview-stencil test opens a temporary app with the bundled blood dataset. It manually chooses scran, SCTransform v2 and fixed Freeman–Tukey, inspects the unadopted values and compares all raw and transformed blocks with the subsequent named fit. It checks stale drafts, the research archive, the existing method selector, actual units and a feature-only comparison. The R checks also reconstruct individual saved entries on a smaller display sample, including full-library Pearson denominators, and guard a running map against repeat clicks.
 
 Run these checks from the project root with the pinned setup and test libraries available. The browser test requires local Chrome. The drawing test uses Node.js with its standard library.
 
 ```sh
+Rscript --vanilla tests/normalization-advisor.R
+Rscript --vanilla tests/normalization-advisor-session.R
+Rscript --vanilla tests/e2e/test-normalization-advisor.R
+Rscript --vanilla tests/e2e/test-normalization-upload-math.R
+Rscript --vanilla tests/e2e/test-normalization-preview-stencils.R
+Rscript --vanilla tests/e2e/test-step-motivation.R
+Rscript --vanilla tests/normalization-guide.R
+Rscript --vanilla tests/normalization-evidence.R
+Rscript --vanilla tests/normalization-freeman-tukey.R
 Rscript --vanilla tests/normalization-large-mex.R
 Rscript --vanilla tests/normalization-landscape.R
 Rscript --vanilla tests/normalization-landscape-fit.R
@@ -14,7 +27,10 @@ Rscript --vanilla tests/scterrain.R
 Rscript --vanilla tests/normalization-landscape-session.R
 node tests/normalization-landscape-renderer.js
 Rscript --vanilla tests/e2e/test-landscape.R
+Rscript --vanilla tests/e2e/test-normalization-guide.R
 ```
+
+[The comparison guide](SCTERRAIN-GUIDE.md) has numerical and browser checks. The first verifies the association against direct linear fits and tests excluded genes, invalid tables and choice rules. The browser follows a suggestion to the gold block, downloads the template, uploads shuffled artificial measurements, runs a real SCTransform v2 fit, then checks that changing inputs clears the result. The artificial column only tests the controls.
 
 [Read one real example](NORMALIZATION-LANDSCAPE.md). The checks compare fixed formulas, finite sampling, active fitted layers, held-cell predictions, conservation, movement at individual positions, allocation to observed zeros and all four display orders. They exercise cancellation, invalid inputs, layer toggles, the relation between a contour and its 3D surface, and whether the same selection survives a view change. The renderer checks the same shape at four widths and seven separation settings. The browser changes the spacing control by sending a range input event. It verifies that the plot changes height while the count difference and selected position stay fixed. Correct calculations alone cannot establish biological accuracy.
 

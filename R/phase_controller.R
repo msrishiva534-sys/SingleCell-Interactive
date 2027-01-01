@@ -1,6 +1,9 @@
 # One source and one capture per session. Navigation never changes a fit.
 # The menu can search familiar names. Its stored values always identify a single measured row.
 pl_marker_choices <- function(f) {
+  # Invalid and incomplete uploads can have a source token before a matrix.
+  # Clear the previous options and leave the import error visible for recovery.
+  if (!length(f$feature_id)) return(stats::setNames(character(),character()))
   ids <- f$feature_id
   label <- ifelse(is.na(f$name) | !nzchar(f$name) | f$name == ids, ids, paste0(f$name, " (", ids, ")"))
   stats::setNames(ids, label)
@@ -416,6 +419,7 @@ pl_controller <- function(input,output,session,loaded,run,ref,overrides,source_t
   }
   # Share the decision field already saved and restored with every fit checkpoint.
   list(decision=decision, use_fit=use_fit, resume_fit=resume_fit, active=active,last=last,snapshot=snapshot,stage=stage,locked=locked,busy=busy,pick=pick,
+       set_markers=set_markers,
        checkpoint=checkpoint, reset_analysis=reset_analysis, compatible=compatible, model=model,
        # Restore the checkpoint and send its choices back to the browser.
        return_to=function(parent,saved) {

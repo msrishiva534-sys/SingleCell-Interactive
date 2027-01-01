@@ -32,6 +32,7 @@ pca_classroom <- function(classroom) {
 
 pcaUI <- function(classroom) {
   data <- pca_classroom(classroom)
+  ns <- shiny::NS("pca")
   # A data attribute keeps the JSON as inert, escaped text.
   shiny::div(
     id = "pencil-pca", "data-classroom" = as.character(jsonlite::toJSON(data, auto_unbox = TRUE, digits = NA)),
@@ -46,6 +47,7 @@ pcaUI <- function(classroom) {
     shiny::tabsetPanel(
       type = "pills",
       shiny::tabPanel("One ruler, then two", value = "pca-triangle",
+        pl_step_motivation(ns, "triangle"),
         shiny::div(id = "pca-triangle", class = "pca-lesson",
           shiny::p("Follow the blue dot for BagX. Each gray dot represents another bag. Only red and green set the coordinates. All 25 colors count toward each bag’s total."),
           shiny::div(class = "pca-line",
@@ -61,6 +63,7 @@ pcaUI <- function(classroom) {
         )
       ),
       shiny::tabPanel("Compare 2, 3 and 25 colors", value = "pca-rulers",
+        pl_step_motivation(ns, "rulers"),
         shiny::div(id = "pca-rulers", class = "pca-lesson",
           shiny::h3("How many rulers do we keep?"),
           shiny::p("Each set of colors gets its own PCA fit. Keep two rulers and add orange to see what two rulers miss. Then choose all 25 colors and compare BagX’s nearest neighbor with one and two rulers."),

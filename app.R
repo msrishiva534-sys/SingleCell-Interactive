@@ -27,6 +27,7 @@ ui <- navbarPage(
     tags$link(rel = "stylesheet", href = "phase.css"),
     tags$link(rel = "stylesheet", href = "explore-next.css"),
     tags$link(rel = "stylesheet", href = "normalization-landscape.css"),
+    tags$link(rel = "stylesheet", href = "normalization-advisor.css"),
     tags$script(src = "normalization-landscape.js", defer = NA),
     tags$script(src = "phase.js", defer = NA),
     tags$script(src = "pca.js", defer = NA),
@@ -55,7 +56,7 @@ ui <- navbarPage(
         tags$li("Normalize and Counts & models compare log targets, Freeman–Tukey, scran pooling, analytic Pearson residuals, SCTransform and scran HVGs by what happens to each cell's actual neighbors."),
         tags$li("Compare & export keeps a frozen result and compares the actual gene lists, neighbors and cell groups across your choices."),
         tags$li("Differential expression separates exploratory marker rankings from comparisons of original counts across independent samples. Choose edgeR or DESeq2 to compare conditions. Both start from the original counts summed within each donor and condition for the selected cell type."),
-        tags$li("Integration, trajectories and perturbation modeling remain outside this release.")),
+        tags$li("Integrate batches compares the original neighbors with neighbors calculated from Harmony-adjusted coordinates. The original counts stay fixed. Trajectories and perturbation modeling remain outside this release.")),
       p(class = "small-muted", "Data stay local. Uploaded files are copied to a temporary folder and deleted when the session ends.")
     )))
 )

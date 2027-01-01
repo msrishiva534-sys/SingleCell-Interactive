@@ -988,7 +988,12 @@ pl_graph_server <- function(input, output, session, ctx) {
     active_part(NULL)
     chosen_cluster(NULL)
     # Inherit the applied settings. Ignore unsubmitted values in the browser controls.
-    s <- pl_or(saved$map, list(seed = 42L, min_dist = 0.1, spread = 1, n_epochs = 500L, init = "spectral"))
+    # A new 3D spectral map can fall back to PCA initialization. Fewer than
+    # three graph PCs cannot supply it. Never replace an applied map setting.
+    initial <- if (g$settings$npcs < 3L) "random" else "spectral"
+    s <- pl_or(saved$map, list(seed = 42L, min_dist = 0.1, spread = 1, n_epochs = 500L, init = initial))
+    if (is.null(saved$map) && initial == "random")
+      showNotification("With fewer than three graph PCs, new UMAP views use the seeded Random start. The graph stays fixed.",type="message")
     previous <- if (!is.null(saved$active)) saved$parts[[saved$active]]
     partition <- pl_or(previous, list(resolution = 1, seed = 42L))
     map_used(s)

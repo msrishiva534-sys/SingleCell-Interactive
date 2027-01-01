@@ -6,7 +6,7 @@ If you just want to explore a matrix, start with **Basic**. You can add individu
 
 ## Check the Mac download
 
-Save the [DMG](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.3.0/SingleCell-Interactive-macOS-arm64.dmg) and its [SHA-256 checksum](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.3.0/SingleCell-Interactive-macOS-arm64.dmg.sha256) in the same folder. If you used Downloads, run this in Terminal.
+Save the [v0.5.0 DMG](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.5.0/SingleCell-Interactive-macOS-arm64.dmg) and its [SHA-256 checksum](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.5.0/SingleCell-Interactive-macOS-arm64.dmg.sha256) in the same folder. If you used Downloads, run this in Terminal.
 
 ```sh
 cd "$HOME/Downloads" &&
@@ -28,7 +28,7 @@ On APFS the app requests independent copies that can share disk space until a fi
 ## First launch from source on a Mac
 
 1. Install [R for macOS](https://cran.r-project.org/bin/macosx/) for your processor. The launcher requires R 4.3 or later. We tested R 4.6.1 on Apple silicon. [RStudio Desktop](https://posit.co/download/rstudio-desktop/) is optional.
-2. Download the [tested v0.3.0 R source ZIP](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.3.0/SingleCell-Interactive-v0.3.0.zip) and extract the entire folder, or clone the repository. Keep `R/`, `www/`, `tools/` and `data/` beside `run.R`.
+2. Download the [v0.5.0 R source ZIP](https://github.com/msrishiva534-sys/SingleCell-Interactive/archive/refs/tags/v0.5.0.zip) and extract the entire folder, or clone the repository. Keep `R/`, `www/`, `tools/` and `data/` beside `run.R`.
 3. Open **SingleCell-Interactive.Rproj** in RStudio, open **run.R** and click **Source**. If the Mac launcher asks, choose **Open App**. Keep R running. The launcher installs the core packages in private storage, then opens **Setup** in a browser. The first launch needs internet access if packages are missing.
 4. Choose **Basic** for a first lesson. Leave the dataset boxes empty and click **Install selected**. Once setup completes, click **Continue to Explore → Load PBMC example → Run through PCA**. [Trace a real IL7R count](WALKTHROUGHS.md#how-much-of-one-cell-does-the-plot-show) or open **Learn** for the pencil classroom.
 5. Use **Setup** again whenever you want more tools. After installing optional methods, stop the app, restart R and source **run.R** again. Subsequent launches open Learn after a successful setup. You can also use **Run App** in `app.R` once the core is installed.

@@ -1,3 +1,46 @@
+# Gene symbols aid interpretation. The stable input ID still identifies the row.
+pl_source_gene <- function(run, gene) {
+  labels <- run$features$name[match(gene, run$features$feature_id)]
+  if (length(labels)!=length(gene)) return(gene)
+  use <- !is.na(labels) & nzchar(labels) & labels!=gene
+  gene[use] <- paste(labels[use],gene[use],sep=" · ")
+  gene
+}
+
+# Positions in the imported RNA matrix are distinct from map ranks and QC columns.
+# Multimodal MEX and transposed public examples may have different file coordinates.
+pl_matrix_source <- function(run, gene, barcode) {
+  raw <- run$raw
+  i <- match(gene, rownames(raw))
+  j <- match(barcode, colnames(raw))
+  if (length(i)!=1L || length(j)!=1L || is.na(i) || is.na(j))
+    return(shiny::p(class="pl-note", "Imported matrix coordinates are unavailable for this selection."))
+  f <- run$features
+  at <- match(gene, f$feature_id)
+  row <- f$mtx_row[at]
+  locus <- NULL
+  if (length(row)==1L && is.finite(row)) {
+    if (identical(run$format, "baron")) {
+      if (barcode %in% names(run$baron_rows)) locus <- paste0("CSV line ",run$baron_rows[[barcode]],", field ",row,".")
+    } else if (identical(run$format, "pdc101")) {
+      if (barcode %in% names(run$pdc_columns)) locus <- paste0("TSV line ",row+1L,", field ",run$pdc_columns[[barcode]],".")
+    } else if (identical(run$format, "tsv")) {
+      locus <- paste0("TSV line ",row+1L,", field ",j+1L," including the header and gene ID.")
+    } else if (isTRUE(run$format %in% c("mex","mtx","10x"))) {
+      locus <- paste0("Source matrix row ",row,", column ",j,".")
+    }
+  }
+  history <- if (isTRUE(run$settings$amy_applied)) "The Amy example changes the input after import." else
+    if (identical(run$settings$artifact$layer, "corrected")) "The fit uses the accepted correction. The imported values are shown separately." else
+    if (identical(run$settings$correction,"yes")) "You reported a correction before import. Earlier counts are unavailable." else
+    if (!identical(run$settings$correction,"no")) "Correction history is unknown. This traces the values as imported."
+  y <- as.numeric(raw[i,j])
+  shiny::div(class="pl-matrix-source",
+    shiny::p(shiny::strong("Imported RNA matrix · "), paste0("gene row ",i," (",pl_source_gene(run,gene),
+      ") × cell column ",j," (",barcode,") = ",pl_layer_exact(y),if (y==1) " count." else " counts."), locus),
+    if (!is.null(history)) shiny::p(class="small-muted",history))
+}
+
 # Reconstruct one entry without refitting a model or replacing the active analysis.
 # An explicit info/values pair belongs to a preview. Omit both to read a committed fit.
 pl_method_trace <- function(a, method, gene, barcode, info = NULL, values = NULL) {
@@ -18,7 +61,7 @@ pl_method_trace <- function(a, method, gene, barcode, info = NULL, values = NULL
     info <- a$normalization$info                            # Committed model parameters belong to this method alone.
     values <- e$values                                      # Check the reconstruction against the actual saved entry.
   }
-  z$corrected <- identical(a$run$settings$artifact$layer, "corrected")
+  z$corrected <- identical(a$run$settings$artifact$layer, "corrected") || isTRUE(a$run$settings$amy_applied)
   z$observed <- as.numeric(raw[gene, barcode])              # Counts as they arrived in the original matrix.
   z$observed_n <- sum(raw[, barcode])                       # Keep the original denominator beside corrected depth.
   z$y <- as.numeric(counts[gene, barcode])                  # Actual input to the selected calculation.
@@ -40,9 +83,9 @@ pl_method_trace <- function(a, method, gene, barcode, info = NULL, values = NULL
     ranked <- sort(e$totals)                                # Preserve barcode names so users can identify those rows.
     z$middle <- ranked[mid]
     z$median <- mean(z$middle)
-    z$fixed <- a$run$settings$target_fixed                  # Respect custom fixed targets, including non-default ones.
-    # The square root changes only the curve. Use the active log target, even for a custom depth.
-    z$target <- switch(method, target_fixed = z$fixed, target_median = z$median, freeman_tukey = e$target)
+    z$fixed <- pl_or(info$fixed_target, a$run$settings$target_fixed)
+    z$target <- switch(method, target_fixed = z$fixed, target_median = z$median,
+                       freeman_tukey = pl_or(info$fixed_target, e$target))
     if (method == "freeman_tukey" && !is.null(info$target) && !isTRUE(info$target == z$target))
       return(unavailable("The saved target differs from the active depth. Preview again."))
     if (length(z$target) != 1L || !is.finite(z$target) || z$target <= 0)

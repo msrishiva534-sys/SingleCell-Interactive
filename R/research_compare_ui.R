@@ -42,8 +42,8 @@ pl_study_ui <- function(ns) {
         show("input.study_step === 'withhold_counts' || input.study_step === 'withhold_pca'",
           p("Use the gene saved at freeze. PCA only keeps its contribution to totals. Removing it before normalization also refits scaling and selects genes again. The starting count matrix stays intact."))),
       div(class="pl-line", actionButton(ns("study_start"), "Run selected comparisons",class="btn-primary"),
-          show("output.study_busy", actionButton(ns("study_stop"), "Cancel remaining")),
           uiOutput(ns("study_progress"),role="status"))),
+    show("output.study_busy", actionButton(ns("study_stop"), "Cancel remaining")),
     show("output.study_history",
       h4("Every attempt on this capture"),
       p("Read across a row. Links count individual neighbor IDs that stayed the same. The group agreement score compares pairs of cells after accounting for chance. One means identical grouping, even if names changed. A blank means unavailable."),
@@ -93,7 +93,7 @@ pl_study_ui <- function(ns) {
 
 pl_study_title <- function(choice) {
   switch(choice, "repeat"="Repeat baseline", snapshot="Current run", annotation="Cell labels",
-    withhold_pca="Omit from PCA", withhold_counts="Remove before totals", dimensions="Graph PCs",
+    include_pca="Add to PCA only", withhold_pca="Omit from PCA", withhold_counts="Remove before totals", dimensions="Graph PCs",
     features="Gene budget", resolution="Leiden resolution", neighbors="Neighbor count", metric="Distance",
     pl_input_label(list(method=choice)))
 }
@@ -237,8 +237,8 @@ pl_study_server <- function(input,output,session,ctx) {
   show_flag("study_ready",function() !is.null(base()))
   show_flag("study_busy",function() length(queue())>0L)
   show_flag("study_history",function() length(history())>0L)
-  capture <- function() pl_study_base(ctx$active(),ctx$graph$graph(),ctx$graph$part(),
-                                      ctx$gene(),ctx$study_meta(),ctx$labels())
+  capture <- function(gene = ctx$gene()) pl_study_base(ctx$active(),ctx$graph$graph(),ctx$graph$part(),
+                                      gene,ctx$study_meta(),ctx$labels())
   observeEvent(ctx$source_token(), {
     pool$forget()
     queue(integer())
@@ -248,16 +248,24 @@ pl_study_server <- function(input,output,session,ctx) {
     current(NULL)
     note(NULL)
   },ignoreInit=TRUE,priority=70)
+  # A marker check may need its own reference. Only Freeze baseline may
+  # replace the researcher's working baseline for future manual comparisons.
+  record_reference <- function(b) {
+    if (length(queue())) stop("Wait for the current study or cancel the remaining attempts.")
+    saved <- refs()
+    found <- which(vapply(saved,function(r) identical(r$settings$study,b$key),logical(1)))
+    if (length(found)) return(found[1])
+    saved[[length(saved)+1L]] <- pl_study_record(b)
+    if ((as.numeric(object.size(saved))+as.numeric(object.size(history())))/2^20 > pl_memory_limit())
+      stop("The study reached its memory budget. Export before starting a new session.")
+    refs(saved)
+    length(saved)
+  }
   observeEvent(input$study_freeze,{
-    if (length(queue())) return(note("Wait for the current study or cancel the remaining attempts."))
     tryCatch({
       b <- capture()
       if (identical(b$key,base()$key)) return(note("This exact baseline is already frozen."))
-      list_of_refs <- refs()
-      list_of_refs[[length(list_of_refs)+1L]] <- pl_study_record(b)
-      if ((as.numeric(object.size(list_of_refs))+as.numeric(object.size(history())))/2^20 > pl_memory_limit())
-        stop("The study reached its memory budget. Export before starting a new session.")
-      refs(list_of_refs)
+      b$reference <- record_reference(b)
       base(b)
       note(NULL)
       updateSelectInput(session,"study_before",choices=names(b$labels))
@@ -270,7 +278,7 @@ pl_study_server <- function(input,output,session,ctx) {
   output$study_reference <- renderUI({
     b <- base()
     if (is.null(b)) return(span(pl_or(note(),"First run PCA, build neighbors and run Leiden clustering.")))
-    tagList(strong("Baseline ",length(refs())," · ",pl_input_label(b$a$expr)),
+    tagList(strong("Baseline ",b$reference," · ",pl_input_label(b$a$expr)),
       span(" · ",length(b$graph$ids)," cells · ",length(b$a$fit$genes)," genes · ",
            b$graph$settings$npcs," PCs · ",b$graph$k," neighbors · ",b$gene),
       if (!is.null(note())) p(class="text-warning",note()))
@@ -292,12 +300,28 @@ pl_study_server <- function(input,output,session,ctx) {
       parameter <- if (mode=="step") switch(choice,
         annotation=c(input$study_before,input$study_after),
         features=,dimensions=,neighbors=,metric=,resolution=input[[paste0("study_",choice)]],NULL)
-      h[[length(h)+1L]] <- list(choice=choice,mode=mode,parameter=parameter,reference=length(refs()),
+      h[[length(h)+1L]] <- list(choice=choice,mode=mode,parameter=parameter,reference=b$reference,
         requested=format(Sys.time(),tz="UTC",usetz=TRUE),status="Queued",reason="",seconds=0)
     }
     history(h)
     queue(seq.int(first,length(h)))
   })
+  # The Advisor's marker button freezes the actual baseline and reuses this
+  # session's single queue. Every earlier reference and attempt stays in history.
+  marker <- function(id) {
+    b <- capture(id)
+    index <- record_reference(b)
+    choice <- if (id %in% b$a$fit$genes) "withhold_pca" else "include_pca"
+    h <- history()
+    i <- length(h)+1L
+    h[[i]] <- list(choice=choice,mode="step",parameter=NULL,reference=index,advisor=TRUE,
+      requested=format(Sys.time(),tz="UTC",usetz=TRUE),status="Queued",reason="",seconds=0)
+    # Hold this snapshot until the existing queue completes, fails or is cancelled.
+    current(b)
+    history(h)
+    queue(i)
+    i
+  }
   # Dispatch exactly one worker at a time. A failure becomes a row and releases the next request.
   observe({
     q <- queue()
@@ -314,8 +338,9 @@ pl_study_server <- function(input,output,session,ctx) {
           if (inherits(current(),"error")) stop(conditionMessage(current()))
           if ((as.numeric(object.size(h))+as.numeric(object.size(refs())))/2^20 >= pl_memory_limit())
             stop("Study history reached the memory budget. Export before starting a new session.")
-          pool$run("pl_study_run",list(base=base(),mode=item$mode,choice=item$choice,
-                     parameter=item$parameter,current=current()),key,pl_study_title(item$choice),
+          job_base <- if (isTRUE(item$advisor)) current() else base()
+          pool$run("pl_study_run",list(base=job_base,mode=item$mode,choice=item$choice,
+                     parameter=item$parameter,current=if (!isTRUE(item$advisor)) current()),key,pl_study_title(item$choice),
                    if (isTRUE(getOption("pencil.jobs.inline",FALSE))) "inline" else "background")
         },error=function(e) item$reason <<- conditionMessage(e))
         h[[i]] <- item
@@ -342,7 +367,7 @@ pl_study_server <- function(input,output,session,ctx) {
     queue(q[-1])
     if (length(q)==1L) current(NULL)
   })
-  observeEvent(input$study_stop,{
+  stop_study <- function() {
     pool$forget()
     h <- history()
     for (i in queue()) {
@@ -353,7 +378,8 @@ pl_study_server <- function(input,output,session,ctx) {
     history(h)
     queue(integer())
     current(NULL)
-  },priority=20)
+  }
+  observeEvent(input$study_stop,stop_study(),priority=20)
   output$study_progress <- renderUI({
     q <- queue()
     if (length(q)) span("Attempt ",q[1]," · ",length(q)," left including this one.")
@@ -574,5 +600,6 @@ pl_study_server <- function(input,output,session,ctx) {
     print(list(frozen=refs()[[selected()$reference]]$settings,comparison=z$parameters,
                counts=z$summary,messages=z$messages,warnings=z$warnings))
   })
-  list(base=base,history=history,refs=refs)
+  matches <- function(ref) tryCatch(identical(ref$study,capture(ref$gene)$key),error=function(e) FALSE)
+  list(base=base,history=history,refs=refs,marker=marker,queue=queue,stop=stop_study,matches=matches)
 }

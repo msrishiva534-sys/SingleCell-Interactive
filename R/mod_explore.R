@@ -8,6 +8,7 @@ exploreUI <- function(id) {
   shiny::div(class = "pl-explore", shiny::sidebarLayout(
     shiny::sidebarPanel(width = 3, class = "well",
       shiny::h4("1  Open my data"),
+      shiny::p(class="small-muted","Start with the original RNA counts. How cells were called and what each entry measures determine which comparisons are appropriate."),
       shiny::fileInput(ns("files"), "Count matrix (.tsv or .tsv.gz), three 10x files or one 10x ZIP",
                        multiple = TRUE, accept = c(".gz", ".mtx", ".tsv", ".zip", ".txt")),
       shiny::div(class = "pl-example-picker",
@@ -26,7 +27,7 @@ exploreUI <- function(id) {
       shiny::conditionalPanel(sprintf("input['%s'] == 'raw'", ns("filtered")),
         shiny::fileInput(ns("called"), "Upstream called-cell barcodes (one per line, required for raw)", accept = c(".tsv", ".txt", ".gz", ".csv"))),
       shiny::selectInput(ns("units"), "What do the entries measure?",
-          c("Unknown" = "unknown", "UMI counts" = "umi", "Transformed values" = "other")),
+          c("Not sure" = "unknown", "Raw UMI counts" = "umi", "Raw non-UMI reads" = "reads", "Already normalized or transformed" = "other")),
       shiny::selectInput(ns("correction"), "Prior ambient RNA correction",
           c("Unknown" = "unknown", "No" = "no", "Yes" = "yes")),
       shiny::checkboxInput(ns("raw_ok"), "Use as original UMI counts for this analysis", FALSE),
@@ -61,12 +62,13 @@ exploreUI <- function(id) {
       shiny::uiOutput(ns("status")),
       shiny::uiOutput(ns("preview")),
       shiny::conditionalPanel(sprintf("output['%s']", ns("loaded")),
+        shiny::p(class="pl-run-purpose","Run through PCA turns the retained counts into coordinates. Later steps use these coordinates to find similar cells. You can inspect the counts and compare stencils before running it."),
         pl_run_ui(ns),
         pl_population_ui(ns),
         # Both normalization tabs share one set of method controls after their opening experiments.
         pl_analysis_tabs(ns,
-          shiny::tabPanel("Import report", shiny::uiOutput(ns("import_report"))),
-          shiny::tabPanel("Quality control",
+          shiny::tabPanel("Import report", pl_step_motivation(ns, "import"), shiny::uiOutput(ns("import_report"))),
+          shiny::tabPanel("Quality control", pl_step_motivation(ns, "qc"),
             shiny::p("Review each capture separately. Flagged barcodes start excluded. You can review each decision below. Inspect the flags before interpreting the retained group."),
             shiny::actionLink(ns("q_open_screen"),"Choose cells by cell type, mitochondrial, ribosomal, hemoglobin, nuclear, stress or cell-cycle RNA"),
             shiny::h4("Library depth and cell quality"),
@@ -91,7 +93,7 @@ exploreUI <- function(id) {
             shiny::h4("Decisions"),
             shiny::uiOutput(ns("q_summary")),
             DT::DTOutput(ns("q_table"))),
-          shiny::tabPanel("Trace a gene",
+          shiny::tabPanel("Trace a gene", pl_step_motivation(ns, "trace"),
             shiny::uiOutput(ns("gene_counts")),
             shiny::p("These are the same cells on four scales. Click a bar to highlight everyone in it or drag across the x-axis to select an exact range. The purple insets follow those cells across plots. Orange marks the current barcode."),
             shiny::fluidRow(
@@ -108,19 +110,21 @@ exploreUI <- function(id) {
             shiny::h4("Per-barcode trace"),
             p("Select a row to follow its barcode. The ZIP includes every retained row with aliases by default. Enable real barcodes under Compare & export to copy or save the current page with IDs."),
             DT::DTOutput(ns("g_table"))),
-          shiny::tabPanel("Artifacts", pl_artifacts_ui(ns)),
-          shiny::tabPanel("Normalize", pl_landscape_ui(ns), pl_norm_cells_ui(ns)),
-          shiny::tabPanel("Counts & models", pl_models_ui(ns)),
-          shiny::tabPanel("Select features", pl_screen_ui(ns), pl_features_ui(ns)),
-          shiny::tabPanel("Two-gene PCA", pl_two_ui(ns)),
-          shiny::tabPanel("PCA", pl_pca_ui(ns)),
-          shiny::tabPanel("Neighbors", pl_neighbors_ui(ns)),
-          shiny::tabPanel("UMAP", pl_umap_ui(ns)),
-          shiny::tabPanel("Integrate batches", pl_harmony_ui(ns)),
-          shiny::tabPanel("Clusters", pl_clusters_ui(ns)),
-          shiny::tabPanel("Cell typing", pl_annotate_ui(ns)),
-          shiny::tabPanel("Differential expression", pl_research_de_ui(ns)),
-          shiny::tabPanel("Compare & export",
+          shiny::tabPanel("Artifacts", pl_step_motivation(ns, "artifacts"), pl_artifacts_ui(ns)),
+          shiny::tabPanel("Normalize", pl_step_motivation(ns, "normalize"), pl_advisor_ui(ns),
+            shiny::conditionalPanel("input.adv_mode !== 'example'", ns=ns,
+              pl_landscape_ui(ns), pl_norm_cells_ui(ns))),
+          shiny::tabPanel("Counts & models", pl_step_motivation(ns, "models"), pl_models_ui(ns)),
+          shiny::tabPanel("Select features", pl_step_motivation(ns, "features"), pl_screen_ui(ns), pl_features_ui(ns)),
+          shiny::tabPanel("Two-gene PCA", pl_step_motivation(ns, "two"), pl_two_ui(ns)),
+          shiny::tabPanel("PCA", pl_step_motivation(ns, "pca"), pl_pca_ui(ns)),
+          shiny::tabPanel("Neighbors", pl_step_motivation(ns, "neighbors"), pl_neighbors_ui(ns)),
+          shiny::tabPanel("UMAP", pl_step_motivation(ns, "umap"), pl_umap_ui(ns)),
+          shiny::tabPanel("Integrate batches", pl_step_motivation(ns, "batches"), pl_harmony_ui(ns)),
+          shiny::tabPanel("Clusters", pl_step_motivation(ns, "clusters"), pl_clusters_ui(ns)),
+          shiny::tabPanel("Cell typing", pl_step_motivation(ns, "typing"), pl_annotate_ui(ns)),
+          shiny::tabPanel("Differential expression", pl_step_motivation(ns, "de"), pl_research_de_ui(ns)),
+          shiny::tabPanel("Compare & export", pl_step_motivation(ns, "export"),
             pl_study_ui(ns),
             pl_research_sensitivity_ui(ns),
             pl_normalization_evidence_ui(ns),             # Separate the previous normalization from a locked QC reference.
@@ -327,6 +331,7 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
                                   read_counts_tsv(s$tsv))
         } else {
           x <- read_counts_mex(s$dir, gene_expression_only = FALSE)
+          x$format <- "mex"  # Keep original matrix.mtx row numbers when filtering other feature types.
           keep <- x$features$type == "Gene Expression"
           if (!any(keep)) import_error("features", "No Gene Expression rows found.")
           x$dropped_types <- table(x$features$type[!keep])
@@ -351,7 +356,7 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
         x
       }, error = function(e) { err(conditionMessage(e)); NULL })
     })
-    ok <- reactive(isTRUE(input$raw_ok) && !identical(input$units,"other") &&
+    ok <- reactive(isTRUE(input$raw_ok) && !isTRUE(input$units %in% c("other","reads")) &&
                      !identical(input$correction,"yes"))
     # Store the parsed calls alongside the file checksum and the owning source number.
     called_current <- reactiveVal(NULL)
@@ -425,14 +430,18 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
       x$labels <- labels()
       x
     })
-    # Bridge the single radio-button echo when adopting fixed or median log expression.
+    # Bridge both browser echoes only on explicit adoption or return.
     pending_rule <- reactiveVal(NULL)
-    set_rule <- function(rule) {
+    pending_fixed <- reactiveVal(NULL)
+    set_rule <- function(rule, fixed) {
       pending_rule(if (!identical(input$target_rule, rule)) rule else NULL)
+      pending_fixed(if (!isTRUE(input$target_fixed == fixed)) fixed else NULL)
       updateRadioButtons(session, "target_rule", selected = rule)
+      if (!is.null(pending_fixed())) updateNumericInput(session, "target_fixed", value = fixed)
     }
     observeEvent(input$target_rule, pending_rule(NULL), priority = 95, ignoreInit = TRUE)
-    observeEvent(source_token(), pending_rule(NULL), priority = 95, ignoreInit = TRUE)
+    observeEvent(input$target_fixed, pending_fixed(NULL), priority = 95, ignoreInit = TRUE)
+    observeEvent(source_token(), { pending_rule(NULL); pending_fixed(NULL) }, priority = 95, ignoreInit = TRUE)
     settings <- shiny::reactive({
       req(ok(), calls_ok())
       validate(need(is.finite(input$top_k) && input$top_k >= 1 && input$top_k == floor(input$top_k), "Choose a whole number of top genes."),
@@ -445,7 +454,7 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
            top_k = max(1, floor(input$top_k), na.rm = TRUE),
            nmads = c(total = input$nm_total, genes = input$nm_genes, topk = input$nm_topk, mt = input$nm_mt),
            mt_pct_min = if (is.na(input$mt_pct)) 8 else input$mt_pct,
-           target_rule = pl_or(pending_rule(), input$target_rule), target_fixed = max(input$target_fixed, 1e-9, na.rm = TRUE))
+           target_rule = pl_or(pending_rule(), input$target_rule), target_fixed = pl_or(pending_fixed(), max(input$target_fixed, 1e-9, na.rm = TRUE)))
     })
     # Target-only edits reuse the identical QC reference and membership.
     qc_config <- reactiveVal(NULL)
@@ -494,7 +503,7 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
         shiny::p("Files are read locally and deleted when you close the app. No data leave this computer."),
         shiny::p("New to this? Start with the Learn tab: it explains every number below using a tiny classroom.")))
       if (is.null(capture)) return(NULL)
-      if (identical(input$units,"other") || identical(input$correction,"yes"))
+      if (isTRUE(input$units %in% c("other","reads")) || identical(input$correction,"yes"))
         return(lesson_box("Inspection only",p("These tools need the original UMI counts. Use a compatible source to fit a model."),caution=TRUE))
       if (!ok()) return(lesson_box("One more step", p(
         "Inspect the file below. If you have reason to treat it as original counts, select ‘Use as original UMI counts’. Whole numbers alone cannot establish this.")))
@@ -823,7 +832,6 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
     }
     ctx$normalization <- pl_normalization_session(input, session, ctx, phase, annot, set_rule, revoke)
     pl_norm_cells_server(input, output, session, ctx, gene_label)
-    pl_landscape_server(input, output, session, ctx)
     # Only a user-supplied, ID-checked sheet can provide new metadata for a capture.
     ctx$study_input <- data
     ctx$study_meta <- pl_research_de_server(input, output, session, ctx)
@@ -832,6 +840,8 @@ exploreServer <- function(id, classroom_mex_dir, setup_changed = NULL) {
     studies <- pl_study_server(input, output, session, ctx)
     pl_research_sensitivity_server(input, output, session, ctx)
     models <- pl_models_server(input, output, session, ctx)
+    landscape <- pl_landscape_server(input, output, session, ctx, models)
+    advisor <- pl_advisor_server(input,output,session,ctx,studies,models,phase,landscape)
     # Use the same cleanup when leaving either the parent or its child.
     leave_run <- function() {
       # Request cancellation and discard pending handles, cached results and failures.

@@ -1,5 +1,6 @@
 # Run from the project root with Rscript --vanilla tests/pca.R
 source(file.path("R", "import.R"))
+source(file.path("R", "step_motivation.R"))
 source(file.path("R", "pca.R"))
 fixture <- classroom_data()
 pca <- pca_classroom(fixture)

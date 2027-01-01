@@ -17,6 +17,7 @@ pl_recipe <- function(r,s,a,g,b,verification_hash=NULL) {
       item <- list(method = step$method, name = step$name, graph_settings = step$graph_settings,
                    target = if (step$method %in% c(pl_depth_methods, "wagner")) pl_or(step$target, a$expr$target))
       # The replay instructions use the original graph, even when the resulting metric differs.
+      item$fixed_target <- step$fixed_target
       item$adopted_graph_settings <- step$adopted_graph_settings
       item
     })
@@ -102,6 +103,13 @@ pl_read_recipe <- function(path,r,s) {
       item <- list(method = step$method, name = step$name, graph_settings = graph,
                    target = if (uses_target) step$target)
       # Reconstruct the preset rule for older recipes and reject contradictory new records.
+      if (!is.null(step$fixed_target)) {
+        if (!num(step$fixed_target) || !isTRUE(step$fixed_target == step$target) ||
+            !(step$method == "target_fixed" && step$target %in% c(1000,10000) ||
+              step$method == "freeman_tukey" && step$target == 10000))
+          stop("Invalid fixed normalization preview target.")
+        item$fixed_target <- step$fixed_target
+      }
       if (step$method == "wagner") {
         adopted_graph <- graph
         adopted_graph$metric <- "euclidean"

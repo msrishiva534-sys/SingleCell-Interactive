@@ -169,7 +169,12 @@ pl_study_alternative <- function(base, mode, choice, parameter = NULL, current =
         target = pl_or(changed$target, NA_real_), method = changed$method, scale = a$settings$scale,
         rule = paste(changed$info$feature_rule, "without", base$gene, "including in totals"), info = changed$info))
     }
-    if (choice == "withhold_pca") {
+    if (choice == "include_pca") {
+      if (base$gene %in% genes) stop("This gene is already in PCA.")
+      if (!base$gene %in% rownames(values)) stop("This layer has no fitted value for that gene. Inspect the raw counts.")
+      genes <- union(genes, pl_include_ids(base$gene, rownames(values)))
+      view$rule <- paste("Add",base$gene,"only to PCA. Totals unchanged.")
+    } else if (choice == "withhold_pca") {
       if (!base$gene %in% genes) stop("This gene was already outside PCA. Choose a fitted gene and freeze again.")
       genes <- setdiff(genes, base$gene)
       view$rule <- paste("Omit", base$gene, "only from PCA. Totals unchanged.")
@@ -242,12 +247,16 @@ pl_study_alternative <- function(base, mode, choice, parameter = NULL, current =
     }
   }
   fit <- if (same_basis) a$fit else pl_fit_layer(values, genes, npc, view$scale, seed)
+  marker_only <- mode == "step" && choice %in% c("include_pca","withhold_pca")
+  if (marker_only && (!identical(fit$genes,genes) || ncol(fit$scores) != npc))
+    stop("The marker comparison lost a varying feature or PC. Review that gene and the fitted rank.")
   if (mode == "controlled" && (!identical(fit$genes, a$fit$genes) || ncol(fit$scores) != npc))
     stop("The selected transformation lost a gene or principal component. Use complete workflows or revise the baseline.")
   if (ncol(fit$scores) < settings$npcs) stop("This fit lost PC rank. Use fewer components in the baseline graph.")
   graph <- if (same_basis && identical(g$settings, settings)) g else
     pl_graph(fit$scores, settings$npcs, settings$k, settings$metric)
-  if (mode == "controlled" && (!identical(g$settings, graph$settings) || !identical(g$search, graph$search)))
+  if ((mode == "controlled" || marker_only) && (!identical(g$ids,graph$ids) ||
+      !identical(g$settings, graph$settings) || !identical(g$search, graph$search)))
     stop("The graph search changed. Controlled comparison stopped.")
   view$fit <- fit
   view$graph <- graph
@@ -353,6 +362,17 @@ pl_study_compare <- function(base, view, mode, choice, parameter, current) {
       view$info[intersect(names(view$info),c("theta","clip","versions","solver","seed","min_variance"))]),
     normalization = if (choice == "snapshot") pl_study_settings(current),
     cluster = view$part[c("resolution","seed","n_iterations","beta","objective","backend")])
+  if (choice %in% c("include_pca","withhold_pca")) {
+    params$schema <- "marker-preview-1"
+    params$mode <- "features only"
+    params$baseline <- base$key
+    params$mask <- a$mask
+    params$features <- view$fit$genes
+    params$target_rule <- a$run$settings$target_rule
+    params$target <- view$target
+    params$scale <- view$scale
+    params$seed <- view$fit$seed
+  }
   list(summary = summary, parameters = params, cells = data$cells, depth = data$depth, between = data$between, membership = cells,
        links = links, groups = groups$pairs, populations = population, features = features,
        annotations = annotations, factors = view$info$scran$factors, idx = g$idx)

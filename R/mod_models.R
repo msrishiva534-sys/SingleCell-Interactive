@@ -3,18 +3,20 @@
 pl_analysis_tabs <- function(ns, ...) {
   tabs <- shiny::tabsetPanel(id = ns("pill"), type = "pills", ...)
   # Insert a sibling of the content panes, so changing tabs never duplicates or resets these inputs.
-  panel <- shiny::conditionalPanel(sprintf("['Normalize','Counts & models'].includes(input['%s'])", ns("pill")),
+  # The archived example occupies Normalize by itself. Hiding these panels
+  # preserves the live controls and keeps their results out of the archive.
+  live <- sprintf("input['%s'] === 'Normalize' && input['%s'] !== 'example'", ns("pill"),ns("adv_mode"))
+  panel <- shiny::conditionalPanel(sprintf("(%s) || input['%s'] === 'Counts & models'",live,ns("pill")),
                                    pl_research_guide_ui(ns), pl_normalization_ui(ns))
-  # Start each tab with its own experiment. The detailed single-cell trace stays on Normalize.
-  trace <- shiny::conditionalPanel(sprintf("input['%s'] === 'Normalize'", ns("pill")), pl_norm_ui(ns))
+  trace <- shiny::conditionalPanel(live, pl_norm_ui(ns))
   htmltools::tagQuery(tabs)$children(".tab-content")$after(panel, trace)$allTags()
 }
 
 pl_normalization_ui <- function(ns) {
-    shiny::div(class = "pl-card",
+    shiny::div(class = "pl-card", id = ns("rp_panel"), tabindex = "-1",
       shiny::h3(class = "pl-question", "Which cells stay together when normalization changes?"),
       shiny::uiOutput(ns("rp_active"), role = "status"),
-      shiny::p("Preview compares which cells are neighbors before and after your choice. The current analysis stays in place until you click Use for analysis. Only normalization choices can replace it."),
+      shiny::p("Preview shows which cells stay neighbors after your change. You can inspect a normalization before using it. A feature-only comparison keeps the current normalization."),
       shiny::div(class = "pl-line pl-settings",
         shiny::selectInput(ns("rp_change"), "Trying out · method or comparison", list(
           "Normalization · same genes and scaling" = c(
@@ -23,6 +25,9 @@ pl_normalization_ui <- function(ns) {
           "Freeman–Tukey square root" = "freeman_tukey",
           "scran pooled size factors" = "scran",
           "Analytic Pearson residuals (θ = 100)" = "pearson"),
+          "Fixed targets · same genes and scaling" = c(
+          "Log 10,000 · fixed" = "log10k", "Log 1,000 · fixed" = "log1k",
+          "Freeman–Tukey 10,000 · fixed" = "FT10k"),
           "Feature selection · same log values" = c(
           "Genes chosen by Pearson residual variance" = "pearson_genes",
           "HVGs by scran::modelGeneVar" = "modelgenevar",
@@ -36,9 +41,12 @@ pl_normalization_ui <- function(ns) {
         shiny::actionButton(ns("rp_run"), "Preview", class = "btn-primary"),
         shiny::conditionalPanel(sprintf("output['%s']", ns("rp_running")),
           shiny::actionButton(ns("rp_cancel"), "Cancel preview"))),
-      shiny::uiOutput(ns("rp_status"), container = shiny::tags$div, role = "status"),
+      shiny::uiOutput(ns("rp_status"), class = "pl-preview-status", container = shiny::tags$div, role = "status"),
       # Only method previews may become an active run. The server rechecks eligibility on every click.
       shiny::div(class = "pl-line pl-settings",
+        shiny::conditionalPanel(sprintf("output['%s']", ns("nl_preview_ready")),
+          shiny::actionButton(ns("nl_preview"), "Inspect preview stencil",
+            title = "Compare the completed preview with raw counts in scTerrain. This leaves the active run unchanged.")),
         shiny::textInput(ns("rp_name"), "Analysis name", placeholder = "e.g. Pearson, 10 PCs", width = "245px"),
         shiny::conditionalPanel(sprintf("output['%s']", ns("rp_ready")),
           shiny::actionButton(ns("rp_apply"), "Use for analysis", class = "btn-primary")),
@@ -49,7 +57,8 @@ pl_normalization_ui <- function(ns) {
       shiny::tags$details(class="pl-math", shiny::tags$summary("Which previews did I try on this dataset?"),
         shiny::p("Each row is a preview request. Complete means you inspected a result. Adopted means you used it for analysis at least once. The Currently using line above tells you which run is active now."),
         shiny::p("Export before opening another dataset. The default CSV leaves out identifiers, names and messages. Use Include real barcodes in Compare & export for private details."),
-        DT::DTOutput(ns("rp_history")),shiny::downloadButton(ns("rp_history_csv"),"Download preview history")))
+        DT::DTOutput(ns("rp_history")),shiny::downloadButton(ns("rp_history_csv"),"Download preview history"),
+        shiny::downloadButton(ns("rp_manifest"),"Download preview settings")))
 }
 
 # Counts & models: start from one real gene, then compare representations on the
@@ -298,12 +307,14 @@ pl_models_server <- function(input, output, session, ctx) {
   }, priority = 20)
 
   # Eligibility is checked in both the browser and the server. A preview alone cannot change a run.
+  archived <- reactive(identical(input$pill, "Normalize") && identical(input$adv_mode, "example"))
   eligible <- reactive({
+    if (archived()) return(FALSE)
     record <- shown()
     # A failed retry has finished. Allow its predecessor only if the method and reference still match.
     finished <- is.null(pending()) || !is.null(reg$failure(pending()$key))
     !is.null(record) && finished && identical(record$ref, reference()) &&
-      identical(record$method, input$rp_change) && record$method %in% pl_preview_methods &&
+      identical(record$draft, input$rp_change) && record$method %in% pl_preview_methods &&
       !is.null(reg$get(record$key)$fit)
   })
   output$rp_ready <- function(...) eligible()
@@ -333,7 +344,7 @@ pl_models_server <- function(input, output, session, ctx) {
   }
   observeEvent(input$rp_cancel, cancel())
   observeEvent(input$rp_change, {
-    if (!identical(pending()$method, input$rp_change)) cancel()
+    if (!identical(pending()$draft, input$rp_change)) cancel()
   }, priority = 10)
   observeEvent(input$rp_apply, {
     if (!eligible()) return(showNotification("Preview this method on the current graph first.", type = "warning"))
@@ -353,16 +364,19 @@ pl_models_server <- function(input, output, session, ctx) {
   }
   observeEvent(input$rp_return, previous_run())
 
-  observeEvent(input$rp_run, {
+  # Both entry points use one immutable reference, worker, history and adoption gate.
+  preview <- function(draft) {
     ref <- reference()
     a <- ctx$active()
     g <- ctx$graph$graph()
-    ch <- req(input$rp_change)                            # Commit only the requested trial on this click.
+    spec <- pl_preview_spec(req(draft))
+    ch <- spec$method
     serial <<- serial + 1L
-    key <- pl_hash("comparison-v2", ref, ch, serial)
+    key <- pl_hash("comparison-v3", ref, draft, serial)
     val <- switch(ch, n_genes = max(1L, floor(length(a$fit$genes) / 2)), npcs = 15L,
-                  target_fixed = a$run$settings$target_fixed, NULL)
-    book$start(key,ch,a,g,val)
+                  target_fixed = pl_or(spec$fixed, a$run$settings$target_fixed),
+                  freeman_tukey = spec$fixed, NULL)
+    book$start(key,ch,a,g,val,draft,ref)
     if (is.null(ref)) return(book$finish(key,"Blocked",note="Build a neighbor graph from the current analysis."))
     if (!ch %in% pl_preview_methods && ch != "npcs" && !a$expr$method %in% pl_log_methods) {
       note <- "This comparison uses log expression. Switch to a log method first."
@@ -376,14 +390,19 @@ pl_models_server <- function(input, output, session, ctx) {
     # Pass actual scores, genes and the committed graph. Every cell total still uses the full count layer.
     args <- list(counts = a$expr$counts, baseline_scores = a$fit$scores, change = ch, value = val,
                  baseline_graph = g, baseline_genes = a$fit$genes, n_genes = a$settings$n,
-                 target = a$expr$target, scale = a$settings$scale, seed = a$fit$seed,
+                 target = a$expr$target, fixed_target = spec$fixed, scale = a$settings$scale, seed = a$fit$seed,
                  markers = markers, features = f, keep_fit = ch %in% pl_preview_methods,
                  include_genes = a$settings$include_genes)
     cancel()                                            # Record an earlier pending request before replacing it.
-    pending(list(key = key, ref = ref, method = ch, coverage = length(markers), panel_size = length(panel)))
+    pending(list(key = key, ref = ref, method = ch, draft = draft, coverage = length(markers), panel_size = length(panel)))
     # Isolate optional compiled packages and large numerical jobs from the main Shiny process.
     mode <- if (ncol(a$expr$counts) > 300L || ch %in% c("scran", "sct", "modelgenevar")) pl_backend_mode() else "inline"
     reg$run("pl_representation", args, key, ch, mode)
+    invisible(key)
+  }
+  observeEvent(input$rp_run, {
+    req(!archived())
+    preview(input$rp_change)
   })
 
   # Only the latest successful attempt with a live reference may replace the visible result.
@@ -408,10 +427,10 @@ pl_models_server <- function(input, output, session, ctx) {
     if (is.null(reference())) return(span(class = "pl-block", "Open Neighbors and click Build neighbor graph before comparing."))
     job <- pending()
     if (is.null(job) || !identical(job$ref, reference())) {
-      if (!is.null(shown()) && !identical(shown()$method, input$rp_change))
+      if (!is.null(shown()) && !identical(shown()$draft, input$rp_change))
         return(span(class = "pl-tag", "Selection changed. Preview again before using it."))
       if (!is.null(shown()) && !eligible()) return(span(class = "pl-tag", "Diagnostic comparison only. Choose a normalization method to adopt a run."))
-      if (eligible()) return(span(class = "pl-tag", "Preview ready. Name it to use these values and recompute maps and Leiden."))
+      if (eligible()) return(span(class = "pl-tag", "Preview ready. Your current run stays active until you name a preview and click Use for analysis."))
       return(NULL)
     }
     prior <- if (!is.null(shown())) " The last successful preview is still shown below."
@@ -540,5 +559,11 @@ pl_models_server <- function(input, output, session, ctx) {
     req(length(ev$id) == 1L, ev$id %in% r$ids[changed])
     ctx$pick(barcode = ev$id)
   })
-  list(previous = previous_run)
+  list(previous = previous_run, reference = reference, preview = preview, pending = pending,
+       shown = shown, history = book, eligible = eligible, cancel = cancel, clear = function() {
+         cancel()
+         old <- shown()
+         shown(NULL)
+         reg$discard(old$key)
+       })
 }

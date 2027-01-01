@@ -170,6 +170,7 @@ pl_normalization_export <- function(dir, a, r, ids, alias, g, b) {
   m$path <- lapply(z$path, function(step) {
     item <- list(method = step$method, target = step$target, graph_settings = step$graph_settings,
                  name = if (ids) step$name)
+    item$fixed_target <- step$fixed_target
     item$adopted_graph_settings <- step$adopted_graph_settings
     item
   })

@@ -32,7 +32,7 @@ A high point tells you where to look next. Check whether other cells with simila
 
 ## Is one abundant gene changing how the others look?
 
-Under **Normalize → Which normalization method makes sense for my data?**, inspect the totals, then open **Do a few genes dominate some cells?**
+Under **Normalize → How do the normalization methods work?**, inspect the totals, then open **Do a few genes dominate some cells?**
 
 - The horizontal axis groups cells by the fraction of counts in their most abundant genes. The bar height counts cells. The orange line locates your cell. In cell 24, the five most abundant genes account for 102 of 231 counts. If one gene rises sharply, the others can take up a smaller share even when their counts stay the same.
 - Switch to **Average gene count and variation**. One dot is now a gene. The horizontal axis shows the average count across cells. The vertical axis shows variance, a measure of how far counts spread around that average. Both axes use the log of one plus the value so you can see genes with small counts too. Compare dots with similar averages. Highly counted genes can show larger absolute differences from random counting alone.

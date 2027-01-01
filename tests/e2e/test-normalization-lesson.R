@@ -276,6 +276,10 @@ run <- function() {
   for (method in c("scran", "sct")) {
     select("IL7R", method)
     guidance <- text("nl_body")
+    check(paste(method,"presents a biological use, a failure and a check before a fit"),
+       all(vapply(c("When it can help","When it can mislead","What to check","Illustrations only",
+         if (method=="scran") "activated T cells" else "four cells"), function(x)
+           grepl(x,guidance,fixed=TRUE),logical(1))))
     check(paste(method, "gives preview guidance without a fitted result"),
           grepl("preview", guidance, ignore.case = TRUE) &&
             grepl(method, guidance, ignore.case = TRUE) && !contains_number(guidance, raw))

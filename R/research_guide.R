@@ -1,7 +1,7 @@
 # Shared Normalize and Counts & models lesson. Only the data section reads cell measurements.
 pl_research_guide_ui <- function(ns) {
   div(class = "pl-card pl-layer",
-    h3(class = "pl-question", "Which normalization method makes sense for my data?"),
+    h3(class = "pl-question", "How do the normalization methods work?"),
     p("Normalization puts cells on a comparable scale. First, check what could make their counts differ."),
     uiOutput(ns("gd_head")),
     tags$details(id = ns("gd_data"), class = "pl-math",
@@ -39,7 +39,8 @@ pl_research_guide_ui <- function(ns) {
         tags$details(tags$summary(pl_guide_methods()[[key]]$name),
           p(strong("When to try it. "), guide$use),
           p(pl_guide_methods()[[key]]$explain),
-          p(strong("What could go wrong? "), guide$assumption),
+          pl_biology_examples(key),
+          p(strong("What does this assume? "), guide$assumption),
           p(strong("How to check. "), guide$check),
           if (key == "scran") p("Preview scran. On the factor plot, both sets of divisors average one. Relative depth is the cell total divided by the average total. A dot above the diagonal means scran will divide this cell’s counts by a larger number."),
           div(class = "pl-line", actionButton(ns(paste0("gd_choose_", key)), "Try this method", class = "btn-sm"),
@@ -72,7 +73,7 @@ pl_research_guide_ui <- function(ns) {
         p("The two cells have identical A and B counts. Increase C in the second cell and watch what happens to A’s share."),
         sliderInput(ns("gd_dominant"), "Cell 2 · gene C counts", 0, 500, 90), uiOutput(ns("gd_bias"))),
       conditionalPanel(sprintf("input['%s'] === 'C'", ns("gd_demo")),
-        p("Cells I and II keep the same counts. Change C in cell III. Look for the pools containing III and see how their ratios change."),
+        p("A pool temporarily combines cells, gene by gene. Pool 1 contains cells I and II. Pool 2 contains II and III. Cell II is the overlap. Change gene C in cell III and follow what changes in the sums and their shared reference."),
         sliderInput(ns("gd_pool"), "Cell III · gene C counts", 1, 20, 4), uiOutput(ns("gd_pools"))),
       conditionalPanel(sprintf("input['%s'] === 'D'", ns("gd_demo")),
         p("Start at 1 to see the original amounts. Try 2 to halve C in one experiment and double A and B in the other. Compare the last two columns."),
@@ -89,7 +90,7 @@ pl_guide_methods <- function() list(
   freeman_tukey = list(name = "Freeman–Tukey · Would a square root change my result?",
     explain = "Scale the counts first. Take the square root of the scaled count and of that count plus one. Add them and subtract one to preserve zeros. Compare with a log at the same target to isolate the effect of the curve."),
   scran = list(name = "scran · Could a few genes be misleading us?",
-    explain = "One abundant gene can distort all the other shares. Many zeros make gene ratios unreliable. Within preliminary groups of similar cells, scran estimates divisors from overlapping sums in depth order. It then brings the groups to one scale. Each cell keeps its own counts. Try B and C."),
+    explain = "When many genes have zero counts, scran temporarily groups similar cells into pools. A cell can belong to several pools. For example, a pool containing cells 1 and 2 shares cell 2 with a pool containing cells 2 and 3. scran uses these shared cells to estimate a separate divisor for each cell. Try experiments B and C."),
   pearson = list(name = "Analytic Pearson · Is this count surprising for this depth?",
     explain = "Assume the same share for each cell. Multiply the pooled share by this cell’s total. Subtract that expectation from the count and divide by the typical scatter. The negative binomial model uses one shared scatter setting. Clipping caps extremes. The same share at greater depth can give a larger score. A score is neither a p-value nor proof of differential expression. Try A."),
   sct = list(name = "SCTransform v2 · Do different genes have different noise levels?",
@@ -164,10 +165,11 @@ pl_guide_pool_lesson <- function(v) {
     p(strong("Simplified arithmetic. "), "Each row is a cell. We divide each count by the row total first so that large cells cannot dominate a sum."),
     display(cbind(x$raw, Total = x$total, setNames(data.frame(x$pre), c("A/total","B/total","C/total")))),
     p("For each gene, average the fractions across cells. These reference shares for A, B and C are ", paste(pl_sig(x$ref,4), collapse = ", "), "."),
-    p("Add the fractions in each overlapping pair. Divide each sum by that gene’s reference. The middle of the three ratios estimates the pool’s divisor."),
+    p("For each gene, add the two cells’ fractions. Divide each sum by that gene’s reference share. The middle of the three ratios estimates the pair’s combined contribution. This example uses shares throughout. Using reference counts scales every equation by the same constant, which cancels when the factors are centered."),
     display(cbind(x$merged, setNames(data.frame(x$ratio), c("Ratio A","Ratio B","Ratio C")), Median = x$median)),
-    p("Solve for one unknown per cell. For example, take the first and third equations, subtract the second and divide by two to isolate I."),
+    p("The same cell II appears in the first two rows. Add those rows and subtract the third. Cells I and III cancel and cell II remains twice. Divide by two."),
     tags$pre(paste(rownames(x$pool), "=", pl_sig(x$median), collapse = "\n")),
+    p("Cell II · (", pl_sig(x$median[1]), " + ", pl_sig(x$median[2]), " − ", pl_sig(x$median[3]), ") ÷ 2 ≈ ", pl_sig(x$solution[2]), ". We use unrounded values."),
     p("Multiply each solution by its original total to undo prescaling. Divide by their mean ", pl_sig(mean(x$restored)), " so the final factors average one. Divide each cell’s original counts by its own factor."),
     display(cbind(Solution = x$solution, Restored = x$restored, Factor = x$factor, x$scaled)),
     p("In practice, scran filters weak genes and uses many pools. Their equations may disagree. Least squares chooses values that minimize the sum of the squared errors. If many genes move together, the estimated factors can absorb part of that biological change."))
@@ -467,6 +469,8 @@ pl_research_guide_server <- function(input, output, session, ctx) {
   })
   output$gd_selected <- renderUI({
     key <- req(input$rp_change)
+    if (key %in% names(pl_advisor_methods())) return(p(strong("Selected to explore · "),
+      unname(pl_advisor_methods()[key]), ". The analysis stays fixed until adoption."))
     if (key %in% names(pl_guide_methods()))
       p(strong("Selected to explore · "), pl_input_label(list(method = key)), ". The analysis stays fixed until adoption.")
   })

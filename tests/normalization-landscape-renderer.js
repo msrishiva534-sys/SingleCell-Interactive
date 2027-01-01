@@ -8,7 +8,7 @@ const source = fs.readFileSync("www/normalization-landscape.js","utf8");
 const cutoff = source.indexOf("  function mount(");
 if (cutoff < 0) throw Error("No renderer");
 const context = {window:{devicePixelRatio:1}};
-vm.runInNewContext(source.slice(0,cutoff) + "\nObject.assign(window,{draw,surfaces,islands,assignedPercent,countGaps});})();",context);
+vm.runInNewContext(source.slice(0,cutoff) + "\nObject.assign(window,{draw,surfaces,islands,assignedPercent,countGaps,stencilLayers,stencilColor,stencilProjection,drawStencil,countArithmetic,blockRanges,asAverage});})();",context);
 const {draw,surfaces,islands,assignedPercent,countGaps} = context.window;
 const definition = (z,move="mapMovement",fraction=.25) => {
   const orders={both:{cells:Array(8).fill(10),genes:Array(8).fill(20),
@@ -119,5 +119,89 @@ const gapData={cells:[3,4,1],raw:[5,3,4,7,1,2,2,7,9],
   values:{Terrain:[5,4,1,6,1,3,1,6,10],GeneFit:[6,3,1,6,4,3,1,5,9]}};
 check(JSON.stringify(countGaps(gapData,3,1,"Terrain"))==="[1,0,-1]","signed count differences");
 check(JSON.stringify(countGaps(gapData,3,1,"GeneFit"))==="[0,3,-2]","gene-only count differences");
+// Nonuniform group sizes require the full number of cell-gene pairs. Keep
+// signed deviations on an independent, symmetric ruler even at mean zero.
+const {stencilLayers,stencilColor}=context.window;
+const blocks={genes:[1,3], cells:[1,2], raw:[0,1,2,5],
+  values:{Log1k:[0,2,3,4],Pearson100:[-.2,0,-.05,.2]}};
+const strip=stencilLayers({b:2,orders:{both:blocks}},"both",["Log1k","Pearson100"]);
+const [raw,log,pearson]=strip.all;
+const actual=stencilLayers({b:2,orders:{both:blocks}},"both",["Log1k","Pearson100"],true);
+check(actual.all[0].heights===blocks.raw && actual.all[0].top===5 &&
+  actual.all[1].top===4 && actual.all[1].mapMean===3,"actual average must preserve native units");
+check(actual.all[2].heights.every((v,k)=>v===pearson.heights[k]) &&
+  actual.limit===strip.limit,"averages changed Pearson residuals");
+const {blockRanges,countArithmetic}=context.window;
+check(blockRanges([1733,1733,1733,1733,1733,1733,1733,1732])[7]==="12,132–13,863",
+  "last gene group slid into the preceding group");
+check(blockRanges([2,1,2]).join("|")==="1–2|3|4–5","singleton group labeled incorrectly");
+const testData={b:2,n:3,genes:4,measured:6,total:60};
+const measured={...blocks,sums:{raw:[0,3,4,30],Log1k:[0,6,6,24],Pearson100:[-.2,0,-.1,1.2]},
+  example:[0,1,2,5],cellPosition:[1,2],genePosition:[1,2,1,2],
+  depth:[[10,10],[20,30]],detected:[0,3,2,6],single:[0,3,0,0],
+  geneTotal:[6,31,6,31],above:[0,0,0,6],below:[1,0,2,0],
+  positiveSum:{Pearson100:[0,0,0,1.2]},negativeSum:{Pearson100:[-.2,0,-.1,0]},
+  zerosSum:{Pearson100:[-.2,0,0,0]},clipped:{Pearson100:[0,0,0,0]},
+  onesSum:{Log1k:[0,6,0,0],Pearson100:[0,0,0,0]}};
+const average=countArithmetic(testData,measured,3,"Log1k",true);
+check(average.raw[0][1]==="30 counts ÷ 2 cells ≈ 15" && average.raw[1][1]==="15 ÷ 3 genes ≈ 5" &&
+  average.sum==="0 + 0 + 30 = 30","counts per cell confused with average per gene");
+check(average.example.includes("row 1, column 1") && average.example.includes("gene j = 2") &&
+  average.steps[0][1]==="1,000 × 5 ÷ 20 ≈ 250","mixed displayed coordinates with local coordinates or used the wrong cell total");
+const blank=countArithmetic(testData,measured,0,"Log1k");
+check(blank.raw[3][1].endsWith("≈ 0×") && blank.steps[1][1]==="ln(1 + 0) ≈ 0" &&
+  !/NaN|Infinity/.test(JSON.stringify(blank)),"empty tile arithmetic");
+const residual=countArithmetic(testData,measured,0,"Pearson100");
+check(residual.transformed.at(-1)[1]==="-0.2 residual units" && residual.parts[0][1]==="-0.2" &&
+  !/NaN|Infinity/.test(JSON.stringify(residual)),
+  "zero raw counts cannot be dropped from Pearson residuals");
+const same=countArithmetic({...testData,total:147},{...measured,geneTotal:[3,31,3,31],
+  depth:[[49,49],[49,49]],example:[1,1,1,1]},0,"Pearson100");
+check(same.steps[3][1].endsWith("≈ 0"),"exact matching proportions created a spurious signed residual");
+const doubled={...measured,raw:blocks.raw.map(x=>2*x)};
+const doubledLayers=stencilLayers({b:2,orders:{both:doubled}},"both",["Log1k"]);
+const doubledActual=stencilLayers({b:2,orders:{both:doubled}},"both",["Log1k"],true);
+check(doubledLayers.all[0].heights.every((v,k)=>v===raw.heights[k]) &&
+  doubledActual.all[0].heights.every((v,k)=>v===2*actual.all[0].heights[k]),
+  "relative heights should ignore a uniform multiplication of the raw layer");
+check(raw.scale===37/12 && log.scale===36/12, "wrong mean for unequal stencil blocks");
+check(pearson.scale===1 && pearson.heights[0]===-.2 && strip.limit===.2,"signed residuals changed");
+check(strip.high===5/raw.scale && log.heights[3]===4/3,"positive stencil rulers differ");
+check(stencilColor(1,false,2,.2)==="rgb(83,188,170)","1× is not centered on layer mean");
+check(stencilColor(0,true,1,0)==="rgb(249,247,241)","degenerate residual scale");
+check(stencilColor(-.2,true,2,.2)!==stencilColor(.2,true,2,.2),"positive and negative residuals merged");
+// Cameras at right angles used to hide one of the axis titles. Every panel
+// needs all three, with heights comparable independently of the rotation.
+const {stencilProjection,drawStencil}=context.window;
+for (const width of [120,151,210,260]) for (const angle of [-180,-90,-35,0,45,90,133,180]) {
+  const h=Math.max(170,Math.round(width*1.1));
+  const normal=stencilProjection(width,h,8,angle,13,0.2,false).project;
+  const signed=stencilProjection(width,h,8,angle,13,0.2,true).project;
+  for (const j of [0,7]) for(const i of [0,7]) {
+    const [x,bottom]=normal(j,i,0);
+    const top=normal(j,i,13)[1];
+    check(x>6 && x<width-6 && top>15 && bottom<h-20,"stencil projection can leave its panel");
+    check(Math.abs(signed(j,i,0)[1]-(bottom+top)/2)<1e-8,"residual zero is off center");
+    check(Math.abs((bottom-normal(j,i,1)[1])*13-(bottom-top))<1e-8,"height ruler is not linear");
+  }
+  let signedPoints;
+  for(const layer of [raw,pearson,...actual.all]){
+    const labels=[];
+    const mock=new Proxy({fillText(t){labels.push(t);}}, {get:(t,k)=>t[k]??(()=>{})});
+    const canvas={clientWidth:width,clientHeight:h,getContext:()=>mock};
+    const points=drawStencil(canvas,layer,2,layer.top,strip.limit,angle,0);
+    if (layer===pearson) signedPoints=points;
+    if (layer===actual.all[2]) check(JSON.stringify(points)===JSON.stringify(signedPoints),
+      "Pearson projection moved when changing height units");
+    check(points.length===4 && points.every(p=>p.every(Number.isFinite)),"missing or invalid hit target");
+    const zLabel=layer.residual ? "Z · Mean residual" : layer.actualUnit==="counts" ?
+      "Z · Mean count" : layer.actualUnit==="log" ? "Z · Mean log value" : "Z · Height";
+    for(const prefix of ["X · Gene","Y · Cell",zLabel])
+      check(labels.some(t=>t.startsWith(prefix)),"missing "+prefix+" at "+angle+" degrees");
+    check(labels.includes("0"),"missing zero tick");
+  }
+}
 if(fail.length)throw Error(fail.join("\n"));
+console.log("PASS labeled stencil axes and linear or signed rulers at four widths and eight camera angles");
+console.log("PASS native and relative scales, signed residuals, unequal blocks, entry coordinates and zero counts");
 console.log("PASS count assignments, 3D and flat slopes, empty movement maps, threshold ties and separated peaks");

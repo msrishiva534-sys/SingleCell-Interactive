@@ -6,7 +6,7 @@ SingleCell Interactive lets you follow a count from your original single-cell RN
 
 This R and Shiny prototype runs on your computer. Start with your own count matrix, a public dataset or a small classroom exercise.
 
-[Download for Mac](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.3.0/SingleCell-Interactive-macOS-arm64.dmg) · [Download the R project](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.3.0/SingleCell-Interactive-v0.3.0.zip) · [Read the guides](docs/README.md) · [See what changed in v0.3.0](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.3.0)
+[Download v0.5.0 for Mac](https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/download/v0.5.0/SingleCell-Interactive-macOS-arm64.dmg) · [Download the R project](https://github.com/msrishiva534-sys/SingleCell-Interactive/archive/refs/tags/v0.5.0.zip) · [Read the guides](docs/README.md) · [See what changed in v0.5.0](docs/releases/v0.5.0.md)
 
 ## Install the Mac app
 
@@ -55,11 +55,17 @@ We detected twice as many LYZ counts in cell 25. We also captured about twice as
 
 The **Try LYZ** buttons just pick a gene and two cells for you in this example. The same comparison works with your own genes, including genes left out of PCA.
 
+## Which normalization should I try first?
+
+Choose **Explore my data → Load PBMC 1k (all genes) → Normalize**. The **Normalization Advisor** asks about your biological goal, sample and comparison, then checks the retained RNA counts. Its suggestions are starting points for exploration. The questionnaire has no prospective validation. Inspect one alternative at a time with the current fit fixed. **Try the research example** reveals precomputed successes and misses separately. [Follow a live preview, a GP9 check or an archived example](docs/NORMALIZATION-ADVISOR.md).
+
 ## Where does a fitted normalization change the counts?
 
-In the 0.4 development version, open **Explore my data → Normalize** and choose **Inspect raw counts**. Follow the 3D surface into a contour or a single cut. **Fit scTerrain · experimental** adds a fitted surface using the same count ruler. Compare it with the raw counts and the gene-only estimate. The preview leaves your analysis unchanged. [Walk through one block of real blood cells](docs/NORMALIZATION-LANDSCAPE.md).
+In the Advisor, choose **See how this changes the data**. Rotate the 3D surfaces together or choose **Top down**. Select a region to follow its gold dot across raw counts and all suggested stencils. **How the matrix is split** and **Show the math** explain the selected block.
 
-The download links above still point to the published 0.3.0 release.
+After PCA and the neighbor graph, use **Try another method → Preview → Inspect preview stencil** to [inspect a fitted method](docs/NORMALIZATION-ADVISOR.md#trying-your-own-method) such as scran or SCTransform v2. The active analysis stays in place. To switch, give the preview a name and click **Use for analysis**.
+
+**Advanced research tools** starts off. Turn it on to run [a separate sensitivity check](docs/SCTERRAIN-GUIDE.md) or [fit the experimental scTerrain model](docs/NORMALIZATION-LANDSCAPE.md). Neither replaces your analysis.
 
 ## How do I investigate a group on my map?
 

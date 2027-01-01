@@ -64,14 +64,26 @@ run <- function() {
   }
   change("order","both")
   check_axes("both")
+  app$run_js("document.getElementById('explore-nl_math').open = true")
+  stopifnot(grepl("Counts per cell in this block",read("countMath"),fixed=TRUE),
+            !grepl("Normalized height",read("countMath"),fixed=TRUE))
   for (mode in c("genes","cells","both","file")) {
     change("order",mode)
     check_axes(mode)
+    stopifnot(grepl("8,598,676 ÷ (1,064 × 13,863)",read("countMath"),fixed=TRUE))
     change("view","map")
     check_axes(mode,TRUE)
     change("view","relief")
   }
-  cat("PASS order notes for both axes and both map views, with the measured depth denominator\n")
+  click("actualHeight")
+  stopifnot(grepl("Actual average", read("countMath")), !grepl("× the raw map",read("countMath")),
+            grepl("Z Raw mean count",app$get_js(part("canvas",".getAttribute('aria-label')"))))
+  change("view","variation")
+  stopifnot(app$get_js(part("heightChoice",".hidden")),app$get_js("document.getElementById('explore-nl_math').hidden"))
+  change("view","relief")
+  click("relativeHeight")
+  app$run_js("document.getElementById('explore-nl_math').open = false")
+  cat("PASS order notes and whole-map math for both axes and both map views, with the measured depth denominator\n")
   change("order","both")
   change("col","8")
   change("row","8")
@@ -250,8 +262,11 @@ run <- function() {
   click("raw")
   click("vectors")
   stopifnot(grepl("Arrows",read("legend")))
+  change("row","3")
+  change("col","4")
   for (method in c("Equal", "Log1k", "Log10k", "Log100k", "FT", "Pearson10", "Pearson100")) {
     change("method",method)
+    stopifnot(app$get_js(part("row",".value"))=="3",app$get_js(part("col",".value"))=="4")
     change("view","map")
     stopifnot(grepl("Darker",read("legend")), grepl("Mean stencil value",read("detail")))
     change("view","relief")
@@ -274,7 +289,11 @@ run <- function() {
   stopifnot(grepl("Log 1,000",read("finding")), grepl("contributes",read("finding")))
   cat("PASS layer toggles, seven formulas, contours, arrows, four orders and block links\n")
 
-  # Estimate the full observed cell cohort once. Every view after this is local.
+  # Estimate only after deliberately enabling the research controls.
+  visible <- function(id) app$get_js(sprintf("!!document.getElementById('explore-%s').getClientRects().length", id))
+  stopifnot(!visible("nl_terrain"),!visible("nl_suggest"))
+  app$set_inputs("explore-nl_advanced"=TRUE)
+  stopifnot(visible("nl_terrain"),visible("nl_suggest"))
   action("nl_terrain")
   expect("Experimental preview.",timeout=300)
   expect("scTerrain",function() read("methodTitle"))
@@ -387,6 +406,12 @@ run <- function() {
   stopifnot(!app$get_js(part("fixedPanel",".hidden")),app$get_js(part("fitPanel",".hidden")),
             grepl("0.1567%",read("finding"),fixed=TRUE))
   cat("PASS actual fitted scTerrain, shared raw ruler, overlays, slices, movement, map focus and controls\n")
+  app$set_inputs("explore-nl_advanced"=FALSE)
+  app$wait_for_idle()
+  stopifnot(!visible("nl_terrain"),!visible("nl_suggest"),!nzchar(view()))
+  app$set_inputs("explore-nl_advanced"=TRUE)
+  stopifnot(!nzchar(view()))
+  cat("PASS experimental controls default off and closing them clears only the research view\n")
 
   open("pbmc")
   stopifnot(!nzchar(view()))

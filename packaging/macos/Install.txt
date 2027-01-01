@@ -1,4 +1,4 @@
-SingleCell Interactive for Apple silicon
+SingleCell Interactive v0.5.0 for Apple silicon
 macOS 14 or later
 
 1. Drag SingleCell Interactive to Applications and eject this disk image.
@@ -9,6 +9,13 @@ macOS 14 or later
    Public datasets are optional. Install selected completes setup.
    Verify only checks your selection without installing or downloading.
 4. Export your results before quitting. Restart after adding optional tools.
+
+Try the Normalization Advisor
+Open Explore my data, choose Load PBMC 1k (all genes), then open Normalize.
+Answer the three questions and select See how this changes the data.
+Previews leave the analysis in place until you choose Use for analysis.
+The research example uses saved results. For a guided tour, visit
+https://github.com/msrishiva534-sys/SingleCell-Interactive/releases/tag/v0.5.0
 
 To remove installed tools, export results and close other sessions first.
 From the launcher menu, choose Manage Storage, select categories and review

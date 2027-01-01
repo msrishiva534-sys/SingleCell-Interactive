@@ -30,6 +30,48 @@ inspect <- function(active, expected, label) {
   means <- unlist(lapply(r,function(i) vapply(c,function(k)
     mean(as.matrix(expect[k,i,drop=FALSE])),numeric(1))))
   stopifnot(length(means)==64L,max(abs(means-z$orders$both$values$Active))<1e-9)
+  # The anonymous example uses the identical gene and cell in the saved layer.
+  m <- z$orders$both
+  ri <- match(ids[unlist(c)[m$genePosition]],rownames(y))
+  ci <- rep(unlist(r)[m$cellPosition],each=8L)
+  observed <- as.numeric(y[cbind(ri,ci)])
+  stored <- as.numeric(expected[cbind(match(rownames(y)[ri],rownames(expected)),j[ci])])
+  area <- rep(m$cells,each=8L)*rep(m$genes,times=8L)
+  stopifnot(identical(observed,m$example),identical(stored,m$saved$value),
+            max(abs(m$sums$Active/area-means))<1e-9)
+  depth <- as.numeric(Matrix::colSums(y)[ci])
+  terms <- m$saved
+  if (label=="scran") {
+    stopifnot(max(abs(log1p(observed/terms$factor)-stored))<1e-9)
+    key <- pl_landscape_prepare(run,active,cap=128L,keep_index=TRUE)$index
+    pool <- active$normalization$info$scran
+    for (k in seq_along(observed)) {
+      trace <- pl_map_entry(run,z,key,"both",k,"Active")
+      stopifnot(pl_map_scran_match(trace,pool), trace$factor==terms$factor[k],
+                trace$value==stored[k], trace$barcode==colnames(y)[ci[k]], trace$gene==rownames(y)[ri[k]])
+    }
+    # For a zero count, the log alone cannot show a change in the divisor.
+    trace$count <- trace$value <- 0
+    altered <- pool
+    altered$factors[trace$barcode] <- 2*trace$factor
+    stopifnot(log1p(trace$count/altered$factors[trace$barcode])==trace$value,
+              inherits(try(pl_map_scran_match(trace,altered),silent=TRUE),"try-error"))
+    cat("PASS saved scran factor checked by barcode even when the log value is zero\n")
+  }
+  if (z$signed) {
+    if (label=="sct") {
+      mu <- exp(terms$intercept + terms$slope*log10(depth))
+      variance <- pmax(mu+mu^2*terms$inverseTheta,terms$floor)
+    } else {
+      stopifnot(terms$fullTotal==sum(run$branch),terms$fullTotal!=z$total)
+      mu <- depth*terms$geneTotal/terms$fullTotal
+      variance <- mu+mu^2/z$theta
+    }
+    recovered <- pmin(terms$limits[2],pmax(terms$limits[1],(observed-mu)/sqrt(variance)))
+    stopifnot(length(recovered)==64L,max(abs(recovered-stored))<1e-8,
+      max(abs(m$positiveSum$Active+m$negativeSum$Active-m$sums$Active))<1e-8,
+      sum(m$aboveActive)==sum(expect>0),sum(m$belowActive)==sum(expect<0))
+  }
   # Each range is checked against the actual sampled cells and overlapping genes, including ties.
   stopifnot(identical(z$measured, nrow(y)),z$n == 128L, z$n < z$eligible)
   check_ranges <- function(v, idx, shown) {
